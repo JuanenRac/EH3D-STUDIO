@@ -112,7 +112,7 @@ function NeedsYou({ jobs, old, onDone }: { jobs: import("../types").JobSummary[]
               <strong>{j.name}</strong>
             </a>
             <small>
-              {j.machine} · {j.pause ? t(pauseKey(j.pause), { tool: j.pause.tool ?? "" }) : ""}
+              {j.machine} · {j.pause ? t(pauseKey(j.pause, j.kind), { tool: j.pause.tool ?? "" }) : ""}
             </small>
           </div>
           {jobActions(j, session.role).resume && (
@@ -304,7 +304,7 @@ export function JobsPage() {
                     </a>
                     <small>{t(jobKindKey(j.kind))}</small>
                     {j.message && <small className="warn">{j.message}</small>}
-                    {j.pause?.kind === "resume" && <small className="warn">{t(pauseKey(j.pause))}</small>}
+                    {j.pause?.kind === "resume" && <small className="warn">{t(pauseKey(j.pause, j.kind))}</small>}
                   </td>
                   <td>{j.machine}</td>
                   <td>

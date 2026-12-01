@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **A drilling or routing job can be held (not tried on a machine):** Pause is offered on any running job. A held job is let go with Resume; with the spindle stopped it asks twice (before the spindle starts and before the head goes back down), each with its own question and its own text, and one click never answers both. The refusal `not_pausable` now reads "This job cannot be held." The questions of a job that goes on name the button that is on screen.
+- **Settings of `server.cfg` can be changed by an administrator** where the server writes them (`PUT /api/v1/settings/values`): the page says that a restart is needed and lists what is waiting, offers nothing while `settings_write` is off, and explains `409 settings_file`.
+- **The radius of the cutter is shown:** a routing job says when its paths are moved by it, warns when they are used as sent, and is read again after `paths_changed`.
+- The contract of the settings is the current one of the server (111 settings), and the codes `cutter_does_not_fit`, `paths_changed`, `bad_setting`, `setting_not_writable`, `settings_file` and `settings_write_off` have their sentence in the eight languages. 8 new tests; checked against a simulated server only.
 - **A development dependency with a known flaw is updated:** `cross-spawn` goes to 7.1.2 in the lock file (command injection on Windows when a batch file is started). It is used only to build and test, never in the published pages.
 
 ## [0.2.5] - Pages for the board, laser and CAD plugins and the files attached to a project

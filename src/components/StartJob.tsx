@@ -45,6 +45,7 @@ export function SummaryFacts({ view, compact }: { view: JobView; compact?: boole
           {t("sum_reach")}: <code>{reachLine(s.reach)}</code>
         </p>
       )}
+      {s.cutterApplied && <p className="hint">{t("sum_cutter_applied")}</p>}
       {s.warnings.length > 0 && (
         <div className="spindle-warning" role="alert">
           <ul>

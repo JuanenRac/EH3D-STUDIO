@@ -63,3 +63,17 @@ A viewer sees; an operator prepares, starts, holds and cancels; an administrator
 ## What has been tried
 
 Against a stand-in of the server and a false `EventSource`. Never with a real machine.
+
+## Holding a drilling or routing job
+
+- Pause is offered on any running job. A drilling or routing job stays running until the end of the hole or path it is on and then waits with the head clear; Studio says so when Pause is pressed.
+- Its waits are let go with Resume. With the spindle stopped there are two, before the spindle starts and before the head goes back down; each is answered by naming the question on screen, and an order is not sent twice by a double click.
+- A tool change and the start of the spindle keep Confirm.
+- The work queue of the server only lets go a plain hold: a wait that switches the spindle on is answered from the page of the job.
+
+## The radius of the cutter
+
+- A routing job whose view says `cutter_applied` shows that its paths are moved by the radius of the cutter; the warning `cutter_paths_as_sent` says that they are used as sent.
+- `422 cutter_does_not_fit` refuses a job whose cutter does not fit in one of its paths. After `422 paths_changed` the job is read again, to be looked at before it is started again.
+
+Checked against a simulated server only; not tried on a machine.

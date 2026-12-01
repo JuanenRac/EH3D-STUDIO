@@ -32,7 +32,7 @@ export function spindleFindingKey(code: SpindleFinding["code"]): "spindle_rpm_ab
 }
 
 /** The text that says one thing that looks wrong in the work of a job. */
-export function warningKey(code: WorkWarning["code"]): "warn_tiny" | "warn_too_big" | "warn_far" | "warn_scale" | "warn_out_of_course" | "warn_units_supposed" {
+export function warningKey(code: WorkWarning["code"]): "warn_tiny" | "warn_too_big" | "warn_far" | "warn_scale" | "warn_out_of_course" | "warn_units_supposed" | "warn_cutter_paths_as_sent" {
   return `warn_${code}` as const;
 }
 
@@ -51,6 +51,7 @@ export function warningVars(w: WorkWarning): Record<string, string | number> {
     case "out_of_course":
       return { axis: w.axis ?? "", mm: v[0] };
     case "units_supposed":
+    case "cutter_paths_as_sent":
       return {};
   }
 }
@@ -63,6 +64,8 @@ export interface StartSummary {
   seconds: number | null;
   reach: DryRunView | null;
   warnings: { key: ReturnType<typeof warningKey>; vars: Record<string, string | number> }[];
+  /** The paths of a routing job are moved by the radius of the cutter: what is drawn is what is cut. */
+  cutterApplied: boolean;
   /** The exact plan goes past the course of an axis. */
   outOfCourse: boolean;
 }
@@ -79,6 +82,7 @@ export function startSummary(view: JobView): StartSummary {
     reach,
     warnings: (view.warnings ?? []).map((w) => ({ key: warningKey(w.code), vars: warningVars(w) })),
     outOfCourse: reach ? !reach.within_course : false,
+    cutterApplied: view.cutter_applied === true,
   };
 }
 
@@ -258,7 +262,16 @@ export function jobKindKey(kind: string): "jobs_drill" | "jobs_route" | "jobs_gc
 }
 
 /** The text that says what a job waits for. */
-export function pauseKey(pause: JobPause | null | undefined): "pause_tool_change" | "pause_spindle_start" | "pause_hold" | "pause_resume" | "pause_power_on" | "pause_plunge" | "pause_other" {
+export function pauseKey(
+  pause: JobPause | null | undefined,
+  kind?: string,
+): "pause_tool_change" | "pause_spindle_start" | "pause_hold" | "pause_resume" | "pause_power_on" | "pause_plunge" | "pause_job_hold" | "pause_job_power_on" | "pause_job_plunge" | "pause_other" {
+  // a drilling or routing job holds at the end of a hole or path, with the head clear: its waits are said apart
+  if (kind === "drill" || kind === "route") {
+    if (pause?.kind === "hold") return "pause_job_hold";
+    if (pause?.kind === "resume" && pause.power_on === true) return "pause_job_power_on";
+    if (pause?.kind === "resume" && pause.plunge === true) return "pause_job_plunge";
+  }
   switch (pause?.kind) {
     case "tool_change":
       return "pause_tool_change";
@@ -434,13 +447,12 @@ export function jobActions(
   role: Role,
 ): { start: boolean; confirm: boolean; pause: boolean; resume: boolean; cancel: boolean; remove: boolean } {
   const operator = atLeast(role, "operator");
-  const gcode = j.kind === "gcode";
-  // a G-code job that waits because it was held, or because it goes on after a stop, is let go with Resume; the other waits (a tool, the spindle) are Confirm
-  const holdWait = gcode && j.state === "waiting_operator" && (j.pause?.kind === "hold" || j.pause?.kind === "resume");
+  // a job that waits because it was held, or because it goes on after a stop, is let go with Resume; the other waits (a tool, the spindle) are Confirm
+  const holdWait = j.state === "waiting_operator" && (j.pause?.kind === "hold" || j.pause?.kind === "resume");
   return {
     start: operator && j.state === "ready",
     confirm: operator && j.state === "waiting_operator" && !holdWait,
-    pause: operator && gcode && j.state === "running",
+    pause: operator && j.state === "running",
     resume: operator && holdWait,
     cancel: operator && (j.state === "ready" || isActive(j)),
     remove: operator && (j.state === "ready" || isFinished(j)),
