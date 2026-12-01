@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.2.6] - Holding drilling and routing jobs, the settings a client may write and the cutter compensation (not tried on a machine)
+
 - **A drilling or routing job can be held (not tried on a machine):** Pause is offered on any running job. A held job is let go with Resume; with the spindle stopped it asks twice (before the spindle starts and before the head goes back down), each with its own question and its own text, and one click never answers both. The refusal `not_pausable` now reads "This job cannot be held." The questions of a job that goes on name the button that is on screen.
 - **Settings of `server.cfg` can be changed by an administrator** where the server writes them (`PUT /api/v1/settings/values`): the page says that a restart is needed and lists what is waiting, offers nothing while `settings_write` is off, and explains `409 settings_file`.
 - **The radius of the cutter is shown:** a routing job says when its paths are moved by it, warns when they are used as sent, and is read again after `paths_changed`.
