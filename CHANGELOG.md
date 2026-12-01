@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.2.5] - Pages for the board, laser and CAD plugins and the files attached to a project
+
 - **The contract of the settings of the server is the current one:** it has `grbl_laser_pause_confirm` (a paused job on a laser asks apart before the beam is switched on again; on by default, set in `server.cfg`, shown here read only; not tried on a machine). No other change.
 - **Pages of the `pcb`, `laser` and `cad` plugins** in Machines and jobs: their machines, example requests that fill the form of the queue (nothing is sent from the page) and the verdict, figures and issues of each job's report. A test fire of a laser stays a job that is prepared and then started. 5 new tests; checked against the simulated server only.
 - **The attachments of an `.eh3d` project can be looked at** from Projects: the file is read in the browser and sent nowhere; text and pictures are shown (never HTML or SVG), a link is only written out, anything else is saved as a copy, and what can run asks first. The content is checked against its SHA-256 on a page served over HTTPS. 5 new tests; not tried with a project of a real design.
