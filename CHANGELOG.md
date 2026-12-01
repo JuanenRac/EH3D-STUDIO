@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **A development dependency with a known flaw is updated:** `cross-spawn` goes to 7.1.2 in the lock file (command injection on Windows when a batch file is started). It is used only to build and test, never in the published pages.
+
 ## [0.2.5] - Pages for the board, laser and CAD plugins and the files attached to a project
 
 - **The contract of the settings of the server is the current one:** it has `grbl_laser_pause_confirm` (a paused job on a laser asks apart before the beam is switched on again; on by default, set in `server.cfg`, shown here read only; not tried on a machine). No other change.
