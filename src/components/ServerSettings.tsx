@@ -1,6 +1,6 @@
 /* The settings of the server, drawn from its contract: the groups in the order of the contract, and for each setting its label, help and warning in the language of the person, the value
  * in force, the default, whether a change applies at once or needs a restart, and the control of its type. A setting the server changes while it runs (`PUT /auth/policy`) is edited
- * here by an administrator; one that is set in `server.cfg` is shown with its value and says so; a secret never shows its value. A login that is not an administrator reads the light view of
+ * here by an administrator, and so is one that `PUT /settings/values` writes in `server.cfg` (it waits for a restart, and the page says which are waiting); one that is only set in `server.cfg` is shown with its value and says so; a secret never shows its value. A login that is not an administrator reads the light view of
  * the values in force (`GET /settings/values`, any login, a few KB, with an ETag) and draws them with the texts of the copy kept in Studio, read-only; the page says when the contract
  * hash of the server is not the one of the copy. When neither can be read the copy is shown, read-only, with the reason. A key the copy does not know is drawn too, with the generic
  * control. GPL-3.0-or-later. */
@@ -20,6 +20,7 @@ import {
   groupSettings,
   isHighRisk,
   loadSettings,
+  needsRestart,
   parseTyped,
   readContract,
   readLight,
@@ -99,7 +100,7 @@ export function ServerSettings({ embedded = EMBEDDED_CONTRACT }: { embedded?: Se
         delete next[s.key];
         return next;
       });
-      const restart = answer.changed?.restart_required === true || (answer.changed === undefined && s.apply === "restart");
+      const restart = needsRestart(s, answer);
       note(s.key, { kind: "ok", text: t(restart ? "ssc_saved_restart" : "ssc_saved") });
       loaded.reload();
     } catch (e) {
@@ -125,16 +126,19 @@ export function ServerSettings({ embedded = EMBEDDED_CONTRACT }: { embedded?: Se
   const control = (s: Setting) => {
     const current = valueOf(s, data?.values ?? {});
     const kind = controlKind(s);
-    const editable = live && canWrite(sv.who, s);
+    const editable = live && canWrite(sv.who, s, data?.values);
     const draft = drafts[s.key];
-    const shown = draft ?? (kind === "list" ? shownValue(current) : shownValue(current ?? s.default));
+    // what the file already holds and the server does not run yet is what a change starts from
+    const held = data?.pending && Object.prototype.hasOwnProperty.call(data.pending, s.key) ? data.pending[s.key] : current;
+    const shown = draft ?? (kind === "list" ? shownValue(held) : shownValue(held ?? s.default));
     const typed = draft !== undefined ? parseTyped(s, draft) : null;
     const problem = typed && !typed.ok ? typed.problem : null;
-    const restore = editable && current !== undefined && !sameValue(current, s.default) && s.default !== null;
+    const restore = editable && held !== undefined && !sameValue(held, s.default) && s.default !== null;
 
     if (s.secret) return <span className="muted">{t("ssc_secret")}</span>;
     if (!editable) {
       if (s.write.via === "file") return <span className="hint">{t("ssc_in_file")}</span>;
+      if (live && s.write.via === "api" && data?.values.settings_write === false) return <span className="hint">{t("ssc_write_off")}</span>;
       return null;
     }
     return (
@@ -146,10 +150,10 @@ export function ServerSettings({ embedded = EMBEDDED_CONTRACT }: { embedded?: Se
               role="switch"
               aria-label={s.key}
               disabled={busy === s.key}
-              checked={(current ?? s.default) === true}
+              checked={(held ?? s.default) === true}
               onChange={(e) => ask(s, e.target.checked)}
             />
-            {t((current ?? s.default) === true ? "srv_on" : "srv_off")}
+            {t((held ?? s.default) === true ? "srv_on" : "srv_off")}
           </label>
         )}
         {(kind === "number" || kind === "text" || kind === "list") && (
@@ -163,7 +167,7 @@ export function ServerSettings({ embedded = EMBEDDED_CONTRACT }: { embedded?: Se
               onChange={(e) => setDrafts({ ...drafts, [s.key]: e.target.value })}
             />
             {s.unit && <span className="hint">{unitText(s.unit)}</span>}
-            <button disabled={busy === s.key || typed === null || !typed.ok || sameValue(typed.value, current)} onClick={() => typed && typed.ok && ask(s, typed.value)}>
+            <button disabled={busy === s.key || typed === null || !typed.ok || sameValue(typed.value, held)} onClick={() => typed && typed.ok && ask(s, typed.value)}>
               {t("act_save")}
             </button>
           </>
@@ -177,7 +181,7 @@ export function ServerSettings({ embedded = EMBEDDED_CONTRACT }: { embedded?: Se
                 </option>
               ))}
             </select>
-            <button disabled={busy === s.key || typed === null || !typed.ok || sameValue(typed.value, current)} onClick={() => typed && typed.ok && ask(s, typed.value)}>
+            <button disabled={busy === s.key || typed === null || !typed.ok || sameValue(typed.value, held)} onClick={() => typed && typed.ok && ask(s, typed.value)}>
               {t("act_save")}
             </button>
           </>
@@ -241,6 +245,11 @@ export function ServerSettings({ embedded = EMBEDDED_CONTRACT }: { embedded?: Se
           ) : (
             <code>{(shownValue(current) || "-") + (truncatedKeys.has(s.key) ? "…" : "")}</code>
           )}
+          {!s.secret && data?.pending && Object.prototype.hasOwnProperty.call(data.pending, s.key) && (
+            <div className="warn" data-pending={s.key}>
+              {t("ssc_pending", { value: shownValue(data.pending[s.key]) || "-" })}
+            </div>
+          )}
           {!s.secret && s.default !== null && (
             <div className="hint">
               {t("srv_default")}: <code>{typeof s.default === "boolean" ? t(s.default ? "srv_on" : "srv_off") : shownValue(s.default) || "-"}</code>
@@ -278,6 +287,11 @@ export function ServerSettings({ embedded = EMBEDDED_CONTRACT }: { embedded?: Se
         </p>
       )}
       {data && live && sv.who.role !== "admin" && <p className="hint">{t("ssc_readonly_role")}</p>}
+      {Object.keys(data?.pending ?? {}).length > 0 && (
+        <p role="status" className="warn">
+          {t("ssc_restart_needed", { keys: Object.keys(data?.pending ?? {}).join(", ") })}
+        </p>
+      )}
       {pending && (
         <p role="alert" className="warn">
           {confirmText} <code>{`${pending.setting.key} = ${shownValue(pending.value) || "-"}`}</code>{" "}

@@ -552,3 +552,51 @@ describe("the page of the security", () => {
     expect(server.calls.some((c) => c.path === "/settings/contract")).toBe(false);
   });
 });
+
+describe("a setting the server writes in server.cfg (PUT /settings/values)", () => {
+  const written = (key: string, from: unknown, to: unknown, restart = true) => ({ key, from, to, changed: true, apply: "restart", restart_required: restart });
+
+  it("is sent to the route of the settings with no confirm_weak, and the page says that a restart is needed", async () => {
+    const puts: Call[] = [];
+    let pending: Record<string, unknown> = {};
+    const p = await show({
+      "GET /settings/contract": () => ({ ...liveAnswer({ keep_jobs: 50 }), pending_restart: pending }),
+      "PUT /settings/values": (c) => {
+        puts.push(c);
+        pending = { keep_jobs: 60 };
+        return written("keep_jobs", 50, 60);
+      },
+    });
+    expect(p.text()).not.toContain("Restart the server to apply");
+    await typeInto(p.row("keep_jobs")!.querySelector("input[aria-label=keep_jobs]") as HTMLInputElement, "60");
+    await click(button("Save", p.row("keep_jobs")!));
+    expect(puts).toHaveLength(1);
+    expect(puts[0].body).toEqual({ key: "keep_jobs", value: 60 });
+    expect(p.row("keep_jobs")!.textContent).toContain("Saved. It takes effect when the server restarts.");
+    expect(p.row("keep_jobs")!.textContent).toContain("Saved in server.cfg and not running yet: 60");
+    expect(p.text()).toContain("Restart the server to apply: keep_jobs");
+    // the control starts from what the file holds
+    expect((p.row("keep_jobs")!.querySelector("input[aria-label=keep_jobs]") as HTMLInputElement).value).toBe("60");
+  });
+
+  it("is not offered when the server says settings_write is off", async () => {
+    const p = await show({ "GET /settings/contract": () => liveAnswer({ settings_write: false }) });
+    const row = p.row("keep_jobs")!;
+    expect(row.querySelector("input, select, button")).toBeNull();
+    expect(row.textContent).toContain("Changing settings from a client is off on this server (settings_write)");
+    // the switches of the security page do not depend on it
+    expect(p.row("login_ip_limit")!.querySelector("input")).toBeTruthy();
+  });
+
+  it("is not offered to a login that is not an administrator", async () => {
+    const p = await show({ "GET /settings/values": () => json(lightFor()) }, "operator");
+    expect(p.row("keep_jobs")!.querySelector("input, select, button")).toBeNull();
+  });
+
+  it("explains a refusal because of the file", async () => {
+    const p = await show({ "GET /settings/contract": () => liveAnswer({ keep_jobs: 50 }), "PUT /settings/values": () => refusal(409, "settings_file", "read only") });
+    await typeInto(p.row("keep_jobs")!.querySelector("input[aria-label=keep_jobs]") as HTMLInputElement, "61");
+    await click(button("Save", p.row("keep_jobs")!));
+    expect(p.row("keep_jobs")!.textContent).toContain("The server could not read or write its server.cfg, so nothing was changed.");
+  });
+});

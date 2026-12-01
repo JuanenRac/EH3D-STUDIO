@@ -28,7 +28,8 @@ export interface ContractGroup {
 }
 
 export interface SettingWrite {
-  via: "policy" | "file" | string;
+  /** `policy`: the security page, in force as the contract says; `api`: written in server.cfg by `PUT /settings/values`, in force after a restart; `file`: only in server.cfg. */
+  via: "policy" | "api" | "file" | string;
   method?: string | null;
   path?: string | null;
   file?: string;
@@ -70,6 +71,8 @@ export interface SettingsContract {
 export interface LiveContract extends SettingsContract {
   values?: Record<string, unknown>;
   server_version?: string;
+  /** The keys whose value in server.cfg is not the one that runs yet, with the value in the file. */
+  pending_restart?: Record<string, unknown>;
   /** The SHA-256 of the contract document of the server (line ends as LF). */
   contract_hash?: string;
 }
@@ -89,6 +92,8 @@ export interface LoadedContract {
   serverVersion: string | null;
   /** The reason the live contract was not used (a code of the server, `schema` or `shape`); null for a live contract. */
   why: string | null;
+  /** Saved in server.cfg and waiting for a restart (live contract only): the key and the value in the file; `values` keeps the running ones. */
+  pending?: Record<string, unknown>;
   /** Whether the contract of the server is the copy Studio keeps; absent for the copy alone. */
   hash?: HashState;
   /** Light view: keys the server marks secret (no value is ever kept), keys it keeps back (a path of the computer), values it cut, and keys changed through the security page. */
@@ -207,8 +212,10 @@ export function isHighRisk(s: Setting): boolean {
 }
 
 /** Whether this person may change the setting through the API: the contract names a route for it, it is no secret, the role is enough and a token's scope (if it has scopes) includes the one the setting needs. */
-export function canWrite(who: Who | null | undefined, s: Setting): boolean {
-  if (!who || s.secret || s.write.via !== "policy" || !s.write.method || !s.write.path) return false;
+export function canWrite(who: Who | null | undefined, s: Setting, values: Record<string, unknown> = {}): boolean {
+  if (!who || s.secret || (s.write.via !== "policy" && s.write.via !== "api") || !s.write.method || !s.write.path) return false;
+  // the server says it takes no change of server.cfg from a client
+  if (s.write.via === "api" && values.settings_write === false) return false;
   if (s.role && !atLeast(who.role, s.role as Role)) return false;
   if (s.scope && who.scopes != null && !who.scopes.includes(s.scope)) return false;
   return controlKind(s) !== "generic";
@@ -275,16 +282,28 @@ export function parseTyped(s: Setting, text: string): Typed {
   }
 }
 
-/** The answer of a write: the policy and, in `changed`, what the server did with the key. */
+/** The answer of a write. The security page answers with the policy and, in `changed`, what it did with the key; `PUT /settings/values` answers flat, `changed` being true or false. */
 export interface WriteAnswer {
-  changed?: { key: string; from?: unknown; to?: unknown; apply?: string; restart_required?: boolean };
+  changed?: boolean | { key: string; from?: unknown; to?: unknown; apply?: string; restart_required?: boolean };
+  restart_required?: boolean;
+}
+
+/** Whether the server must start again for what was written to be in force. An answer that does not say is judged by the `apply` of the setting. */
+export function needsRestart(s: Setting, answer: WriteAnswer): boolean {
+  const said = typeof answer.changed === "object" ? answer.changed.restart_required : answer.restart_required;
+  return typeof said === "boolean" ? said : s.apply === "restart";
+}
+
+/** The `pending_restart` of the full contract; anything but an object is nothing pending. */
+export function pendingOf(x: unknown): Record<string, unknown> {
+  return typeof x === "object" && x !== null && !Array.isArray(x) ? (x as Record<string, unknown>) : {};
 }
 
 /** Writes a setting by the method and the route its entry of the contract names. A looser value than recommended is sent with `confirm_weak`. */
 export async function writeSetting(http: ServiceHttp, s: Setting, value: unknown, confirmWeak = false): Promise<WriteAnswer> {
   if (!canWrite({ role: "admin", scopes: null }, s)) throw new Error(`${s.key} is not written through the API`);
   const json: Record<string, unknown> = { key: s.key, value };
-  if (confirmWeak) json.confirm_weak = true;
+  if (confirmWeak && s.write.via === "policy") json.confirm_weak = true;
   return http.json<WriteAnswer>((s.write.method ?? "PUT").toUpperCase(), writePath(s), { json });
 }
 
@@ -480,7 +499,7 @@ export async function loadContract(read: () => Promise<unknown>, embedded: Setti
     const values = (live as LiveContract).values;
     const version = (live as LiveContract).server_version;
     const hash = (live as LiveContract).contract_hash;
-    return { contract: live, source: "live", values: values && typeof values === "object" ? values : {}, serverVersion: typeof version === "string" ? version : null, why: null, hash: compareHash(hash) };
+    return { contract: live, source: "live", values: values && typeof values === "object" ? values : {}, serverVersion: typeof version === "string" ? version : null, why: null, hash: compareHash(hash), pending: pendingOf((live as LiveContract).pending_restart) };
   } catch (e) {
     const code = typeof e === "object" && e !== null && "code" in e ? String((e as { code: unknown }).code) : "unreachable";
     return { contract: embedded, source: "embedded", values: {}, serverVersion: null, why: code };

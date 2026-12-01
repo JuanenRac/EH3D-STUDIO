@@ -65,7 +65,19 @@ export function JobPage({ id }: { id: string }) {
                 {t("act_confirm")}
               </button>
             )}
-            {a.pause && <button onClick={() => void act(() => api.pauseJob(job.id))}>{t("act_pause")}</button>}
+            {a.pause && (
+              <button
+                onClick={() =>
+                  void act(async () => {
+                    await api.pauseJob(job.id);
+                    // a drilling or routing job goes on to the end of its hole or path before it holds
+                    if (job.kind !== "gcode") say(t("job_pause_later"), "ok");
+                  })
+                }
+              >
+                {t("act_pause")}
+              </button>
+            )}
             {a.resume && (
               <button className="primary" disabled={old} onClick={() => void act(() => api.resumeJob(job.id, job.pause?.question), undefined, "order")}>
                 {t("act_resume")}
@@ -107,7 +119,7 @@ export function JobPage({ id }: { id: string }) {
           </p>
         )}
         {job.message && <p className="warn">{job.message}</p>}
-        {job.pause && <p className="warn">{t("job_waits_for", { what: t(pauseKey(job.pause), { tool: job.pause.tool ?? "" }) })}</p>}
+        {job.pause && <p className="warn">{t("job_waits_for", { what: t(pauseKey(job.pause, job.kind), { tool: job.pause.tool ?? "" }) })}</p>}
         {canGoOn(job, session.role) && <p className="hint">{from != null ? t("job_resume_help", { line: from }) : t("job_go_on_help")}</p>}
         {refused?.id === job.id && (
           <p className="error" role="alert">
@@ -119,6 +131,8 @@ export function JobPage({ id }: { id: string }) {
             {t("job_goes_on_from")} <a href={`#/job/${encodeURIComponent(job.resumed_from)}`}>{job.resumed_from}</a>
           </p>
         )}
+        {job.view?.cutter_applied === true && <p className="hint">{t("sum_cutter_applied")}</p>}
+        {job.view?.warnings?.some((w) => w.code === "cutter_paths_as_sent") && <p className="warn">{t("warn_cutter_paths_as_sent")}</p>}
         {(job.view?.spindle_warnings?.length ?? 0) > 0 && (
           <div className="spindle-warning" role="alert">
             <strong>{t("spindle_warn_title")}</strong>

@@ -118,10 +118,13 @@ describe("the copy of the contract kept in Studio", () => {
     for (const s of COPY.settings) expect(ids, s.key).toContain(s.group);
   });
 
-  it("marks 20 keys as written by the policy and the rest as set in server.cfg", () => {
+  it("marks 20 keys as written by the policy, 7 as written through the settings route and the rest as set in server.cfg", () => {
     const policy = COPY.settings.filter((s) => s.write.via === "policy");
     expect(policy.length).toBe(20);
-    expect(COPY.settings.filter((s) => s.write.via === "file").length).toBe(COPY.settings.length - 20);
+    const api = COPY.settings.filter((s) => s.write.via === "api");
+    expect(api.map((s) => s.key).sort()).toEqual(["events_ping_s", "keep_jobs", "keep_tasks", "notifications_keep", "printer_poll_s", "tasks_enabled", "work_keep"]);
+    for (const s of api) expect(writePath(s), s.key).toBe("/settings/values");
+    expect(COPY.settings.filter((s) => s.write.via === "file").length).toBe(COPY.settings.length - 27);
     // none of the keys written through the API is a secret
     for (const s of policy) expect(s.secret, s.key).toBe(false);
   });
@@ -131,7 +134,7 @@ describe("the texts of the screen of the settings", () => {
   const KEYS = Object.keys(ROWS).filter((k) => k.startsWith("ssc_"));
 
   it("exist in every language of Studio, with the same markers as English", () => {
-    expect(KEYS.length).toBe(22);
+    expect(KEYS.length).toBe(25);
     const markers = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
     for (const k of KEYS) {
       const english = text("en", k as keyof typeof ROWS);
@@ -231,9 +234,11 @@ describe("who may change a setting", () => {
     expect(canWrite({ role: "admin" }, make({ key: "a", write: { via: "policy", method: null, path: null } }))).toBe(false);
   });
 
-  it("is the administrator for the 20 keys of the policy of the real contract and nobody for the other keys", () => {
+  it("is the administrator for the 27 keys the API writes in the real contract and nobody for the other keys", () => {
     const writable = COPY.settings.filter((s) => canWrite({ role: "admin" }, s));
-    expect(writable.length).toBe(20);
+    expect(writable.length).toBe(27);
+    // with the switch of the server off, only the 20 of the security page are left
+    expect(COPY.settings.filter((s) => canWrite({ role: "admin" }, s, { settings_write: false })).length).toBe(20);
     expect(COPY.settings.filter((s) => canWrite({ role: "operator" }, s))).toEqual([]);
   });
 });
@@ -309,7 +314,7 @@ describe("writing a setting", () => {
     const t = transport(() => reply({ changed: { key: "mdns_announce", from: false, to: true, apply: "now", restart_required: false } }));
     const answer = await writeSetting(t.http, make({ key: "mdns_announce" }), true);
     expect(t.calls).toEqual([{ method: "PUT", path: "/api/v1/auth/policy", body: { key: "mdns_announce", value: true } }]);
-    expect(answer.changed?.restart_required).toBe(false);
+    expect(answer.changed).toMatchObject({ restart_required: false });
   });
 
   it("carries confirm_weak only when it was confirmed", async () => {

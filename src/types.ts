@@ -179,7 +179,7 @@ export interface DryRunView {
 
 /** One thing that looks wrong in the work (`values` are the numbers it is about, in mm; `axis` is X, Y or Z for out_of_course). */
 export interface WorkWarning {
-  code: "tiny" | "too_big" | "far" | "scale" | "out_of_course" | "units_supposed";
+  code: "tiny" | "too_big" | "far" | "scale" | "out_of_course" | "units_supposed" | "cutter_paths_as_sent";
   axis?: string;
   values: number[];
 }
@@ -200,6 +200,8 @@ export interface JobView {
   /** The dry run of the exact plan (absent for a G-code job) and what looks wrong in the work, as the server found them. */
   dry_run?: DryRunView | null;
   warnings?: WorkWarning[];
+  /** A routing job on a machine that declares its cutter: whether the paths were moved by its radius (absent: the machine declares none). */
+  cutter_applied?: boolean;
   /** The tools (or pens) that were switched off and how many holes or paths were already done, as the server left them out. */
   skipped_tools?: number[];
   skipped?: number;
