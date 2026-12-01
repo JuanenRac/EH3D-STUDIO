@@ -131,7 +131,7 @@ function contractOf(settings: Setting[]): SettingsContract {
 const putAnswer = (key: string, from: unknown, to: unknown, restart = false) => ({ changed: { key, from, to, apply: restart ? "restart" : "now", restart_required: restart } });
 
 describe("the settings of the server, drawn from the live contract", () => {
-  it("shows the 15 groups in the order of the contract and a row for every one of the 89 keys", async () => {
+  it("shows the groups in the order of the contract and a row for every one of the keys", async () => {
     const p = await show({ "GET /settings/contract": () => liveAnswer() });
     expect(p.text()).toContain("Contract read from the server 1.2.3.");
     expect(p.$$("section[data-group]").map((s) => s.getAttribute("data-group"))).toEqual(EMBEDDED_CONTRACT.groups.map((g) => g.id));
