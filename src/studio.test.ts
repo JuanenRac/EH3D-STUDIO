@@ -383,9 +383,9 @@ describe("free G-code jobs, the GRBL connection, hold and resume", () => {
     expect(jobActions(gcode("waiting_operator", { kind: "hold" }), "operator")).toMatchObject({ pause: false, resume: true, confirm: false });
     expect(jobActions(gcode("waiting_operator", { kind: "resume" }), "operator")).toMatchObject({ resume: true, confirm: false });
     expect(jobActions(gcode("running"), "viewer")).toMatchObject({ pause: false, resume: false, cancel: false });
-    // a drilling job waiting for a tool is still answered with Confirm, and cannot be held
+    // a drilling job waiting for a tool is still answered with Confirm; while it runs it can be held
     expect(jobActions({ kind: "drill", state: "waiting_operator", pause: { kind: "tool_change", tool: 2 } }, "operator")).toMatchObject({ confirm: true, resume: false });
-    expect(jobActions({ kind: "drill", state: "running", pause: null }, "operator").pause).toBe(false);
+    expect(jobActions({ kind: "drill", state: "running", pause: null }, "operator").pause).toBe(true);
   });
 
   it("names what a job waits for and what kind it is", () => {
