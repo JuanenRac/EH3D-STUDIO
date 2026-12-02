@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The README says that 27 limits can only be lowered and gives the current test count (733):** the settings paragraphs and the test count of the README in the eight languages match the code; the translations have no native review.
 - **Limits can only be lowered from the settings page:** the copy of the settings contract is the current one of the server (27 limits with `write.mode = "tighten_only"`). For these keys the page accepts only values from the minimum of the range up to the lower of the value the server runs with and the one waiting in `server.cfg` (a limit cannot be raised in two steps either), says so under the key and that raising it is done in `server.cfg`, and does not offer the default when it is higher. The refusal `setting_not_stricter` (`422`) has its sentence in the eight languages. 11 new tests; checked against a simulated server only.
 - **A development dependency with a known flaw is updated:** `minimatch` goes to 11.0.10 in the lock file (a high-severity advisory fixed in 11.0.7). It is used only to build and test, never in the published pages.
 
