@@ -7,7 +7,7 @@ import { StartJobButton } from "../components/StartJob";
 import { PlanDownload, PlanView } from "../components/PlanView";
 import { mayHaveArrived, stopErrorText } from "../i18n";
 import { took } from "../jobtools";
-import { canGoOn, duration, isActive, jobActions, jobKindKey, jobPercent, pauseKey, resumeLine, resumeRefusal, spindleFindingKey } from "../model";
+import { canGoOn, duration, isActive, jobActions, jobKindKey, jobPercent, pauseKey, resumeLine, resumeRefusal, spindleFindingKey, warningEntries, warningLine } from "../model";
 import { ToolTable } from "./Prepare";
 import { JOB_TONE, stateKey } from "./Monitor";
 
@@ -132,7 +132,17 @@ export function JobPage({ id }: { id: string }) {
           </p>
         )}
         {job.view?.cutter_applied === true && <p className="hint">{t("sum_cutter_applied")}</p>}
-        {job.view?.warnings?.some((w) => w.code === "cutter_paths_as_sent") && <p className="warn">{t("warn_cutter_paths_as_sent")}</p>}
+        {job.view && (job.view.warnings?.length ?? 0) > 0 && (
+          <div className="spindle-warning" role="alert" data-testid="job-warnings">
+            <ul>
+              {warningEntries(job.view).map((w, i) => (
+                <li key={i} data-code={w.code}>
+                  {warningLine(lang, w)}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         {(job.view?.spindle_warnings?.length ?? 0) > 0 && (
           <div className="spindle-warning" role="alert">
             <strong>{t("spindle_warn_title")}</strong>

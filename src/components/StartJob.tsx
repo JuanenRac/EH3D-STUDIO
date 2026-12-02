@@ -2,7 +2,7 @@
  * goes (the dry run of the exact plan) and what looks wrong in the file, and starts it from there. GPL-3.0-or-later. */
 import { useEffect, useState } from "react";
 import { useApp } from "../context";
-import { confirmStartOn, duration, reachLine, startSummary } from "../model";
+import { confirmStartOn, duration, reachLine, startSummary, warningLine } from "../model";
 import type { JobView } from "../types";
 import { StartButton } from "./ui";
 
@@ -16,7 +16,7 @@ function storage(): Pick<Storage, "getItem"> | null {
 
 /** The facts of a job, its dry run and its warnings. Used before the start and in the preview of the Prepare page. */
 export function SummaryFacts({ view, compact }: { view: JobView; compact?: boolean }) {
-  const { t } = useApp();
+  const { t, lang } = useApp();
   const s = startSummary(view);
   return (
     <div className="start-summary">
@@ -50,7 +50,7 @@ export function SummaryFacts({ view, compact }: { view: JobView; compact?: boole
         <div className="spindle-warning" role="alert">
           <ul>
             {s.warnings.map((w, i) => (
-              <li key={i}>{t(w.key, w.vars)}</li>
+              <li key={i}>{warningLine(lang, w)}</li>
             ))}
           </ul>
         </div>
