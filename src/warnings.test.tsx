@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /* The warnings of the view of a drilling or routing job: the twelve of the catalog of the server (docs/warning-codes.json) are written in the eight languages, in the page of a job and in the summary
  * before the start. Checked as logic and as pages; not tried on a machine. GPL-3.0-or-later. */
 import { existsSync, readFileSync } from "node:fs";
