@@ -19,6 +19,7 @@ import {
   controlKind,
   groupSettings,
   isHighRisk,
+  isTightenOnly,
   loadSettings,
   needsRestart,
   parseTyped,
@@ -26,6 +27,7 @@ import {
   readLight,
   sameValue,
   shownValue,
+  tightenCeiling,
   unitText,
   unlistedSettings,
   valueOf,
@@ -131,9 +133,12 @@ export function ServerSettings({ embedded = EMBEDDED_CONTRACT }: { embedded?: Se
     // what the file already holds and the server does not run yet is what a change starts from
     const held = data?.pending && Object.prototype.hasOwnProperty.call(data.pending, s.key) ? data.pending[s.key] : current;
     const shown = draft ?? (kind === "list" ? shownValue(held) : shownValue(held ?? s.default));
-    const typed = draft !== undefined ? parseTyped(s, draft) : null;
+    // a limit that a client may only lower: nothing above the lower of the value that runs and the one waiting in the file is accepted
+    const ceiling = tightenCeiling(s, data?.values ?? {}, data?.pending ?? {});
+    const typed = draft !== undefined ? parseTyped(s, draft, ceiling) : null;
     const problem = typed && !typed.ok ? typed.problem : null;
-    const restore = editable && held !== undefined && !sameValue(held, s.default) && s.default !== null;
+    // the default of such a limit is offered only when it is not above the one in force: raising it is done in server.cfg
+    const restore = editable && held !== undefined && !sameValue(held, s.default) && s.default !== null && (ceiling === null || typeof s.default !== "number" || s.default <= ceiling);
 
     if (s.secret) return <span className="muted">{t("ssc_secret")}</span>;
     if (!editable) {
@@ -200,7 +205,8 @@ export function ServerSettings({ embedded = EMBEDDED_CONTRACT }: { embedded?: Se
     const kind = controlKind(s);
     const extra: TextKey | undefined = PERSISTENCE_NOTES[s.key] ?? SWITCH_NOTES[s.key];
     const draft = drafts[s.key];
-    const typed = draft !== undefined ? parseTyped(s, draft) : null;
+    const ceiling = tightenCeiling(s, data?.values ?? {}, data?.pending ?? {});
+    const typed = draft !== undefined ? parseTyped(s, draft, ceiling) : null;
     const notice = notices[s.key];
     const warn = contractText(s.warning, lang);
     return (
@@ -217,9 +223,19 @@ export function ServerSettings({ embedded = EMBEDDED_CONTRACT }: { embedded?: Se
             </div>
           )}
           {kind === "list" && <div className="hint">{t("ssc_list_hint")}</div>}
+          {shows && isTightenOnly(s) && ceiling !== null && (
+            <div className="hint" data-tighten={s.key}>
+              {t("ssc_tighten_hint", { min: s.min ?? "", max: ceiling })}
+            </div>
+          )}
           {typed && !typed.ok && typed.problem === "number" && (
             <div role="alert" className="error">
               {t("ssc_bad_number", { min: s.min ?? "", max: s.max ?? "" })}
+            </div>
+          )}
+          {typed && !typed.ok && typed.problem === "stricter" && (
+            <div role="alert" className="error">
+              {t("ssc_bad_stricter", { min: s.min ?? "", max: ceiling ?? "" })}
             </div>
           )}
           {typed && !typed.ok && typed.problem === "text" && (

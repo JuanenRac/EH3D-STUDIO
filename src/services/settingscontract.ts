@@ -33,6 +33,10 @@ export interface SettingWrite {
   method?: string | null;
   path?: string | null;
   file?: string;
+  /** `any`: any value in the range; `tighten_only`: a limit that a client may only make stricter (see `stricter`). Absent: `any`. */
+  mode?: "any" | "tighten_only" | string;
+  /** For `tighten_only`: `lower` means that a value higher than the one in force is refused with `setting_not_stricter`. */
+  stricter?: "lower" | string;
 }
 
 export interface Setting {
@@ -221,6 +225,22 @@ export function canWrite(who: Who | null | undefined, s: Setting, values: Record
   return controlKind(s) !== "generic";
 }
 
+/** Whether a client may only make this setting stricter, that is lower (`write.mode = tighten_only`, `write.stricter = lower`). Raising such a limit is done in server.cfg. */
+export function isTightenOnly(s: Setting): boolean {
+  return s.write.mode === "tighten_only" && s.write.stricter === "lower";
+}
+
+/**
+ * The highest value a client may send for a limit that can only be made stricter: the lower of the value the server runs with and the one waiting in server.cfg (a limit cannot be raised
+ * in two steps either), and never more than the top of its range. Null for a setting that is not such a limit. With no value known (the copy alone) it is the top of the range.
+ */
+export function tightenCeiling(s: Setting, values: Record<string, unknown> = {}, pending: Record<string, unknown> = {}): number | null {
+  if (!isTightenOnly(s)) return null;
+  const known = [valueOf(s, values), Object.prototype.hasOwnProperty.call(pending, s.key) ? pending[s.key] : undefined].filter((v): v is number => typeof v === "number" && Number.isFinite(v));
+  const tops = typeof s.max === "number" ? [s.max, ...known] : known;
+  return tops.length > 0 ? Math.min(...tops) : null;
+}
+
 /** The route of the contract without the base that the transport adds. */
 export function writePath(s: Setting): string {
   const path = s.write.path ?? "";
@@ -247,15 +267,19 @@ export function shownValue(v: unknown): string {
 }
 
 /** What a person typed for a setting and why it is wrong: `{ ok: true, value }` with the value to send, or `{ ok: false, problem }` naming what the client found. */
-export type Typed = { ok: true; value: unknown } | { ok: false; problem: "number" | "text" | "choice" };
+export type Typed = { ok: true; value: unknown } | { ok: false; problem: "number" | "text" | "choice" | "stricter" };
 
-/** Checks what was typed against the contract before anything is sent: the type, the range of a number, the length of a text and the choices of an enum. */
-export function parseTyped(s: Setting, text: string): Typed {
+/**
+ * Checks what was typed against the contract before anything is sent: the type, the range of a number, the length of a text and the choices of an enum. For a limit that can only be made
+ * stricter, `ceiling` (see `tightenCeiling`) is the highest value accepted: a number in the range but above it is the problem `stricter`.
+ */
+export function parseTyped(s: Setting, text: string, ceiling: number | null = null): Typed {
   switch (controlKind(s)) {
     case "number": {
       if (!/^-?\d{1,15}$/.test(text.trim())) return { ok: false, problem: "number" };
       const n = Number(text.trim());
       if (n < (s.min as number) || n > (s.max as number)) return { ok: false, problem: "number" };
+      if (ceiling !== null && isTightenOnly(s) && n > ceiling) return { ok: false, problem: "stricter" };
       return { ok: true, value: n };
     }
     case "text": {
