@@ -35,4 +35,16 @@ describe("the refusals of the server", () => {
     const missing = codes.filter((c) => !exempt.has(c) && !(`err_${c}` in ROWS));
     expect(missing).toEqual([]);
   });
+
+  it("tell in the eight languages that paths_changed is also about the way the tools cut, not the paths alone", () => {
+    // feed, depth, passes and the speed of the spindle are what the server now checks besides the paths (its catalog sentence)
+    const marks: Record<string, string> = {
+      en: "spindle speed", es: "velocidad del husillo", it: "velocità del mandrino", de: "Spindeldrehzahl", fr: "vitesse de la broche", pt: "velocidade do fuso", zh: "主轴转速", ja: "スピンドル回転数",
+    };
+    expect(Object.keys(marks)).toHaveLength(LANGS.length);
+    for (const lang of LANGS) {
+      const sentence = text(lang, "err_paths_changed");
+      expect(sentence, lang).toContain(marks[lang]);
+    }
+  });
 });
