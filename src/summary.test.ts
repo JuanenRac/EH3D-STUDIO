@@ -54,7 +54,7 @@ describe("the summary before a job starts", () => {
       { code: "out_of_course", axis: "Y", values: [4.44] },
     ];
     for (const w of all) {
-      const key = warningKey(w.code);
+      const key = warningKey(w.code) as TextKey;
       expect(ROWS, w.code).toHaveProperty(key);
       for (const lang of LANGS) {
         const line = text(lang, key as TextKey, warningVars(w));

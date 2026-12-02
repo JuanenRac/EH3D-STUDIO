@@ -32,7 +32,7 @@ const VALUES: Record<string, { values: number[]; axis?: string }> = {
   scale: { values: [2, 2] },
   out_of_course: { values: [3.2], axis: "X" },
 };
-const warning = (code: WorkWarning["code"]): WorkWarning => ({ code, values: [], ...VALUES[code] });
+const warning = (code: WorkWarning["code"]): WorkWarning => ({ ...VALUES[code], code, values: VALUES[code]?.values ?? [] });
 
 const view = (warnings: WorkWarning[]): JobView => ({ kind: "route", name: "r", tools: [], holes: [], paths: [], bounds_mm: null, items: 0, hole_ends: [], estimate_s: null, travel_mm: null, warnings });
 
