@@ -1,5 +1,9 @@
 /* What the pages decide with: the navigation and who may see what, the rules a name or a password must follow before it is sent, how the fleet is grouped, and
  * how a job is counted. Pure functions, tested on their own. GPL-3.0-or-later. */
+import warningCatalog from "./data/warning-codes.json";
+import { ROWS } from "./texts";
+import { text } from "./i18n";
+import type { Lang, TextKey } from "./i18n";
 import type { Fleet, FleetMachine, JobKind, JobPause, JobState, JobSummary, Machine, MachineInput, Role, SpindleFinding, SpindleId, DryRunView, JobView, WorkWarning } from "./types";
 
 // ---- the tokens of the programs
@@ -32,8 +36,39 @@ export function spindleFindingKey(code: SpindleFinding["code"]): "spindle_rpm_ab
 }
 
 /** The text that says one thing that looks wrong in the work of a job. */
-export function warningKey(code: WorkWarning["code"]): "warn_tiny" | "warn_too_big" | "warn_far" | "warn_scale" | "warn_out_of_course" | "warn_units_supposed" | "warn_cutter_paths_as_sent" {
-  return `warn_${code}` as const;
+export function warningKey(code: WorkWarning["code"]): TextKey | null {
+  const key = `warn_${code}`;
+  return key in ROWS ? (key as TextKey) : null;
+}
+
+/** The language code the server uses for a language of Studio in its catalog of warnings (`docs/warning-codes.json`). */
+const CATALOG_LANG: Record<Lang, string> = { en: "en", es: "es", it: "it", de: "de", fr: "fr", pt: "pt-PT", zh: "zh", ja: "ja" };
+
+/** The sentence the server's catalog gives for a warning, in a language of Studio (English when that language has none); null for a code the catalog does not know. */
+export function catalogSentence(lang: Lang, code: string): string | null {
+  const entry = (warningCatalog as { code: string; message: Record<string, string> }[]).find((w) => w.code === code);
+  if (!entry) return null;
+  return entry.message[CATALOG_LANG[lang]] ?? entry.message.en ?? null;
+}
+
+/** One warning of a view, ready to be written: the code, the text row with its numbers when Studio has one, and what it names. */
+export interface WarningEntry {
+  code: WorkWarning["code"];
+  key: TextKey | null;
+  vars: Record<string, string | number>;
+  detail?: string;
+}
+
+/** The warning as one sentence in the language: Studio's own text with the numbers when it has one, else the sentence of the server's catalog (and the name it gives in `detail`), else the code. */
+export function warningLine(lang: Lang, w: WarningEntry): string {
+  if (w.key) return text(lang, w.key, w.vars);
+  const sentence = catalogSentence(lang, w.code) ?? w.code;
+  return w.detail ? `${sentence} (${w.detail})` : sentence;
+}
+
+/** The warnings of a view, in the order of the server. */
+export function warningEntries(view: JobView): WarningEntry[] {
+  return (view.warnings ?? []).map((w) => ({ code: w.code, key: warningKey(w.code), vars: warningVars(w), ...(w.detail ? { detail: w.detail } : {}) }));
 }
 
 /** The numbers a warning is written with, in the names its text uses. */
@@ -52,7 +87,14 @@ export function warningVars(w: WorkWarning): Record<string, string | number> {
       return { axis: w.axis ?? "", mm: v[0] };
     case "units_supposed":
     case "cutter_paths_as_sent":
+    case "compensate_without_cutter":
+    case "rack_needs_v2":
+    case "rack_no_changer":
+    case "rack_unknown_field":
+    case "request_version_newer":
       return {};
+    default:
+      return {}; // a code of a newer server: its sentence has no numbers to fill in
   }
 }
 
@@ -63,7 +105,7 @@ export interface StartSummary {
   sizeMm: [number, number] | null;
   seconds: number | null;
   reach: DryRunView | null;
-  warnings: { key: ReturnType<typeof warningKey>; vars: Record<string, string | number> }[];
+  warnings: WarningEntry[];
   /** The paths of a routing job are moved by the radius of the cutter: what is drawn is what is cut. */
   cutterApplied: boolean;
   /** The exact plan goes past the course of an axis. */
@@ -80,7 +122,7 @@ export function startSummary(view: JobView): StartSummary {
     sizeMm: b ? [Math.round((b[2] - b[0]) * 10) / 10, Math.round((b[3] - b[1]) * 10) / 10] : null,
     seconds: reach ? reach.seconds : view.estimate_s,
     reach,
-    warnings: (view.warnings ?? []).map((w) => ({ key: warningKey(w.code), vars: warningVars(w) })),
+    warnings: warningEntries(view),
     outOfCourse: reach ? !reach.within_course : false,
     cutterApplied: view.cutter_applied === true,
   };

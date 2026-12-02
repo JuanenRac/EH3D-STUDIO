@@ -73,7 +73,7 @@ Against a stand-in of the server and a false `EventSource`. Never with a real ma
 
 ## The radius of the cutter
 
-- A routing job whose view says `cutter_applied` shows that its paths are moved by the radius of the cutter; the warning `cutter_paths_as_sent` says that they are used as sent.
+- A routing job whose view says `cutter_applied` shows that its paths are moved by the radius of the cutter; the warning `cutter_paths_as_sent` says that they are used as sent, and `compensate_without_cutter` that compensation was asked on a machine that declares no cutter, so nothing was moved. The page of a job and the summary before the start write every warning of the view (the 12 of the catalog of the server, `docs/warning-codes.json`, kept in `src/data/warning-codes.json`) in the language of the person: Studio's own sentence with the numbers where it has one, the sentence of the catalog for the others (and the name that `rack_unknown_field` gives), and the code itself for one it does not know yet.
 - `422 cutter_does_not_fit` refuses a job whose cutter does not fit in one of its paths. After `422 paths_changed` the job is read again, to be looked at before it is started again.
 
 Checked against a simulated server only; not tried on a machine.

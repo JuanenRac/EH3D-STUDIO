@@ -4,7 +4,7 @@
 # Copyright (C) 2026 JuanenRac (Electro Hobby 3D)
 # GPL-3.0-or-later - see LICENSE
 # =============================================================================
-"""Keeps the copy of the settings contract of the server that Studio draws its settings page from.
+"""Keeps the copy of the settings contract of the server that Studio draws its settings page from, and the copy of its catalog of warnings (`docs/warning-codes.json`, the sentence of every warning of a job).
 
     python tools/sync_settings_contract.py --check     # exit 1 when the copy is not the file of the server (next to this repository), is not a valid contract or its hash file is stale
     python tools/sync_settings_contract.py --write     # copies docs/settings-contract.json of the sibling EH3D-SERVER into src/data/settings-contract.json and writes its hash
@@ -30,6 +30,8 @@ ROOT = Path(__file__).resolve().parent.parent
 COPY = ROOT / "src" / "data" / "settings-contract.json"
 SIBLING = ROOT.parent / "EH3D-SERVER" / "docs" / "settings-contract.json"
 HASH_FILE = ROOT / "src" / "services" / "contracthash.ts"
+WARNINGS_COPY = ROOT / "src" / "data" / "warning-codes.json"
+WARNINGS_SIBLING = ROOT.parent / "EH3D-SERVER" / "docs" / "warning-codes.json"
 
 SCHEMA = "eh3d.settings.contract/1"
 LANGUAGES = ["en", "es", "de", "fr", "it", "ja", "zh", "pt"]
@@ -130,6 +132,69 @@ def schema_problems(doc: object) -> list[str]:
     return problems
 
 
+def warning_problems(doc: object) -> list[str]:
+    """What is wrong with the catalog of warnings: a list of codes, each with a sentence in the eight languages of the server (pt-PT is `pt-PT` there)."""
+    langs = ["en", "es", "de", "fr", "it", "ja", "zh", "pt-PT"]
+    if not isinstance(doc, list) or not doc:
+        return ["the catalog of warnings is not a list of codes"]
+    problems: list[str] = []
+    seen: set[str] = set()
+    for entry in doc:
+        code = entry.get("code") if isinstance(entry, dict) else None
+        if not isinstance(code, str) or not code:
+            problems.append(f"a warning has no code: {entry!r}")
+            continue
+        if code in seen:
+            problems.append(f"{code}: the code is repeated")
+        seen.add(code)
+        message = entry.get("message")
+        problems += [f"{code}: no sentence in {lang}" for lang in langs if not isinstance(message, dict) or not str(message.get(lang, "")).strip()]
+    return problems
+
+
+def check_warnings() -> int:
+    """0 when the copy of the catalog of warnings is valid and, with the sibling next to this repository, the same file as the server's."""
+    if not WARNINGS_COPY.is_file():
+        print(f"WARNING_CODES=FAIL: {WARNINGS_COPY.relative_to(ROOT).as_posix()} is missing (python tools/sync_settings_contract.py --write)")
+        return 1
+    try:
+        doc = read_json(WARNINGS_COPY)
+    except (OSError, ValueError) as e:
+        print(f"WARNING_CODES=FAIL: the copy is not valid JSON: {e}")
+        return 1
+    problems = warning_problems(doc)
+    mode = "schema only"
+    if not problems and WARNINGS_SIBLING.is_file():
+        mode = "against the server"
+        if normalised(WARNINGS_COPY) != normalised(WARNINGS_SIBLING):
+            problems.append("the copy differs from docs/warning-codes.json of EH3D-SERVER (python tools/sync_settings_contract.py --write)")
+    for p in problems:
+        print(f"  {p}")
+    if problems:
+        print(f"WARNING_CODES=FAIL ({len(problems)} problem(s))")
+        return 1
+    digest = hashlib.sha256(normalised(WARNINGS_COPY).encode("utf-8")).hexdigest()[:12]
+    print(f"WARNING_CODES=PASS ({len(doc)} warnings, {mode}, hash {digest})")
+    return 0
+
+
+def write_warnings() -> int:
+    """Copies the catalog of warnings of the sibling server into Studio, after checking it is one Studio understands."""
+    if not WARNINGS_SIBLING.is_file():
+        print("WARNING_CODES=FAIL: EH3D-SERVER is not next to this repository, there is nothing to copy")
+        return 1
+    problems = warning_problems(read_json(WARNINGS_SIBLING))
+    if problems:
+        for p in problems:
+            print(f"  {p}")
+        print("WARNING_CODES=FAIL: the file of the server is not a catalog Studio understands")
+        return 1
+    WARNINGS_COPY.parent.mkdir(parents=True, exist_ok=True)
+    WARNINGS_COPY.write_bytes(normalised(WARNINGS_SIBLING).encode("utf-8"))
+    print(f"copied {WARNINGS_SIBLING.name} to {WARNINGS_COPY.relative_to(ROOT).as_posix()}")
+    return check_warnings()
+
+
 def check() -> int:
     """0 when the copy is a valid contract and, with the sibling next to this repository, the same file as the server's."""
     if not COPY.is_file():
@@ -185,7 +250,9 @@ def main(argv: list[str] | None = None) -> int:
     mode.add_argument("--check", action="store_true", help="verify the copy (the default)")
     mode.add_argument("--write", action="store_true", help="copy the contract of the sibling EH3D-SERVER")
     args = parser.parse_args(argv)
-    return write() if args.write else check()
+    if args.write:
+        return write() or write_warnings()
+    return check() or check_warnings()
 
 
 if __name__ == "__main__":

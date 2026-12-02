@@ -179,9 +179,23 @@ export interface DryRunView {
 
 /** One thing that looks wrong in the work (`values` are the numbers it is about, in mm; `axis` is X, Y or Z for out_of_course). */
 export interface WorkWarning {
-  code: "tiny" | "too_big" | "far" | "scale" | "out_of_course" | "units_supposed" | "cutter_paths_as_sent";
+  code:
+    | "tiny"
+    | "too_big"
+    | "far"
+    | "scale"
+    | "out_of_course"
+    | "units_supposed"
+    | "cutter_paths_as_sent"
+    | "compensate_without_cutter"
+    | "rack_needs_v2"
+    | "rack_no_changer"
+    | "rack_unknown_field"
+    | "request_version_newer";
   axis?: string;
   values: number[];
+  /** What the warning is about when it names something (the field of a rack that the server does not know). */
+  detail?: string;
 }
 
 /** What a client draws and follows (docs/API.md of EH3D-SERVER, "the view"). */
