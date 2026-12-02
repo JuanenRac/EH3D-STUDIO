@@ -600,3 +600,60 @@ describe("a setting the server writes in server.cfg (PUT /settings/values)", () 
     expect(p.row("keep_jobs")!.textContent).toContain("The server could not read or write its server.cfg, so nothing was changed.");
   });
 });
+
+describe("a limit that a client may only make stricter", () => {
+  const written = (key: string, from: unknown, to: unknown) => ({ key, from, to, changed: true, apply: "restart", restart_required: true });
+
+  it("offers only values from the minimum up to the value in force, and says that raising it is done in server.cfg", async () => {
+    const puts: Call[] = [];
+    const p = await show({ "GET /settings/contract": () => liveAnswer({ max_body_mb: 8 }), "PUT /settings/values": (c) => (puts.push(c), written("max_body_mb", 8, 4)) });
+    const row = () => p.row("max_body_mb")!;
+    const input = () => row().querySelector("input[aria-label=max_body_mb]") as HTMLInputElement;
+    expect(row().textContent).toContain("down to 1 (now up to 8)");
+    expect(row().textContent).toContain("edit server.cfg");
+    await typeInto(input(), "9");
+    expect(row().textContent).toContain("A limit can only be lowered here: enter a whole number from 1 to 8.");
+    expect(button("Save", row())!.disabled).toBe(true);
+    await typeInto(input(), "300");
+    expect(row().textContent).toContain("Enter a whole number from 1 to 256.");
+    expect(puts).toHaveLength(0);
+    await typeInto(input(), "4");
+    expect(row().textContent).not.toContain("can only be lowered here");
+    expect(button("Save", row())!.disabled).toBe(false);
+    await click(button("Save", row()));
+    expect(puts).toHaveLength(1);
+    expect(puts[0].body).toEqual({ key: "max_body_mb", value: 4 });
+  });
+
+  it("takes the value waiting in server.cfg when it is lower than the one that runs: a limit is not raised in two steps", async () => {
+    const p = await show({ "GET /settings/contract": () => ({ ...liveAnswer({ max_body_mb: 8 }), pending_restart: { max_body_mb: 4 } }) });
+    const row = () => p.row("max_body_mb")!;
+    expect(row().textContent).toContain("down to 1 (now up to 4)");
+    await typeInto(row().querySelector("input[aria-label=max_body_mb]") as HTMLInputElement, "6");
+    expect(row().textContent).toContain("enter a whole number from 1 to 4.");
+    expect(button("Save", row())!.disabled).toBe(true);
+  });
+
+  it("does not offer the default when it is above the value in force, and offers it when it is not", async () => {
+    const lower = await show({ "GET /settings/contract": () => liveAnswer({ max_body_mb: 4 }) });
+    expect(button("Restore the default", lower.row("max_body_mb")!)).toBeUndefined();
+    await act(async () => root!.unmount());
+    root = null;
+    const higher = await show({ "GET /settings/contract": () => liveAnswer({ max_body_mb: 16 }) });
+    expect(button("Restore the default", higher.row("max_body_mb")!)).toBeTruthy();
+  });
+
+  it("says the refusal of the server with the sentence of its code and keeps the value as it was", async () => {
+    const p = await show({ "GET /settings/contract": () => liveAnswer({ max_body_mb: 8 }), "PUT /settings/values": () => refusal(422, "setting_not_stricter", "max_body_mb is 8") });
+    const row = () => p.row("max_body_mb")!;
+    await typeInto(row().querySelector("input[aria-label=max_body_mb]") as HTMLInputElement, "2");
+    await click(button("Save", row()));
+    expect(row().textContent).toContain("This limit can only be made stricter from a client");
+  });
+
+  it("has the hint only on a limit, not on a setting that any value may change", async () => {
+    const p = await show({ "GET /settings/contract": () => liveAnswer({ keep_jobs: 50 }) });
+    expect(p.row("keep_jobs")!.querySelector("[data-tighten]")).toBeNull();
+    expect(p.row("max_body_mb")!.querySelector("[data-tighten]")).toBeTruthy();
+  });
+});

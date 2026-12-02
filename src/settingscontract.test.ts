@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { Api, ApiError } from "./api";
-import { CORE_LANGS, LANGS, text } from "./i18n";
+import { CORE_LANGS, LANGS, errorText, text } from "./i18n";
 import type { Lang } from "./i18n";
 import { ServiceHttp } from "./services/http";
 import {
@@ -27,6 +27,7 @@ import {
   isContract,
   isHighRisk,
   isSha256,
+  isTightenOnly,
   loadContract,
   loadSettings,
   loadedFromLight,
@@ -36,6 +37,7 @@ import {
   readLight,
   sameValue,
   shownValue,
+  tightenCeiling,
   unlistedSettings,
   valueOf,
   writePath,
@@ -721,3 +723,70 @@ describe("the light view against the simulated server", () => {
     expect(a).toContain("light:0");
   });
 });
+
+describe("the limits a client may only make stricter", () => {
+  const tight = COPY.settings.filter((s) => s.write.mode === "tighten_only");
+  const limit = make({ key: "max_body_mb", type: "integer", min: 1, max: 256, default: 8, apply: "restart", write: { via: "api", method: "PUT", path: "/api/v1/settings/values", mode: "tighten_only", stricter: "lower" } });
+
+  it("are the 27 of the contract, each one written through the settings route, lower being the stricter", () => {
+    expect(tight).toHaveLength(27);
+    for (const s of tight) {
+      expect(s.write.via, s.key).toBe("api");
+      expect(s.write.stricter, s.key).toBe("lower");
+      expect(isTightenOnly(s), s.key).toBe(true);
+      expect(typeof s.min === "number" && typeof s.max === "number", s.key).toBe(true);
+    }
+    expect(COPY.settings.filter((s) => s.write.mode !== undefined && s.write.mode !== "tighten_only" && s.write.mode !== "any")).toEqual([]);
+  });
+
+  it("carries the sentence of the refusal in the eight languages, with the three places for the key, the value in force and the value asked", () => {
+    const api = (COPY as unknown as { write: { api: { tighten: { code: string; message: Record<string, string>; placeholders: string[] } } } }).write.api.tighten;
+    expect(api.code).toBe("setting_not_stricter");
+    expect(api.placeholders).toEqual(["{key}", "{current}", "{wanted}"]);
+    for (const lang of CONTRACT_LANGS) {
+      for (const p of api.placeholders) expect(api.message[lang], `${lang} ${p}`).toContain(p);
+    }
+  });
+
+  it("has the sentence of the code in the eight languages of the catalog", () => {
+    for (const key of ["err_setting_not_stricter", "ssc_bad_stricter", "ssc_tighten_hint"] as const) {
+      const row = ROWS[key] as readonly string[];
+      expect(row, key).toHaveLength(8);
+      for (const lang of LANGS) expect(text(lang, key).trim().length, `${key}/${lang}`).toBeGreaterThan(0);
+    }
+    expect(errorTextOf("setting_not_stricter")).not.toBe("setting_not_stricter");
+  });
+
+  it("offers up to the lower of the value that runs and the one waiting in the file, never above the top of the range", () => {
+    expect(tightenCeiling(limit, { max_body_mb: 8 })).toBe(8);
+    expect(tightenCeiling(limit, { max_body_mb: 8 }, { max_body_mb: 4 })).toBe(4);
+    expect(tightenCeiling(limit, { max_body_mb: 4 }, { max_body_mb: 8 })).toBe(4);
+    expect(tightenCeiling(limit, { max_body_mb: 900 })).toBe(256);
+    expect(tightenCeiling(limit, {})).toBe(256);
+    expect(tightenCeiling(limit, { max_body_mb: "x" }, { max_body_mb: null })).toBe(256);
+  });
+
+  it("is nothing for a setting that any value may change", () => {
+    const free = make({ key: "keep_jobs", type: "integer", min: 1, max: 100, default: 50 });
+    expect(isTightenOnly(free)).toBe(false);
+    expect(tightenCeiling(free, { keep_jobs: 5 })).toBeNull();
+    expect(isTightenOnly(make({ key: "x", write: { via: "api", mode: "any" } }))).toBe(false);
+    expect(isTightenOnly(make({ key: "x", write: { via: "api", mode: "tighten_only", stricter: "higher" } }))).toBe(false);
+  });
+
+  it("refuses a number above the ceiling before anything is sent, accepts the ceiling and everything down to the minimum", () => {
+    expect(parseTyped(limit, "9", 8)).toEqual({ ok: false, problem: "stricter" });
+    expect(parseTyped(limit, "8", 8)).toEqual({ ok: true, value: 8 });
+    expect(parseTyped(limit, "1", 8)).toEqual({ ok: true, value: 1 });
+    expect(parseTyped(limit, "0", 8)).toEqual({ ok: false, problem: "number" });
+    expect(parseTyped(limit, "300", 8)).toEqual({ ok: false, problem: "number" });
+    // with no ceiling the range is all that is checked
+    expect(parseTyped(limit, "200")).toEqual({ ok: true, value: 200 });
+    // a setting that is not a limit ignores the ceiling
+    expect(parseTyped(make({ key: "k", type: "integer", min: 1, max: 100, default: 5 }), "50", 8)).toEqual({ ok: true, value: 50 });
+  });
+});
+
+function errorTextOf(code: string): string {
+  return errorText("en", new ApiError(422, code, ""));
+}
