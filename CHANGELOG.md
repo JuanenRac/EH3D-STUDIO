@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.2.7] - The refusal of a path change says the way the tools cut counts too, every job warning in eight languages, limits that can only be lowered, and a dependency flaw fixed
+
 - **The refusal `paths_changed` says that the way the tools cut counts too:** the server now also refuses a ready routing job when the feed, depth, passes or spindle speed of its tools changed, not only its paths; the sentence of Studio says so in the eight languages (translations not reviewed by a native speaker). 1 new test.
 
 - **Every warning of a job is written in the eight languages, with the new one about the compensation:** Studio keeps a copy of the catalog of warnings of the server (`src/data/warning-codes.json`, 12 warnings, checked against the file of the server by `tools/sync_settings_contract.py`) and the page of a job and the summary before the start write each warning of its view: the sentence with the numbers that Studio already had for seven of them, and the sentence of the catalog for `compensate_without_cutter` (compensation asked on a machine with no cutter declared: nothing was moved and the paths are cut as sent), `rack_needs_v2`, `rack_no_changer`, `rack_unknown_field` and `request_version_newer`. A code that Studio does not know yet is shown as it is. The page of a job showed only one warning before. 11 new tests; checked against a simulated server only.
