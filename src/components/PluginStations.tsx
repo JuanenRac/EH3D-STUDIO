@@ -8,6 +8,7 @@ import { EXAMPLES, readReport } from "../services/stations";
 import type { Report, StationPlugin } from "../services/stations";
 import type { WorkJobSummary, WorkMachineInfo } from "../services/types";
 import type { TextKey } from "../i18n";
+import { LaserObjects } from "./LaserObjects";
 import { Badge, Card, Empty, Field } from "./ui";
 
 const INTRO: Record<StationPlugin, TextKey> = { pcb: "st_pcb_intro", laser: "st_laser_intro", cad: "st_cad_intro" };
@@ -85,6 +86,7 @@ export function PluginStations({
           </div>
         </Card>
       )}
+      {plugin === "laser" && own.length > 0 && sv.allowed("jobs.prepare") && <LaserObjects machines={own} />}
       <Card title={t("st_reports")}>
         {ownJobs.length === 0 ? (
           <Empty>{t("st_no_jobs")}</Empty>

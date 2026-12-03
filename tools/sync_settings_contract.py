@@ -132,6 +132,37 @@ def schema_problems(doc: object) -> list[str]:
     return problems
 
 
+OBJECTS_SCHEMA = "eh3d.objects.contract/1"
+OBJECT_KEYS = ["power", "speed", "passes", "mode", "layer"]
+OBJECT_SET_KEYS = ["on_excess", "max_overrides"]
+OBJECT_CODES = 15
+
+
+def objects_problems(doc: object) -> list[str]:
+    """What is wrong with the section `objects` of the contract (the settings of one object of a laser job), judged by what Studio needs to draw its panel."""
+    section = doc.get("objects") if isinstance(doc, dict) else None
+    if not isinstance(section, dict):
+        return ["the section 'objects' is missing"]
+    problems: list[str] = []
+    if section.get("schema") != OBJECTS_SCHEMA:
+        return [f"objects: schema is {section.get('schema')!r}, Studio understands {OBJECTS_SCHEMA!r}"]
+    for name, wanted in (("keys", OBJECT_KEYS), ("set", OBJECT_SET_KEYS)):
+        entries = section.get(name)
+        if not isinstance(entries, list) or [e.get("key") if isinstance(e, dict) else None for e in entries] != wanted:
+            problems.append(f"objects.{name}: expected the keys {wanted!r}")
+            continue
+        for entry in entries:
+            write = entry.get("write")
+            if not isinstance(write, dict) or write.get("mode") not in ("any", "tighten_only"):
+                problems.append(f"objects.{entry['key']}: write.mode is not any or tighten_only")
+            for field in ("label", "help"):
+                problems += _texts(entry, field, f"objects.{entry['key']}")
+    codes = section.get("codes")
+    if not isinstance(codes, list) or len(codes) != OBJECT_CODES or not all(isinstance(c, str) and c.startswith("PHOENIX-LASER-OBJ-") for c in codes):
+        problems.append(f"objects.codes: expected {OBJECT_CODES} codes that start with PHOENIX-LASER-OBJ-")
+    return problems
+
+
 def warning_problems(doc: object) -> list[str]:
     """What is wrong with the catalog of warnings: a list of codes, each with a sentence in the eight languages of the server (pt-PT is `pt-PT` there)."""
     langs = ["en", "es", "de", "fr", "it", "ja", "zh", "pt-PT"]
@@ -205,7 +236,7 @@ def check() -> int:
     except (OSError, ValueError) as e:
         print(f"SETTINGS_CONTRACT=FAIL: the copy is not valid JSON: {e}")
         return 1
-    problems = schema_problems(doc)
+    problems = schema_problems(doc) + objects_problems(doc)
     mode = "schema only"
     if not problems and SIBLING.is_file():
         mode = "against the server"
@@ -231,7 +262,7 @@ def write() -> int:
     if not SIBLING.is_file():
         print("SETTINGS_CONTRACT=FAIL: EH3D-SERVER is not next to this repository, there is nothing to copy")
         return 1
-    problems = schema_problems(read_json(SIBLING))
+    problems = schema_problems(read_json(SIBLING)) + objects_problems(read_json(SIBLING))
     if problems:
         for p in problems:
             print(f"  {p}")

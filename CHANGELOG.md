@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The tab of the laser machines can change the settings of single objects of a vector job (the server only checks them; nothing is applied to a job or sent to a machine; not tried on a laser):** the panel **Settings of single objects** lists the objects of a job (identity, name, layer, strokes, length) and lets an operator type a power, a speed, passes, a mode (cut, engrave, skip) or another layer for each one. A change that the rules would refuse (power over the layer or the machine, speed under the layer or over the machine, passes over the machine, a layer the job does not have, too many changes) is shown before it is sent, with the sentence of its code in the eight languages and the object, and the check stays shut. Limits can only get harder: the number of changes can be lowered and `clamp` is offered only when the machine takes it. **Check with the server** sends the changes with the digest of the list and says what the server answered, with what it brought back and that nothing was applied or sent. The copy of the settings contract is the current one of the server and has the new section `objects`; the catalog of the error codes has `bad_objects`.
+
 ## [0.2.7] - The refusal of a path change says the way the tools cut counts too, every job warning in eight languages, limits that can only be lowered, and a dependency flaw fixed
 
 - **The refusal `paths_changed` says that the way the tools cut counts too:** the server now also refuses a ready routing job when the feed, depth, passes or spindle speed of its tools changed, not only its paths; the sentence of Studio says so in the eight languages (translations not reviewed by a native speaker). 1 new test.
