@@ -165,7 +165,7 @@ describe("the panel of the settings of single objects", () => {
     expect(body).not.toHaveProperty("on_excess");
     expect(body).not.toHaveProperty("max_overrides");
     expect(p.text()).toContain("The server accepts these changes (1).");
-    expect(p.text()).toContain("Nothing was applied to the job and nothing was sent to the machine");
+    expect(p.text()).toContain("This check applied nothing to a job and sent nothing to the machine.");
   });
 
   it("only lowers the most changes and says when the list is not the one the changes were checked against", async () => {
