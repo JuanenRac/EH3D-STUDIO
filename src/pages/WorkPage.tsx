@@ -9,6 +9,7 @@ import { PnpNodesCard } from "../components/PnpNodes";
 import { PluginStations } from "../components/PluginStations";
 import { STATION_PLUGINS, keepRequest } from "../services/stations";
 import { PrintersCard } from "../components/Printers";
+import { BambuOrdersCard } from "../components/BambuOrders";
 import { EMPTY_FEED, affects, eventLine, feedReducer, matchesFeed } from "../services/events";
 import type { FeedEvent } from "../services/events";
 import { whenText } from "../services/format";
@@ -163,7 +164,12 @@ export function WorkPage({ route }: { route: string }) {
             ),
         )}
         {tab === "nodes" && <PnpNodesCard machines={(machines.data ?? []).filter((m) => m.plugin === "pnp")} />}
-        {tab === "printers" && <PrintersCard />}
+        {tab === "printers" && (
+          <>
+            <PrintersCard />
+            <BambuOrdersCard machines={machines.data ?? []} reload={machines.reload} />
+          </>
+        )}
         {tab === "live" && <LiveCard events={feed.events} total={feed.total} resyncs={feed.resyncs} status={feedState} machines={(machines.data ?? []).map((m) => m.id)} onClear={() => feedDispatch({ type: "clear" })} />}
         {tab === "atc" && <AtcEditor request={request} onRequest={(x) => { setRequest(x); setTab("queue"); }} canEdit={sv.allowed("jobs.prepare")} />}
         {tab === "notices" && <NoticesCard notes={notes} setNotes={setNotes} />}
