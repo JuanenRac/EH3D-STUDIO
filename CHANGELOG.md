@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The printers page shows the machines of the server too (simulator only):** with the new switch `printers_machines_view` of the server (off by default, on the security page), a machine of the `bambu` plugin appears in the list marked as a machine of the server, read only, apart from a printer of the list with the same id.
+
 - **The least time between two readings of a Bambu printer can be set from here:** `bambu_read_min_interval_s` is now one of the settings an administrator writes, from 5 seconds up; it takes effect after the server restarts.
 
 - **Orders of the Bambu Lab machines in the tab of the printers (not tried on a printer: the server gives orders only to its simulated one):** light, part fan, a nozzle or bed temperature held for a time, pause and stop. A control is drawn only for a group the server names as open and for what the role allows; the temperature, pause and stop are asked twice, and the values stay inside the ceilings the server says. The refusals of these orders have their sentence in the eight languages (translations not reviewed by a native speaker), the copy of the settings contract is the current one of the server, and the texts of the settings of single objects of a laser job say that a vector job carrying the changes applies them. 4 new tests.

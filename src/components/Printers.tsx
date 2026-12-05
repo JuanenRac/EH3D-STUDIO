@@ -5,7 +5,7 @@ import { useApp, usePolled } from "../context";
 import { beep } from "../attention";
 import { useServices } from "../services/context";
 import { Badge, Card, Empty, Progress } from "./ui";
-import { healthKey, healthTone, news, remainingParts, stateKey, stateTone, temperatureText, warningKey, warningsOf } from "../services/printers";
+import { healthKey, healthTone, news, printerKey, remainingParts, stateKey, stateTone, temperatureText, warningKey, warningsOf } from "../services/printers";
 import type { Printer, TemperatureName } from "../services/printers";
 import type { TextKey } from "../i18n";
 
@@ -68,7 +68,7 @@ export function PrintersCard() {
             </thead>
             <tbody>
               {printers.map((p) => (
-                <PrinterRow key={p.id} p={p} />
+                <PrinterRow key={printerKey(p)} p={p} />
               ))}
             </tbody>
           </table>
@@ -82,10 +82,11 @@ function PrinterRow({ p }: { p: Printer }) {
   const { t } = useApp();
   const left = p.remainingS === null ? null : remainingParts(p.remainingS);
   return (
-    <tr data-printer={p.id}>
+    <tr data-printer={p.id} data-origin={p.origin}>
       <td>
         <strong>{p.name}</strong> <small className="muted">{p.family === "moonraker" ? "Klipper / Moonraker" : "Bambu Lab LAN"}</small>
         {p.simulated ? <Badge tone="wait">{t("sim_only")}</Badge> : <Badge tone="dim">{t("pr_unvalidated")}</Badge>}
+        {p.origin === "machine" && <Badge tone="dim">{t("pr_machine")}</Badge>}
       </td>
       <td>
         <Badge tone={healthTone(p.health)}>{t(healthKey(p.health))}</Badge>

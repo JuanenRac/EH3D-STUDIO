@@ -191,3 +191,22 @@ describe("the warnings", () => {
     expect(news(after, after).finished).toEqual([]);
   });
 });
+
+describe("the one list of the printers", () => {
+  it("keeps apart a printer of the list and a machine with the same id", () => {
+    const list = parsePrinters({
+      schema: "eh3d.printers.status/1",
+      printers: [
+        { id: "p1", name: "Listed", health: "offline", origin: "list" },
+        { id: "p1", name: "Machine", health: "offline", origin: "machine", machine: "p1" },
+        { id: "old", name: "Older server", health: "unknown" },
+      ],
+    });
+    expect(list.map((p) => [p.id, p.origin])).toEqual([
+      ["p1", "list"],
+      ["p1", "machine"],
+      ["old", "list"],
+    ]);
+    expect(new Set(warningsOf(list).map((w) => w.key)).size).toBe(2);
+  });
+});
