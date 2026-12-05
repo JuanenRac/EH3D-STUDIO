@@ -60,8 +60,8 @@ export function printerKey(p: Pick<Printer, "id" | "origin">): string {
   return `${p.origin}:${p.id}`;
 }
 
-// the list holds up to 64 printers and the machines of the plugins come after them
-const MAX_PRINTERS = 128;
+// the most printers of each origin: of the list and of the machines of the plugins, which come after them
+const MAX_PRINTERS = 64;
 const MAX_ALERTS = 32;
 const MAX_TEXT = 128;
 
@@ -147,7 +147,9 @@ export function parsePrinters(v: unknown): Printer[] {
   const doc = record(v);
   if (!doc || doc.schema !== PRINTERS_SCHEMA || !Array.isArray(doc.printers)) throw new ApiError(0, "bad_response", PRINTERS_SCHEMA);
   const out: Printer[] = [];
-  for (const entry of doc.printers.slice(0, MAX_PRINTERS)) {
+  const taken = { list: 0, machine: 0 };
+  for (const entry of doc.printers.slice(0, 2 * MAX_PRINTERS)) {
+    if (++taken[record(entry)?.origin === "machine" ? "machine" : "list"] > MAX_PRINTERS) continue;
     const p = parsePrinter(entry);
     if (p && !out.some((x) => printerKey(x) === printerKey(p))) out.push(p);
   }
