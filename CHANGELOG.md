@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.2.8] - Program files from a phone for CNC and laser machines, held until a person releases them, and one list of printers
+
 - **Program files of a phone for CNC and laser machines:** the two switches of the server (off by default) are in the settings page, a job that came from a phone says so in the list of jobs, and the three new refusals have their sentence in the eight languages (translations not reviewed by a native speaker). Tried against a simulated server only.
 
 - **The printers page shows the machines of the server too (simulator only):** with the new switch `printers_machines_view` of the server (off by default, on the security page), a machine of the `bambu` plugin appears in the list marked as a machine of the server, read only, apart from a printer of the list with the same id.
