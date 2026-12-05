@@ -51,9 +51,17 @@ export interface Printer {
   ageS: number | null;
   certificateSeen: string;
   simulated: boolean;
+  /** `machine` for a machine of a plugin that the server shows in the list; `list` otherwise. */
+  origin: "list" | "machine";
 }
 
-const MAX_PRINTERS = 64;
+/** What tells one printer from another: the same id may be in the list and in the machines. */
+export function printerKey(p: Pick<Printer, "id" | "origin">): string {
+  return `${p.origin}:${p.id}`;
+}
+
+// the list holds up to 64 printers and the machines of the plugins come after them
+const MAX_PRINTERS = 128;
 const MAX_ALERTS = 32;
 const MAX_TEXT = 128;
 
@@ -130,6 +138,7 @@ export function parsePrinter(v: unknown): Printer | null {
     ageS: within(p.age_s, 0, Number.MAX_SAFE_INTEGER),
     certificateSeen: /^[0-9a-f]{64}$/.test(String(p.certificate_seen ?? "")) ? String(p.certificate_seen) : "",
     simulated: p.simulator_only === true,
+    origin: p.origin === "machine" ? "machine" : "list",
   };
 }
 
@@ -140,7 +149,7 @@ export function parsePrinters(v: unknown): Printer[] {
   const out: Printer[] = [];
   for (const entry of doc.printers.slice(0, MAX_PRINTERS)) {
     const p = parsePrinter(entry);
-    if (p && !out.some((x) => x.id === p.id)) out.push(p);
+    if (p && !out.some((x) => printerKey(x) === printerKey(p))) out.push(p);
   }
   return out;
 }
@@ -206,7 +215,7 @@ export interface PrinterWarning {
 /** What a person should know about now. A printer switched off, never read or in good order says nothing. */
 export function warningsOf(printers: readonly Printer[]): PrinterWarning[] {
   const out: PrinterWarning[] = [];
-  const add = (p: Printer, kind: WarningKind, serious: boolean, detail = "") => out.push({ key: `${p.id}|${kind}|${detail}`, printer: p.name, kind, detail, serious });
+  const add = (p: Printer, kind: WarningKind, serious: boolean, detail = "") => out.push({ key: `${printerKey(p)}|${kind}|${detail}`, printer: p.name, kind, detail, serious });
   for (const p of printers) {
     if (p.health === "refused" || p.health === "untrusted" || p.health === "bad_report") add(p, p.health, true);
     else if (p.health === "offline") add(p, "offline", false);
@@ -235,6 +244,6 @@ export function warningKey(kind: WarningKind): TextKey {
 export function news(before: readonly Printer[], now: readonly Printer[]): { warnings: PrinterWarning[]; finished: string[] } {
   const known = new Set(warningsOf(before).map((w) => w.key));
   const warnings = warningsOf(now).filter((w) => !known.has(w.key));
-  const finished = now.filter((p) => p.state === "finished" && before.some((b) => b.id === p.id && (b.state === "printing" || b.state === "paused"))).map((p) => p.name);
+  const finished = now.filter((p) => p.state === "finished" && before.some((b) => printerKey(b) === printerKey(p) && (b.state === "printing" || b.state === "paused"))).map((p) => p.name);
   return { warnings, finished };
 }

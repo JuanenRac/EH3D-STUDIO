@@ -120,9 +120,9 @@ describe("the copy of the contract kept in Studio", () => {
     for (const s of COPY.settings) expect(ids, s.key).toContain(s.group);
   });
 
-  it("marks 25 keys as written by the policy, 39 as written through the settings route (31 of them only to a stricter value) and the rest as set in server.cfg", () => {
+  it("marks 26 keys as written by the policy, 39 as written through the settings route (31 of them only to a stricter value) and the rest as set in server.cfg", () => {
     const policy = COPY.settings.filter((s) => s.write.via === "policy");
-    expect(policy.length).toBe(25);
+    expect(policy.length).toBe(26);
     const api = COPY.settings.filter((s) => s.write.via === "api");
     expect(api).toHaveLength(39);
     expect(api.filter((s) => s.write.mode !== "tighten_only").map((s) => s.key).sort()).toEqual(["bambu_read_min_interval_s", "events_ping_s", "keep_jobs", "keep_tasks", "notifications_keep", "printer_poll_s", "tasks_enabled", "work_keep"]);
@@ -240,8 +240,8 @@ describe("who may change a setting", () => {
   it("is the administrator for the 64 keys the API writes in the real contract and nobody for the other keys", () => {
     const writable = COPY.settings.filter((s) => canWrite({ role: "admin" }, s));
     expect(writable.length).toBe(64);
-    // with the switch of the server off, only the 25 of the security page are left
-    expect(COPY.settings.filter((s) => canWrite({ role: "admin" }, s, { settings_write: false })).length).toBe(25);
+    // with the switch of the server off, only the 26 of the security page are left
+    expect(COPY.settings.filter((s) => canWrite({ role: "admin" }, s, { settings_write: false })).length).toBe(26);
     expect(COPY.settings.filter((s) => canWrite({ role: "operator" }, s))).toEqual([]);
   });
 });
