@@ -141,6 +141,10 @@ export interface WorkJobSummary {
   toolpath_sha256?: string;
   /** Who authorised which hash and when; null while nobody has. */
   authorization?: WorkAuthorization | null;
+  /** Only when true: the queue never starts the job by itself. */
+  held?: boolean;
+  /** Only when true: made from a program file of a phone; it is started here or at a panel, never from a phone. */
+  from_phone?: boolean;
 }
 
 export interface WorkAuthorization {

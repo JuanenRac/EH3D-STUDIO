@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Program files of a phone for CNC and laser machines:** the two switches of the server (off by default) are in the settings page, a job that came from a phone says so in the list of jobs, and the three new refusals have their sentence in the eight languages (translations not reviewed by a native speaker). Tried against a simulated server only.
+
 - **The printers page shows the machines of the server too (simulator only):** with the new switch `printers_machines_view` of the server (off by default, on the security page), a machine of the `bambu` plugin appears in the list marked as a machine of the server, read only, apart from a printer of the list with the same id.
 
 - **The least time between two readings of a Bambu printer can be set from here:** `bambu_read_min_interval_s` is now one of the settings an administrator writes, from 5 seconds up; it takes effect after the server restarts.

@@ -329,6 +329,7 @@ function QueueCard({ jobs, machines, reload }: { jobs: WorkJobSummary[] | null; 
                   <td>
                     <Badge tone={WORK_TONE[j.state]}>{t(STATE_TEXT[j.state])}</Badge>
                     {j.state === "queued" && j.position ? <small className="muted"> #{j.position}</small> : null}
+                    {j.from_phone ? <Badge tone="wait">{t("wk_from_phone")}</Badge> : null}
                     {j.state === "queued" && authState(j) !== "none" ? <Badge tone={authState(j) === "authorized" ? "ok" : "wait"}>{t(AUTH_TEXT[authState(j) as "waiting" | "authorized" | "stale"])}</Badge> : null}
                     {j.state === "queued" && j.toolpath_sha256 ? <small className="muted" title={j.toolpath_sha256}> {shortHash(j.toolpath_sha256)}</small> : null}
                   </td>
