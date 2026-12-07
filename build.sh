@@ -4,6 +4,8 @@ if [ -z "${PRETTY_RUN:-}" ] && [ -f "$(dirname "$0")/tools/pretty_run.py" ] && c
     NOPAUSE=1 PRETTY_RUN=1 exec python3 "$(dirname "$0")/tools/pretty_run.py" --wrap --mode "${PRETTY_MODE:-build}" -- bash "$0" "$@"
 fi
 # PRETTY_RUN_END
+# Without the pretty runner (no python3) the window still waits before it closes; NOPAUSE=1 skips the wait.
+if [ -z "${NOPAUSE:-}" ] && [ -t 0 ]; then trap 'printf "\nPress Enter to close..."; read -r _' EXIT; fi
 # EH3D-STUDIO: installs what it needs (npm ci) the first time and builds the pages into dist/.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"

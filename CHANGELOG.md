@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The copy of the settings contract is the server's current one:** the settings page knows the new switch of the server that lets only a registered station start a machine, and that a program token now lasts 90 days by default.
+- **One entry for the first release in the list of changes:** the two sections that both said 0.0.1 are one.
+- **The launchers wait before they close without python:** `build.bat` and `test.bat` pause at the end when the pretty runner cannot start, and `build.sh` and `test.sh` wait for Enter when they run in a terminal; `NOPAUSE=1` skips the wait. A `.gitattributes` keeps the line ends of the scripts.
+
 ## [0.2.8] - Program files from a phone for CNC and laser machines, held until a person releases them, and one list of printers
 
 - **Program files of a phone for CNC and laser machines:** the two switches of the server (off by default) are in the settings page, a job that came from a phone says so in the list of jobs, and the three new refusals have their sentence in the eight languages (translations not reviewed by a native speaker). Tried against a simulated server only.
@@ -309,11 +313,9 @@ All notable changes to this project are documented here.
 - **The node of the drill head on the page of a machine:** its spindle speed, its temperature with the verdict of the node, the protect output, the camera model, its camera and, for an operator, a measure of the table, through EH3D-SERVER.
 - **More tests:** 47 (the holes typed by hand, the files, the plan, the list, the CSV, the export and import of machines, the queue of a machine, the copies, the address and the alert).
 
-## [0.0.1] - First release: the pages to set up and watch the machines, with the updates from GitHub
+## [0.0.1] - First release: the configuration panel of the EH3D server, with the updates from GitHub
 
 - **Updates:** a page for the administrator compares the installed server and Studio with the latest releases on GitHub, checks on request and updates what is newer, showing what the helper does while it works; it comes back by itself when the server restarts. A workflow builds the archive of the pages that the update takes from the release.
-## [0.0.1] - The configuration panel of the EH3D server
-
 - **Three groups of pages:** Monitor (overview, machines by station, jobs, live events), Configure (machines, users and tokens, settings of the server) and Account (my account, preferences, about); each person sees the pages their role allows.
 - **Machines:** create, edit and delete the machines of the server with their station, the node they are reached through (address and token, never shown again) and the text of their configuration files, with the checks of the server done first.
 - **Jobs:** the list with filters by machine and state, the progress of each job, and start, confirm, stop and delete according to the role and the state of the job.
