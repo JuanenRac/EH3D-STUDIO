@@ -4,7 +4,7 @@
  * the policy has no token, hash or key, and the id of a session is not the token. GPL-3.0-or-later.
  */
 import type { ServiceHttp } from "./http";
-import type { AuthApps, AuthClaims, AuthKeys, AuthPolicy, AuthPolicySwitch, AuthSession } from "./types";
+import type { AuthApps, AuthClaims, AuthKeys, AuthPolicy, AuthPolicySwitch, AuthSession, AuthStation, NewAuthStation } from "./types";
 
 export class AuthClient {
   constructor(private http: ServiceHttp) {}
@@ -23,6 +23,12 @@ export class AuthClient {
   audit = async (f: Partial<AuditFilter> & { limit?: number } = {}): Promise<AuditResult> =>
     this.http.json<AuditResult>("GET", "/audit", { query: { who: f.who?.trim() || undefined, event: f.event?.trim() || undefined, since: f.from ?? undefined, until: f.to ?? undefined, limit: f.limit ?? 100 } });
   apps = () => this.http.json<AuthApps>("GET", "/auth/apps");
+  /** The stations registered with the server (an administrator); never their keys. */
+  stations = async (): Promise<AuthStation[]> => (await this.http.json<{ stations: AuthStation[] }>("GET", "/auth/stations")).stations;
+  /** Registers a station: the answer carries its key, this once. */
+  addStation = (name: string, app: string) => this.http.json<NewAuthStation>("POST", "/auth/stations", { json: { name, app } });
+  /** Removes a station: its key no longer signs in and the logins made with it end. */
+  deleteStation = (id: string) => this.http.json<{ closed: number }>("DELETE", `/auth/stations/${encodeURIComponent(id)}`);
 }
 
 // ---- the sessions

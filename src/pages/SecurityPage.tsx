@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 import type { AuthPolicySwitch } from "../services/types";
 import { useApp, usePolled } from "../context";
 import { Badge, Card, DangerButton, Empty } from "../components/ui";
+import { StationsCard } from "../components/StationsCard";
 import { useServices } from "../services/context";
 import { auditDetail, closesCurrent, editableKind, orderSessions, policyRows, policyScore, secondsLeft, spanText, switchValue, wholeNumber } from "../services/authsvc";
 import { whenText, useNowS } from "../services/format";
@@ -330,6 +331,8 @@ export function SecurityPage() {
           )}
         </Card>
       )}
+
+      <StationsCard admin={admin} />
 
       {admin && (
         <Card title={t("sec_keys")} wide actions={<button onClick={keys.reload}>{t("act_refresh")}</button>}>

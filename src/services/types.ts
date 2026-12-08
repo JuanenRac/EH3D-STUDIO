@@ -241,6 +241,19 @@ export interface AuthPolicy {
   restart_required?: string[];
 }
 
+/** A station registered with the server (`GET /auth/stations`): a computer or a panel of the workshop whose logins count as made there, not on a phone. */
+export interface AuthStation {
+  id: string;
+  name: string;
+  app: string;
+  created: number;
+}
+
+/** A new station: its key (`eh3dst_...`) comes this once. */
+export interface NewAuthStation extends AuthStation {
+  key: string;
+}
+
 /** One token of a program as `GET /auth/keys` lists it: the identifier and the age, never the secret. */
 export interface AuthKeyToken {
   id: string;

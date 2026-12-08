@@ -3,6 +3,7 @@
  * `{ "error": code, "detail": text }` with a status, and that is what an ApiError carries. The pages never build a URL by hand.
  * Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
  */
+import { readStationKey } from "./stationkey";
 import type { Fleet, HeadInspection, HeadLight, HeadMeasure, HeadStatus, Health, Job, JobView, JobSummary, Machine, MachineInput, NewToken, Role, SavedRequest, Session, SpindleGuard, SpindleId, SpindleView, TokenInfo, UpdatesView, UserInfo } from "./types";
 
 export class ApiError extends Error {
@@ -36,6 +37,8 @@ export class Api {
   private fetcher: Fetcher;
   private timeouts: Timeouts;
   private refusedStop: { machine: string; at: number } | null = null;
+  /** The key of the station this computer is (src/stationkey.ts), sent with every sign-in; `null` when it is not one. */
+  stationKey: () => string | null = () => readStationKey();
 
   constructor(token: string | null = null, fetcher?: Fetcher, timeouts: Partial<Timeouts> = {}) {
     this.token = token;
@@ -114,7 +117,9 @@ export class Api {
   setupNeeded = async () => (await this.request<{ needed: boolean }>("GET", "/setup")).needed;
   setup = (code: string, name: string, password: string) => this.request<unknown>("POST", "/setup", { code, name, password });
   login = async (name: string, password: string) => {
-    const r = await this.request<{ token: string; name: string; role: Role; expires_s: number; app?: string; session_id?: string }>("POST", "/auth/login", { name, password, app: LOGIN_APP });
+    const station = this.stationKey();
+    const body = station ? { name, password, app: LOGIN_APP, station_key: station } : { name, password, app: LOGIN_APP };
+    const r = await this.request<{ token: string; name: string; role: Role; expires_s: number; app?: string; session_id?: string; station?: boolean }>("POST", "/auth/login", body);
     this.token = r.token;
     await this.resendRefusedStop();
     return r;

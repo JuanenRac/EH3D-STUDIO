@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **This computer can sign in as a station of the workshop (security):** the security page lists the stations of the server, registers a new one (its key is shown once, or kept at once in this browser when it is this computer) and removes one; a computer that keeps the key of its station sends it with every sign-in (`station_key`), so the server knows the login is made at the workshop and not on a phone. Texts in the eight languages; 2 new tests.
 - **The copy of the settings contract is the server's current one:** the settings page knows the new switch of the server that lets only a registered station start a machine, and that a program token now lasts 90 days by default.
 - **One entry for the first release in the list of changes:** the two sections that both said 0.0.1 are one.
 - **The launchers wait before they close without python:** `build.bat` and `test.bat` pause at the end when the pretty runner cannot start, and `build.sh` and `test.sh` wait for Enter when they run in a terminal; `NOPAUSE=1` skips the wait. A `.gitattributes` keeps the line ends of the scripts.
