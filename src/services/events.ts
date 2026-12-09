@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/services/events.ts
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 /*
  * The stream of events of the server (`GET /api/v1/events/stream`, server-sent events; docs/MACHINE_PLUGINS.md of EH3D-SERVER). An EventSource cannot set a header, so each
  * connection asks for a one-use ticket and carries it in the address; when the connection ends the feed asks for a new ticket, waits (a longer time each failure, up to a

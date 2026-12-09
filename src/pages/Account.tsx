@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/pages/Account.tsx
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 /* The group Account: the password of the person, the language and the theme, and what this is. */
 import { useEffect, useState } from "react";
 import { useApp } from "../context";

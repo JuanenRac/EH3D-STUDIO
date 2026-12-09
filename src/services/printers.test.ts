@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/services/printers.test.ts
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 /* The client of the printers: it only reads, it takes a damaged, partial or huge answer without inventing numbers, and the warnings say what a person should know. Everything
  * is tried against a simulated server; nothing here has talked to a real printer. GPL-3.0-or-later. */
 import { describe, expect, it } from "vitest";

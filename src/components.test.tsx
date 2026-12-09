@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/components.test.tsx
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 // @vitest-environment jsdom
 /* The parts every page is built from, the drawing of a job and the summary before a job starts, drawn in a small DOM: what each one shows, what a touch does, and what it leaves alone.
  * The rules under them (the box of the drawing, the two steps of a button, the summary of a view) are tested in the other files. */

@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/services/pages.test.tsx
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 // @vitest-environment jsdom
 /* The pages of the common services drawn in a small DOM against a server that answers from a table of routes: what each role sees, the states of loading, empty and error, the
  * conflict of a write, and the buttons that are off. The logic under them is tested in the other files of this folder. */

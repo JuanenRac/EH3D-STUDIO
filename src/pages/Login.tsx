@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/pages/Login.tsx
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 /* The first screen: the sign-in, or, while the server has no user, the set-up with the code that the server prints on its console. */
 import { useEffect, useState } from "react";
 import type { Api } from "../api";

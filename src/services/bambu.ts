@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/services/bambu.ts
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 /*
  * The few orders a machine of the plugin `bambu` takes (docs/MACHINE_PLUGINS.md of EH3D-SERVER): light, part fan, a temperature held for a time, pause and stop. A group of orders
  * exists only when the machine names it in `detail.open_groups`; every order goes with `confirm: true` and the server decides in the end. Nothing here was tried on a real printer:

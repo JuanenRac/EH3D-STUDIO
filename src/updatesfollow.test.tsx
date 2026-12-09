@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/updatesfollow.test.tsx
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 // @vitest-environment jsdom
 /* Following an update while the server restarts under it: the page of the updates against a server that answers from a table of routes and that, in the middle of the job,
  * stops answering or answers that the login has ended (the logins live in the memory of the server unless `persist_sessions` is on). */

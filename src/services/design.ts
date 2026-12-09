@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/services/design.ts
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 /*
  * The reports of the design tools (EH3D-PHOENIX-PCB: `phoenix check`, `connectivity`, `bom`, `fabpack` and `panel` with their JSON output) read from the files of a project of
  * the store, and the request that would run them on the server. A file is a report when its JSON has the shape of one of them; anything else stays a plain file. Nothing is

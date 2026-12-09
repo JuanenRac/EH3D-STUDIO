@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/clipboard.ts
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 /** Puts a text in the clipboard. The clipboard of the browser (navigator.clipboard) exists only on a secure page (HTTPS or localhost) and Studio is usually
  * served over plain HTTP from the CM5, so there the old way is used: a hidden box with the text, selected, and the copy command. Says whether it worked. */
 export async function copyText(text: string): Promise<boolean> {

@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/services/work.ts
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 /*
  * The machine plugins, the generic queue of jobs and the notifications of the server (`/api/v1/plugins`, `/work/...`, `/notifications`; docs/MACHINE_PLUGINS.md of EH3D-SERVER):
  * the client, and the rules the panel decides with — which buttons a job has in its state, the filters and the order of the queue, and the request typed by hand.

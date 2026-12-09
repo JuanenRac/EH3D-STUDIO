@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/orders.test.tsx
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 // @vitest-environment jsdom
 /* The orders that set a machine going: each one is sent once (a double click must not answer the next question of the machine), one that gets no answer is not told as a plain failure, a stop
  * that did not get there says so, and nothing sets a machine going from a page that shows old data. Against doubles of the server only. */

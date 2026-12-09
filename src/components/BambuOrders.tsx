@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/components/BambuOrders.tsx
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 /* The orders of the Bambu Lab machines of the server. A control is drawn only for a group the machine names as open and for what the role allows; heating, pause and stop are
  * asked twice. Nothing is drawn when there is no such machine. GPL-3.0-or-later. */
 import { useState } from "react";

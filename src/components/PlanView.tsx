@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/components/PlanView.tsx
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 /* The drawing of a job: the board seen from above, every hole in the colour of its tool (the ones already drilled filled, the next one ringed) and the routing paths
  * over it. Millimetres in the box of the view; the Y axis points up as on the machine. */
 import { useRef } from "react";

@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/jobhold.test.ts
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 /* Holding a drilling or routing job and the radius of the cutter, as the pages decide and say them: which buttons a held job has, the sentence of each wait (it names the button that is on the
  * page), that no wait offers two answers, and the notices of the compensation. Checked as logic only; not tried on a machine. GPL-3.0-or-later. */
 import { describe, expect, it } from "vitest";

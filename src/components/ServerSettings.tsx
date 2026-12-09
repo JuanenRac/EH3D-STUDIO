@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/components/ServerSettings.tsx
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 /* The settings of the server, drawn from its contract: the groups in the order of the contract, and for each setting its label, help and warning in the language of the person, the value
  * in force, the default, whether a change applies at once or needs a restart, and the control of its type. A setting the server changes while it runs (`PUT /auth/policy`) is edited
  * here by an administrator, and so is one that `PUT /settings/values` writes in `server.cfg` (it waits for a restart, and the page says which are waiting); one that is only set in `server.cfg` is shown with its value and says so; a secret never shows its value. A login that is not an administrator reads the light view of

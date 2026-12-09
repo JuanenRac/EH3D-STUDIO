@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/operation.test.ts
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 /* What the server's operation tools bring to the pages: the catalog of its error codes against the texts, the tokens that expire, the settings that are shown, the event that
  * tells the page it missed some. GPL-3.0-or-later. */
 import { readFileSync } from "node:fs";

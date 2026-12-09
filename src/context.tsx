@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/context.tsx
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 /* What every page shares: the client of the API, who is signed in, the language and the theme, the way the screen is refreshed, and the line of news at the bottom. */
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";

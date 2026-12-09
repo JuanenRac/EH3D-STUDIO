@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/services/explorer.ts
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 /*
  * The state of the explorer of the project store, as a reducer: what is loaded (with its states of loading, ready and error), what is chosen, the conflict that the last write
  * left, and the folders that are collapsed. It has no page in it, so a test drives it with actions. GPL-3.0-or-later.

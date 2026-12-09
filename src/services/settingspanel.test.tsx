@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/services/settingspanel.test.tsx
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 // @vitest-environment jsdom
 /* The screen of the settings of the server drawn in a small DOM against a server that answers from a table of routes: the groups, the control of each type, the text in the language of the
  * person, the value in force and the default, the restart, the role that may change a setting, the checks before sending, the refusals of the server with the text of their code, the

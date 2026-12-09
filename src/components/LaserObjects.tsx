@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/components/LaserObjects.tsx
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 /* The panel of the settings of single objects of a laser job: the objects of a vector job (identity, name, layer, strokes, length), the five changes a person may make to each one (power, speed,
  * passes, mode, layer), what the rules would refuse before anything is sent, and the check of the server. The server only checks for now: nothing is applied to a job or sent to a machine, and
  * the panel says so. GPL-3.0-or-later. */

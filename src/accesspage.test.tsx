@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/accesspage.test.tsx
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 // @vitest-environment jsdom
 /* The page of the users and the tokens drawn in a small DOM against a double of the client: the scopes that a token asks for and what a refusal for the scopes says. */
 import { act } from "react";

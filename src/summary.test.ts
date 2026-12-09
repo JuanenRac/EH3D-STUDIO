@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/summary.test.ts
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 import { describe, expect, it } from "vitest";
 import { ApiError } from "./api";
 import { LANGS, errorText, text } from "./i18n";

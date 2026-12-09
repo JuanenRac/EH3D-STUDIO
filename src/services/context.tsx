@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/services/context.tsx
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 /* What the pages of the common services share: the transport, the clients of the four services, who the person is (the role and the scopes the server gave the login), and the one
  * stream of events of the tab, which is opened while a page that follows it is shown and closed when the last one is left. GPL-3.0-or-later. */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";

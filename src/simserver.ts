@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/simserver.ts
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 /*
  * A simulated server for the client of the API: a transport (`fetcher`) that answers like EH3D-SERVER from the examples of its answers and fails on purpose when it is
  * told to (the server down, a refusal of the server, a session that expired, a server that accepts the request and says nothing, answers that are not JSON, a link

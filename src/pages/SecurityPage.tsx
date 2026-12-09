@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/pages/SecurityPage.tsx
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 /* The security of the single login: the session of this person, the open sessions (listed and closed), what each role may do, the policy of the server with the switches that
  * deserve a look, the audit, and the keys with the fingerprint of the TLS certificate. No secret is ever shown: the policy and the keys have none, and the id of a session is
  * not its token. The switches the server lets change while it runs (`editable`) have a button; a value looser than recommended is asked twice, and the others are the file's

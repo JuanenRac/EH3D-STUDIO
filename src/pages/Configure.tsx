@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/pages/Configure.tsx
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 /* The group Configure: the machines of the server (each with how to reach it, its stations and its configuration files), the people and the tokens of the programs,
  * and the settings of the server itself, drawn from its contract. */
 import { Suspense, lazy, useEffect, useRef, useState } from "react";

@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/services/scopes.ts
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 /*
  * The scopes that can limit the token of a program (docs/API.md of EH3D-SERVER). A token limited to scopes never gives more than it has: it makes a user (or sets a password,
  * enables one or raises a role) only when it carries `admin:users` and every scope that the role of the user can use, and it never makes, changes or deletes an administrator.

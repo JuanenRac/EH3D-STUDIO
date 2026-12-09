@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/i18n.ts
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 /* The eight languages of the interface, the official ones of the ecosystem: English, Spanish, Italian, German, French, European Portuguese, Chinese and
  * Japanese. They are the rows of texts.ts, one text per language in that order. A test checks that every key has its eight texts, with the same {markers}.
  * None of the eight is written from right to left, so the pages need no right-to-left layout. `{name}` in a text is filled from the values given to t().

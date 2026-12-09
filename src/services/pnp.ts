@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/services/pnp.ts
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 /*
  * The nodes of the pick-and-place machines (`/api/v1/pnp/nodes`; docs/API.md of EH3D-SERVER): the client, the rules the panel decides with and the websocket event that says a node
  * changed. The server keeps the list, asks each node on a timer and degrades towards what is safer; Studio never reaches a node by itself, and the token of a node never comes

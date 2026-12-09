@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/components/PluginStations.tsx
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 /* The page of one of the plugins `pcb`, `laser` or `cad`: its machines with what each says of itself, example requests that fill the form of the queue (nothing is sent from here) and
  * the report of the jobs. The three plugins are simulators and the page says so for each machine. GPL-3.0-or-later. */
 import { useState } from "react";

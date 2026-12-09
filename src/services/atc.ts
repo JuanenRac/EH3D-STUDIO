@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/services/atc.ts
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 /*
  * The places of the tools in the bar of the tool changer (the `rack` of the second version of the request of a job, docs/ATC_CHAIN.md of EH3D-SERVER). The check is the one
  * of the window of BUNGARD-GUI: a tool with no place, a place that two tools share and a place the machine does not define stop the job; the rest are the refusals the

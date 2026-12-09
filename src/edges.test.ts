@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/edges.test.ts
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 /* More tests: the rules of the title and the alert, the page that asks again, the copy to the clipboard, the languages and the texts in each of them, and the sentences of the errors. */
 import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "./api";

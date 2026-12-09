@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/safetycontract.test.ts
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 /* The safety of the machines of the plugins against the simulated server of Studio (src/simserver.ts) and, when the repository of the server is next to this one, against its
  * contract (docs/openapi.json, docs/AUTH.md, docs/error-codes.json): the routes that the client calls must exist with their verb, the switches that the page explains must be
  * the ones the server lets change, and the refusals the page meets must have a text. Nothing here has talked to a real machine. GPL-3.0-or-later. */

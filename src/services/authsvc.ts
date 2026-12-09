@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/services/authsvc.ts
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 /*
  * The single login of the server (`/api/v1/auth/...`, docs/AUTH.md of EH3D-SERVER): the client, and what the page of the security decides with — the claims of the
  * login, the open sessions, the switches of the policy with the ones that deserve a look, and the audit that this server does not give yet. Nothing here ever holds a secret:

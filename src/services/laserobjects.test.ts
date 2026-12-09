@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/services/laserobjects.test.ts
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 /* The settings of single objects of a laser job: the section of the settings contract that Studio keeps, the codes and their sentences in the eight languages, the reading of what the
  * server answers, the rules that are checked before anything is sent (the same ones, in the same order, as the server) and the two routes. The data is made up; nothing here has talked
  * to a server or a laser. GPL-3.0-or-later. */

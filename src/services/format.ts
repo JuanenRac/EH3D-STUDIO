@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/services/format.ts
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 /* Small things the pages of the common services share: dates, a file read from the computer, a file handed to the computer, and the clock of a countdown. GPL-3.0-or-later. */
 import { useEffect, useState } from "react";
 import { ApiError } from "../api";

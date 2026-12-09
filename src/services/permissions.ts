@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/services/permissions.ts
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 /*
  * What each role may do in the common services, as the pages decide to show or enable it. The SERVER decides in the end (every route checks the role and the scopes of the
  * token); this table only keeps the page from offering what would be refused. A token of a program may carry scopes that narrow its role and never widen it.

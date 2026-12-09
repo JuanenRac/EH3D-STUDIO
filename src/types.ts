@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/types.ts
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 /* The shapes the server answers with (docs/API.md of EH3D-SERVER). Fields the pages do not read are not listed. GPL-3.0-or-later. */
 
 export type Role = "viewer" | "operator" | "admin";

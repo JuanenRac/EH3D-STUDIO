@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/App.tsx
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 /* The shell: the sidebar with the pages in their three groups (Monitor, Configure, Account), the top bar with who is signed in, the page, and the line of news. */
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
 import { Api, ApiError } from "./api";

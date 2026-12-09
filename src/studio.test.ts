@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/studio.test.ts
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 import { describe, expect, it } from "vitest";
 declare const __STUDIO_VERSION__: string;
 import { Api, ApiError } from "./api";

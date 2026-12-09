@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/services/pnp.pages.test.tsx
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 // @vitest-environment jsdom
 /* The tab of the nodes of the pick-and-place machines and the authorization of a job, drawn in a small DOM against a server that answers from a table of routes that keeps the
  * nodes in memory (a simulator: nothing here has talked to a real feeder or head). */

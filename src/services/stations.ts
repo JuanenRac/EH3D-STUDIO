@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/services/stations.ts
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 /*
  * The pages of the plugins `pcb`, `laser` and `cad` of EH3D-SERVER (docs/MACHINE_PLUGINS.md): the example requests a person starts from and the reading of the report a job brings in
  * its `view`. All three plugins are simulators. GPL-3.0-or-later.

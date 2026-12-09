@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/screens.test.tsx
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 // @vitest-environment jsdom
 /* The sign-in screen, the preview of a file of a project and the small helpers of the pages, drawn in a small DOM against doubles of the clients: what each one asks, what it shows and what it
  * leaves alone. The clients themselves (the API, the store of projects) are tested in the other files. */

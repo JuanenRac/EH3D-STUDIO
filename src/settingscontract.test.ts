@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/settingscontract.test.ts
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 /* The settings of the server drawn from its contract: the copy kept in Studio is a contract Studio understands (and, next to the repository of the server, is its file), every key of it
  * has a control and a text in the eight languages, a key nobody described gets the generic control, and the rules of reading, grouping, checking and writing a setting. The page that draws
  * them is tested in services/settingspanel.test.tsx. GPL-3.0-or-later. */

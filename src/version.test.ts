@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/version.test.ts
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 // The number of the version is kept in several files; the page that is built carries the one of package.json (version.json, which the server reads to tell which version it
 // serves, is made from it), so a release whose package.json was left behind would be installed and still be shown as the old one.
 import { readFileSync } from "node:fs";

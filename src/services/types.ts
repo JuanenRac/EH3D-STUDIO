@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/services/types.ts
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 /* The shapes of the four common services of EH3D-SERVER (docs/openapi.yaml of that repository: the tags `store`, `catalogs`, `work` and `auth`), with the names of
  * its schemas. Fields the pages do not read are not listed. GPL-3.0-or-later. */
 import type { Role } from "../types";

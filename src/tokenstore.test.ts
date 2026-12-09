@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/tokenstore.test.ts
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 import { describe, expect, it } from "vitest";
 import { TOKEN_KEY, clearToken, isRemembered, readToken, saveToken } from "./tokenstore";
 import type { TokenStore, TokenStores } from "./tokenstore";

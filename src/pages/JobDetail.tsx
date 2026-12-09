@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/pages/JobDetail.tsx
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 /* One job on its own page: the plan with the holes already drilled, how far it has got, who did what and when, the tools, and the buttons that fit its state. */
 import { useState } from "react";
 import { ApiError } from "../api";

@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/components/ui.tsx
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 /* The few parts every page is built from: a card with the cut corner, a labelled field, a progress bar, a state badge, a button that asks once more before it deletes. */
 import { useState } from "react";
 import type { ReactNode } from "react";

@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/pages/FactoryPage.tsx
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 /* Design and factory: the reports that the design tools (EH3D-PHOENIX-PCB: check, connectivity, bill of materials, fabrication package and panel) left as JSON files in a project of the
  * store, read as tables with the severity said in words and in a mark as well as in a colour. The buttons ask the server to run the design program on a board of the project
  * (`POST /api/v1/apps/pcb/jobs`); the report appears as a file of the project when the job ends. A server that is not set up for it refuses with `design_run_unavailable` and the

@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/jobtools.test.ts
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 import { describe, expect, it } from "vitest";
 import { Api, ApiError } from "./api";
 import { errorText, LANGS, needsDrillFormat } from "./i18n";

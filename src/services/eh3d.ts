@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/services/eh3d.ts
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 /*
  * The attachments of an `.eh3d` project, read in the browser from the file a person chooses (docs/FORMAT_EH3D.md of EH3D-COMMON): a ZIP with `attachments/index.json` and the bytes under
  * `attachments/blobs/<sha256>/00000, 00001...`. Only the parts that are asked for are read from the file, nothing is sent anywhere and nothing is run: text and pictures are shown, any

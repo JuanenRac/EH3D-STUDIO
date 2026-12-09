@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/services/eh3d.test.ts
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 // @vitest-environment node
 import { createHash } from "node:crypto";
 import { deflateRawSync } from "node:zlib";

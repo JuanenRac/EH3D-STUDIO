@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/services/printers.pages.test.tsx
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 // @vitest-environment jsdom
 /* The tab of the printers, drawn in a small DOM against a server that answers from a table of routes (a simulator: nothing here has talked to a real printer). */
 import { act } from "react";

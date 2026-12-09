@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/components/StartJob.tsx
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 /* The summary of a job and the button that starts it: before a job starts on a machine, the person sees what it does, how long it takes, how far each axis
  * goes (the dry run of the exact plan) and what looks wrong in the file, and starts it from there. GPL-3.0-or-later. */
 import { useEffect, useState } from "react";

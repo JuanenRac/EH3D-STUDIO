@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/services/store.ts
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 /*
  * The project store of the server (`/api/v1/apps/{app}/projects`, docs/PROJECT_STORE.md of EH3D-SERVER): the client with one method per request, and the rules the explorer
  * decides with, none of which touches the page: the tree of the files, the search and the tags of the list, the tag (`If-Match`) of a write and what its refusals mean, the

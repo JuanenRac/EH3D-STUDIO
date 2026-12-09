@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/services/access.test.ts
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 import { describe, expect, it } from "vitest";
 import { ACTIONS, RULES, allowedActions, can, canHide, canUnlock } from "./permissions";
 import { AuthClient, auditDetail, closesCurrent, editableKind, filterAudit, orderSessions, policyRows, policyScore, secondsLeft, spanText, switchValue, wholeNumber } from "./authsvc";

@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/tokenstore.ts
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 /* Where the login token of this browser is kept. By default it lives in sessionStorage: it is gone when the tab or the browser is closed, and another tab of the same
  * browser does not see it. A person who ticks "remember me" at the sign-in keeps it in localStorage instead, so that the next visit needs no password. Signing out (or a
  * refusal because the login ended) removes it from both. A browser that keeps nothing (a private window, blocked site data) is not an error: the login then lasts until the

@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/pages/WorkPage.tsx
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 /* The machines of the plugins and their jobs: the plugins and machines, the queue and history of the generic jobs, the live events of the server, the places of the tools in the
  * changer, and the notifications. What the role does not allow is not offered; the server decides in the end. */
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";

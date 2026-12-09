@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/texts.ts
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 /*
  * Every text of Studio, one row per text, eight languages per row in this order: English, Spanish, Italian, German, French, European Portuguese, Chinese, Japanese.
  * `{name}` is filled in by t(). A test reads every row in every language.

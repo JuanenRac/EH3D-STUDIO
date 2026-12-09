@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/services/safety.ts
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 /*
  * The safety of the machines of the plugins (`laser`, `pnp`, `pcb`, `cnc`, `gerber`, `cam`, `printer3d`, `vision`, `cad`; docs/MACHINE_PLUGINS.md of EH3D-SERVER) as the
  * panel shows it: whether a machine has only run against a simulator, which interlock holds it, and which safe actions a person has on it. The SERVER decides in the end; these

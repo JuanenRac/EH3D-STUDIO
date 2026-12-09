@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/pages/ProjectsPage.tsx
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 /* The explorer of the project store: the projects of an application, the tree of the files with their versions, the lock, the import and export of the `.eh3dproj` container,
  * and a preview of what a file holds. The tag (`If-Match`) of every write is handled here from the list the person saw; a refusal of 412, 428 or 423 is a warning with a way out. */
 import { Eh3dAttachments } from "../components/Eh3dAttachments";

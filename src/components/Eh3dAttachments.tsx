@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/components/Eh3dAttachments.tsx
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 /* The attachments of an `.eh3d` file a person chooses: the list, text and pictures shown inside, a copy saved of anything else. The file stays in the browser. Nothing is run, a link is
  * only written out, and saving a program, a script, a page, an archive or an unknown file asks first. GPL-3.0-or-later. */
 import { useEffect, useState } from "react";

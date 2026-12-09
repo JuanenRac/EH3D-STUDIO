@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/model.ts
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 /* What the pages decide with: the navigation and who may see what, the rules a name or a password must follow before it is sent, how the fleet is grouped, and
  * how a job is counted. Pure functions, tested on their own. GPL-3.0-or-later. */
 import warningCatalog from "./data/warning-codes.json";

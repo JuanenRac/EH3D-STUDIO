@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/pages/Prepare.tsx
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 /* Prepare a job: pick the machine, give the work (the files the programs read, or the holes typed by hand), look at the plan and the time it will take, and keep it
  * ready. The job never starts by itself: it is started from the list of jobs or from its own page. */
 import { useMemo, useRef, useState } from "react";

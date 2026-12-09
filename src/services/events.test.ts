@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/services/events.test.ts
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 import { beforeEach, describe, expect, it } from "vitest";
 import { EMPTY_FEED, EventFeed, FEED_KEEP, affects, backoffMs, eventLine, familyOf, feedReducer, matchesFeed, streamUrl } from "./events";
 import type { FeedEvent, FeedStatus } from "./events";

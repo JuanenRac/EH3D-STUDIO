@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/components/FilePreview.tsx
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 /* What a file of a project holds: its versions with their SHA-256, and a preview — a text (also the drilling, G-code and Gerber files) up to a limit, or an image. A file that is
  * too big, or is not text or image, is not shown: the person downloads it. */
 import { useEffect, useState } from "react";

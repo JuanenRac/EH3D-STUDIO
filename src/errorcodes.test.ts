@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/errorcodes.test.ts
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { LANGS, errorText, text } from "./i18n";

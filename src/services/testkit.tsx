@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/services/testkit.tsx
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 /* What the tests of the common services share: a server that answers from a table of routes, an EventSource that the test drives by hand, and the context a page needs. Not part of
  * the application. GPL-3.0-or-later. */
 import type { ReactNode } from "react";

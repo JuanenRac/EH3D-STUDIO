@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/attention.ts
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 /* A job that waits for the operator must not wait because the tab is in the background: the title of the page counts the jobs that wait, and, when the person asked
  * for it, a sound and a notification of the browser say when a new one starts waiting. GPL-3.0-or-later. */
 import { useEffect, useRef, useState } from "react";

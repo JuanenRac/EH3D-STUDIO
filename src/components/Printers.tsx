@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/components/Printers.tsx
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 /* The 3D printers the server watches, read only: state, temperatures, progress, time left, layers, alerts and the warnings a person should see. There is not one control
  * here: nothing can be sent to a printer, and the only thing asked of the server is the list (GET). GPL-3.0-or-later. */
 import { useEffect, useRef } from "react";

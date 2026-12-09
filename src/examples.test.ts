@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/examples.test.ts
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 /* What the server answers, as the tests of the server make it (src/examples/*.json, copied from EH3D-SERVER/tests/examples): the client reads every example through
  * its own API class and the functions that the pages use, and the fields it relies on must be there with the type it expects. A change in the answers of the server that
  * this client does not follow fails here instead of in front of a person. GPL-3.0-or-later. */

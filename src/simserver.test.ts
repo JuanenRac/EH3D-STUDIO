@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/simserver.test.ts
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Api, ApiError, DEFAULT_TIMEOUTS } from "./api";
 import { errorText } from "./i18n";

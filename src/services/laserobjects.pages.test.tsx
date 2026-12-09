@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/services/laserobjects.pages.test.tsx
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 // @vitest-environment jsdom
 /* The panel of the settings of single objects in the tab of the laser machines, drawn in a small DOM against a server that answers from a table of routes: the list of the objects, the
  * changes typed for them, what the rules would refuse before anything is sent, the check of the server and what it refuses. The server is a stand-in with made-up data: nothing here has

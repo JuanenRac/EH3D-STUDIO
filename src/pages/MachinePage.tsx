@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/pages/MachinePage.tsx
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 /* One machine on its own page: what it is doing, the jobs that wait for it (and how long they will take together), the last ones it finished, and the ways to
  * give it work. */
 import { useEffect, useState } from "react";

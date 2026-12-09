@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/timeout.test.ts
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Api, ApiError, DEFAULT_TIMEOUTS, STOP_RESEND_WINDOW_MS } from "./api";
 import { CORE_LANGS, errorText, LANGS, text } from "./i18n";

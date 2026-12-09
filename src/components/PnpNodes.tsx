@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/components/PnpNodes.tsx
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 /* The nodes of the pick-and-place machines: the list the server keeps (health, readiness, what the feeders and the head said last), the "ask now" of an operator and the
  * register, change and remove of an administrator, each asked twice. The token of a node is never shown (the server sends `********`). The list is asked for again when the
  * server says on its websocket that a node changed; the nodes themselves are only ever asked by the server. GPL-3.0-or-later. */

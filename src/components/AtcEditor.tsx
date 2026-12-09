@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/components/AtcEditor.tsx
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 /* The places of the tools in the bar of the tool changer: the table tool -> place of the `rack` of the second version of the request. A tool with no place, a place shared by two
  * tools and a place the machine does not define are warned about, as in BUNGARD-GUI, and the other refusals of the server are found before the request goes out. */
 import { useMemo, useState } from "react";

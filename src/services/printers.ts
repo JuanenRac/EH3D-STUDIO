@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/services/printers.ts
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 /*
  * The 3D printers the server watches (`GET /api/v1/printers`; docs/API.md of EH3D-SERVER, contract `eh3d.printers.status/1`), **read only**: the client asks with GET and
  * has no way to ask a printer to do anything. The answer is read field by field: what is missing, of another type or not a number a printer can mean is unknown (`null`),

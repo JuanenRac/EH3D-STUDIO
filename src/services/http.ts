@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/services/http.ts
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 /*
  * The transport of the clients of the common services (project store, catalogs, plugins and jobs, single login): JSON and raw bytes with the limits that keep a page safe.
  * Every request has a time limit; a download has a size limit (checked on the header and again while it is read); an upload is refused before it is sent when it is too big;

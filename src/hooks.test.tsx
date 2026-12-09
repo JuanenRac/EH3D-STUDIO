@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-STUDIO - src/hooks.test.tsx
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 // @vitest-environment jsdom
 /* The hooks that watch the server from the shell of the application (the jobs that wait for the operator, whether the server answers), the bell and the notification they use, the
  * copy to the clipboard and the places the token is kept, run in a small DOM with a clock that the test moves by hand. */
