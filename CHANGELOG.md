@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The validation of the repository refuses the address of a real machine of the workshop:** `tools/ci_validate.py` (the shared copy) fails when a tracked file holds it and asks for an address of the documentation range (192.0.2.0/24).
 - **The four new refusals of the server are told in the eight languages:** a jog or a test fire from a phone without the held button, plain HTTP from outside the local network, too many stations and a station that is not registered.
 - **This computer can sign in as a station of the workshop (security):** the security page lists the stations of the server, registers a new one (its key is shown once, or kept at once in this browser when it is this computer) and removes one; a computer that keeps the key of its station sends it with every sign-in (`station_key`), so the server knows the login is made at the workshop and not on a phone. Texts in the eight languages; 2 new tests.
 - **The copy of the settings contract is the server's current one:** the settings page knows the new switch of the server that lets only a registered station start a machine, and that a program token now lasts 90 days by default.
