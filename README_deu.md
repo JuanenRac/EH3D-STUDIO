@@ -203,12 +203,12 @@ Studio hat keine eigene Einstellungsdatei: die Einstellungen des Servers stehen 
 Sie brauchen Node 22 oder neuer. Um Studio auf der CM5 zu nutzen, bauen Sie die Seiten und sagen dem Server, wo sie liegen.
 
 ```bash
-build.bat            # install and build the pages into dist/  -  ./build.sh on Linux
+build.bat            # install and build the pages into build/web/  -  ./build.sh on Linux
 test.bat             # type check, lint and tests
 python -I tools/ci_validate.py
 ```
 
-Kopieren Sie `dist/` auf die CM5 (zum Beispiel nach `/opt/eh3d-studio`), tragen Sie `studio_dir = /opt/eh3d-studio` in die `server.cfg` des Servers ein und starten Sie ihn neu: Studio öffnet sich unter der Adresse des Servers, zum Beispiel `http://cm5:18200/`. Beim ersten Mal fragt die Seite nach dem Einrichtungscode, den der Server auf seiner Konsole ausgibt, und legt den Administrator an.
+Kopieren Sie `build/web/` auf die CM5 (zum Beispiel nach `/opt/eh3d-studio`), tragen Sie `studio_dir = /opt/eh3d-studio` in die `server.cfg` des Servers ein und starten Sie ihn neu: Studio öffnet sich unter der Adresse des Servers, zum Beispiel `http://cm5:18200/`. Beim ersten Mal fragt die Seite nach dem Einrichtungscode, den der Server auf seiner Konsole ausgibt, und legt den Administrator an.
 
 ## 🧪 Tests
 
@@ -216,7 +216,7 @@ Kopieren Sie `dist/` auf die CM5 (zum Beispiel nach `/opt/eh3d-studio`), tragen 
 
 ## 🏗️ Build und Veröffentlichung
 
-Die Version steht in `package.json` und in `eh3d.project.json`, und jede Version hat ihren Eintrag in [CHANGELOG.md](CHANGELOG.md). `build.sh` / `build.bat` installieren beim ersten Mal das Nötige und bauen die Seiten nach `dist/`; `test.sh` / `test.bat` führen Typprüfung, Lint und Tests aus; `run.sh` / `run.bat` öffnen Studio in der Entwicklung gegen einen Server (`run.sh http://cm5:18200`).
+Die Version steht in `package.json` und in `eh3d.project.json`, und jede Version hat ihren Eintrag in [CHANGELOG.md](CHANGELOG.md). `build.sh` / `build.bat` installieren beim ersten Mal das Nötige und bauen die Seiten nach `build/web/`; `test.sh` / `test.bat` führen Typprüfung, Lint und Tests aus; `run.sh` / `run.bat` öffnen Studio in der Entwicklung gegen einen Server (`run.sh http://cm5:18200`).
 
 ## 🩺 Fehlerbehebung
 

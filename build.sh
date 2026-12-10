@@ -11,7 +11,7 @@ fi
 # PRETTY_RUN_END
 # Without the pretty runner (no python3) the window still waits before it closes; NOPAUSE=1 skips the wait.
 if [ -z "${NOPAUSE:-}" ] && [ -t 0 ]; then trap 'printf "\nPress Enter to close..."; read -r _' EXIT; fi
-# EH3D-STUDIO: installs what it needs (npm ci) the first time and builds the pages into dist/.
+# EH3D-STUDIO: installs what it needs (npm ci) the first time and builds the pages into build/web/ (dist/ holds the releases and is never touched).
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 [ -d node_modules ] || npm ci

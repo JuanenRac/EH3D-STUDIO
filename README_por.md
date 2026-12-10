@@ -203,12 +203,12 @@ O Studio não tem ficheiro de definições próprio: as definições do servidor
 Precisa de Node 22 ou mais recente. Para usar o Studio na CM5, compile as páginas e diga ao servidor onde estão.
 
 ```bash
-build.bat            # install and build the pages into dist/  -  ./build.sh on Linux
+build.bat            # install and build the pages into build/web/  -  ./build.sh on Linux
 test.bat             # type check, lint and tests
 python -I tools/ci_validate.py
 ```
 
-Copie `dist/` para a CM5 (por exemplo para `/opt/eh3d-studio`), ponha `studio_dir = /opt/eh3d-studio` no `server.cfg` do servidor e reinicie-o: o Studio abre-se no endereço do servidor, por exemplo `http://cm5:18200/`. Da primeira vez, a página pede o código de configuração que o servidor mostra na consola e cria o administrador.
+Copie `build/web/` para a CM5 (por exemplo para `/opt/eh3d-studio`), ponha `studio_dir = /opt/eh3d-studio` no `server.cfg` do servidor e reinicie-o: o Studio abre-se no endereço do servidor, por exemplo `http://cm5:18200/`. Da primeira vez, a página pede o código de configuração que o servidor mostra na consola e cria o administrador.
 
 ## 🧪 Testes
 
@@ -216,7 +216,7 @@ Copie `dist/` para a CM5 (por exemplo para `/opt/eh3d-studio`), ponha `studio_di
 
 ## 🏗️ Compilação e publicação
 
-A versão vive em `package.json` e em `eh3d.project.json`, e cada versão tem a sua entrada em [CHANGELOG.md](CHANGELOG.md). `build.sh` / `build.bat` instalam o necessário da primeira vez e compilam as páginas em `dist/`; `test.sh` / `test.bat` executam a verificação de tipos, o lint e os testes; `run.sh` / `run.bat` abrem o Studio em desenvolvimento contra um servidor (`run.sh http://cm5:18200`).
+A versão vive em `package.json` e em `eh3d.project.json`, e cada versão tem a sua entrada em [CHANGELOG.md](CHANGELOG.md). `build.sh` / `build.bat` instalam o necessário da primeira vez e compilam as páginas em `build/web/`; `test.sh` / `test.bat` executam a verificação de tipos, o lint e os testes; `run.sh` / `run.bat` abrem o Studio em desenvolvimento contra um servidor (`run.sh http://cm5:18200`).
 
 ## 🩺 Resolução de problemas
 

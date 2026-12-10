@@ -203,12 +203,12 @@ Studio 自身に設定ファイルはありません。サーバーの設定は�
 Node 22 以降が必要です。CM5 で Studio を使うには、ページをビルドして、その場所をサーバーに伝えます。
 
 ```bash
-build.bat            # install and build the pages into dist/  -  ./build.sh on Linux
+build.bat            # install and build the pages into build/web/  -  ./build.sh on Linux
 test.bat             # type check, lint and tests
 python -I tools/ci_validate.py
 ```
 
-`dist/` を CM5 にコピーし（例：`/opt/eh3d-studio`）、サーバーの `server.cfg` に `studio_dir = /opt/eh3d-studio` を書いて再起動すると、サーバーのアドレス（例：`http://cm5:18200/`）で Studio が開きます。初回はサーバーがコンソールに出力するセットアップコードを入力して管理者を作成します。
+`build/web/` を CM5 にコピーし（例：`/opt/eh3d-studio`）、サーバーの `server.cfg` に `studio_dir = /opt/eh3d-studio` を書いて再起動すると、サーバーのアドレス（例：`http://cm5:18200/`）で Studio が開きます。初回はサーバーがコンソールに出力するセットアップコードを入力して管理者を作成します。
 
 ## 🧪 テスト
 
@@ -216,7 +216,7 @@ python -I tools/ci_validate.py
 
 ## 🏗️ ビルドとリリース
 
-バージョンは `package.json` と `eh3d.project.json` にあり、各バージョンは [CHANGELOG.md](CHANGELOG.md) にエントリーがあります。`build.sh` / `build.bat` は初回に必要なものをインストールしてページを `dist/` にビルドし、`test.sh` / `test.bat` は型チェック、lint、テストを実行し、`run.sh` / `run.bat` は開発モードでサーバーに対して Studio を開きます（`run.sh http://cm5:18200`）。
+バージョンは `package.json` と `eh3d.project.json` にあり、各バージョンは [CHANGELOG.md](CHANGELOG.md) にエントリーがあります。`build.sh` / `build.bat` は初回に必要なものをインストールしてページを `build/web/` にビルドし、`test.sh` / `test.bat` は型チェック、lint、テストを実行し、`run.sh` / `run.bat` は開発モードでサーバーに対して Studio を開きます（`run.sh http://cm5:18200`）。
 
 ## 🩺 トラブルシューティング
 

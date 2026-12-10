@@ -204,12 +204,12 @@ Studio has no settings file of its own: the server's settings are in its `server
 You need Node 22 or newer. To use Studio on the CM5, build the pages and tell the server where they are.
 
 ```bash
-build.bat            # install and build the pages into dist/  -  ./build.sh on Linux
+build.bat            # install and build the pages into build/web/  -  ./build.sh on Linux
 test.bat             # type check, lint and tests
 python -I tools/ci_validate.py
 ```
 
-Copy `dist/` to the CM5 (for example to `/opt/eh3d-studio`), put `studio_dir = /opt/eh3d-studio` in the `server.cfg` of the server and restart it: Studio opens at the address of the server, for example `http://cm5:18200/`. The first time, the page asks for the set-up code that the server prints on its console and makes the administrator.
+Copy `build/web/` to the CM5 (for example to `/opt/eh3d-studio`), put `studio_dir = /opt/eh3d-studio` in the `server.cfg` of the server and restart it: Studio opens at the address of the server, for example `http://cm5:18200/`. The first time, the page asks for the set-up code that the server prints on its console and makes the administrator.
 
 ## 🧪 Testing
 
@@ -217,7 +217,7 @@ Copy `dist/` to the CM5 (for example to `/opt/eh3d-studio`), put `studio_dir = /
 
 ## 🏗️ Build & Release
 
-The version lives in `package.json` and in `eh3d.project.json`, and each version has its entry in [CHANGELOG.md](CHANGELOG.md). `build.sh` / `build.bat` install what is needed the first time and build the pages into `dist/`; `test.sh` / `test.bat` run the type check, the lint and the tests; `run.sh` / `run.bat` open Studio in development against a server (`run.sh http://cm5:18200`).
+The version lives in `package.json` and in `eh3d.project.json`, and each version has its entry in [CHANGELOG.md](CHANGELOG.md). `build.sh` / `build.bat` install what is needed the first time and build the pages into `build/web/`; `test.sh` / `test.bat` run the type check, the lint and the tests; `run.sh` / `run.bat` open Studio in development against a server (`run.sh http://cm5:18200`).
 
 ## 🩺 Troubleshooting
 

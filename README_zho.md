@@ -203,12 +203,12 @@ Studio 没有自己的设置文件：服务器的设置在它的 `server.cfg` �
 需要 Node 22 或更新版本。要在 CM5 上使用 Studio，请构建页面并告诉服务器它们的位置。
 
 ```bash
-build.bat            # install and build the pages into dist/  -  ./build.sh on Linux
+build.bat            # install and build the pages into build/web/  -  ./build.sh on Linux
 test.bat             # type check, lint and tests
 python -I tools/ci_validate.py
 ```
 
-把 `dist/` 复制到 CM5（例如 `/opt/eh3d-studio`），在服务器的 `server.cfg` 中加入 `studio_dir = /opt/eh3d-studio` 并重启服务器：Studio 即在服务器的地址打开，例如 `http://cm5:18200/`。第一次打开时，页面会要求输入服务器在控制台打印的设置码，并创建管理员。
+把 `build/web/` 复制到 CM5（例如 `/opt/eh3d-studio`），在服务器的 `server.cfg` 中加入 `studio_dir = /opt/eh3d-studio` 并重启服务器：Studio 即在服务器的地址打开，例如 `http://cm5:18200/`。第一次打开时，页面会要求输入服务器在控制台打印的设置码，并创建管理员。
 
 ## 🧪 测试
 
@@ -216,7 +216,7 @@ python -I tools/ci_validate.py
 
 ## 🏗️ 构建与发布
 
-版本保存在 `package.json` 和 `eh3d.project.json` 中，每个版本在 [CHANGELOG.md](CHANGELOG.md) 中都有条目。`build.sh` / `build.bat` 首次安装所需内容并把页面构建到 `dist/`；`test.sh` / `test.bat` 运行类型检查、lint 和测试；`run.sh` / `run.bat` 以开发模式对接服务器打开 Studio（`run.sh http://cm5:18200`）。
+版本保存在 `package.json` 和 `eh3d.project.json` 中，每个版本在 [CHANGELOG.md](CHANGELOG.md) 中都有条目。`build.sh` / `build.bat` 首次安装所需内容并把页面构建到 `build/web/`；`test.sh` / `test.bat` 运行类型检查、lint 和测试；`run.sh` / `run.bat` 以开发模式对接服务器打开 Studio（`run.sh http://cm5:18200`）。
 
 ## 🩺 故障排除
 

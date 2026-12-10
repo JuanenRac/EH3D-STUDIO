@@ -203,12 +203,12 @@ Studio n'a pas de fichier de réglages propre : les réglages du serveur sont da
 Il faut Node 22 ou plus récent. Pour utiliser Studio sur la CM5, construisez les pages et dites au serveur où elles sont.
 
 ```bash
-build.bat            # install and build the pages into dist/  -  ./build.sh on Linux
+build.bat            # install and build the pages into build/web/  -  ./build.sh on Linux
 test.bat             # type check, lint and tests
 python -I tools/ci_validate.py
 ```
 
-Copiez `dist/` sur la CM5 (par exemple dans `/opt/eh3d-studio`), mettez `studio_dir = /opt/eh3d-studio` dans le `server.cfg` du serveur et redémarrez-le : Studio s'ouvre à l'adresse du serveur, par exemple `http://cm5:18200/`. La première fois, la page demande le code d'installation que le serveur affiche sur sa console et crée l'administrateur.
+Copiez `build/web/` sur la CM5 (par exemple dans `/opt/eh3d-studio`), mettez `studio_dir = /opt/eh3d-studio` dans le `server.cfg` du serveur et redémarrez-le : Studio s'ouvre à l'adresse du serveur, par exemple `http://cm5:18200/`. La première fois, la page demande le code d'installation que le serveur affiche sur sa console et crée l'administrateur.
 
 ## 🧪 Tests
 
@@ -216,7 +216,7 @@ Copiez `dist/` sur la CM5 (par exemple dans `/opt/eh3d-studio`), mettez `studio_
 
 ## 🏗️ Compilation et publication
 
-La version vit dans `package.json` et dans `eh3d.project.json`, et chaque version a son entrée dans [CHANGELOG.md](CHANGELOG.md). `build.sh` / `build.bat` installent le nécessaire la première fois et construisent les pages dans `dist/` ; `test.sh` / `test.bat` lancent la vérification des types, le lint et les tests ; `run.sh` / `run.bat` ouvrent Studio en développement contre un serveur (`run.sh http://cm5:18200`).
+La version vit dans `package.json` et dans `eh3d.project.json`, et chaque version a son entrée dans [CHANGELOG.md](CHANGELOG.md). `build.sh` / `build.bat` installent le nécessaire la première fois et construisent les pages dans `build/web/` ; `test.sh` / `test.bat` lancent la vérification des types, le lint et les tests ; `run.sh` / `run.bat` ouvrent Studio en développement contre un serveur (`run.sh http://cm5:18200`).
 
 ## 🩺 Dépannage
 

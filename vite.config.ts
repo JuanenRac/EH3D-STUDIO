@@ -34,6 +34,8 @@ const packageVersion = (JSON.parse(readFileSync(new URL("./package.json", import
 export default defineConfig({
   define: { __STUDIO_VERSION__: JSON.stringify(packageVersion) },
   plugins: [react(), studioVersion(), thirdPartyNotices()],
+  // Vite empties the folder it builds into, and dist/ holds the releases of the repository: the pages are built elsewhere.
+  build: { outDir: "build/web", emptyOutDir: true },
   server: {
     host: "127.0.0.1",
     port: 5188,

@@ -64,4 +64,4 @@ jobs:
       - run: npm run test:coverage
       - run: npm run build
       - name: The built pages carry the notices
-        run: cmp docs/THIRD_PARTY_NOTICES dist/THIRD_PARTY_NOTICES
+        run: cmp docs/THIRD_PARTY_NOTICES build/web/THIRD_PARTY_NOTICES

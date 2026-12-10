@@ -203,12 +203,12 @@ Studio non ha un file di impostazioni proprio: le impostazioni del server sono n
 Serve Node 22 o più recente. Per usare Studio sulla CM5, compila le pagine e indica al server dove sono.
 
 ```bash
-build.bat            # install and build the pages into dist/  -  ./build.sh on Linux
+build.bat            # install and build the pages into build/web/  -  ./build.sh on Linux
 test.bat             # type check, lint and tests
 python -I tools/ci_validate.py
 ```
 
-Copia `dist/` sulla CM5 (ad esempio in `/opt/eh3d-studio`), metti `studio_dir = /opt/eh3d-studio` nel `server.cfg` del server e riavvialo: Studio si apre all'indirizzo del server, ad esempio `http://cm5:18200/`. La prima volta la pagina chiede il codice di configurazione che il server stampa sulla console e crea l'amministratore.
+Copia `build/web/` sulla CM5 (ad esempio in `/opt/eh3d-studio`), metti `studio_dir = /opt/eh3d-studio` nel `server.cfg` del server e riavvialo: Studio si apre all'indirizzo del server, ad esempio `http://cm5:18200/`. La prima volta la pagina chiede il codice di configurazione che il server stampa sulla console e crea l'amministratore.
 
 ## 🧪 Test
 
@@ -216,7 +216,7 @@ Copia `dist/` sulla CM5 (ad esempio in `/opt/eh3d-studio`), metti `studio_dir = 
 
 ## 🏗️ Compilazione e rilascio
 
-La versione vive in `package.json` e in `eh3d.project.json`, e ogni versione ha la sua voce in [CHANGELOG.md](CHANGELOG.md). `build.sh` / `build.bat` installano il necessario la prima volta e compilano le pagine in `dist/`; `test.sh` / `test.bat` eseguono il controllo dei tipi, il lint e i test; `run.sh` / `run.bat` aprono Studio in sviluppo contro un server (`run.sh http://cm5:18200`).
+La versione vive in `package.json` e in `eh3d.project.json`, e ogni versione ha la sua voce in [CHANGELOG.md](CHANGELOG.md). `build.sh` / `build.bat` installano il necessario la prima volta e compilano le pagine in `build/web/`; `test.sh` / `test.bat` eseguono il controllo dei tipi, il lint e i test; `run.sh` / `run.bat` aprono Studio in sviluppo contro un server (`run.sh http://cm5:18200`).
 
 ## 🩺 Risoluzione dei problemi
 

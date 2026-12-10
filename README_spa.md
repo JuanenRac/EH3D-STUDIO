@@ -203,12 +203,12 @@ Studio no tiene fichero de ajustes propio: los ajustes del servidor están en su
 Necesitas Node 22 o más reciente. Para usar Studio en la CM5, compila las páginas y dile al servidor dónde están.
 
 ```bash
-build.bat            # install and build the pages into dist/  -  ./build.sh on Linux
+build.bat            # install and build the pages into build/web/  -  ./build.sh on Linux
 test.bat             # type check, lint and tests
 python -I tools/ci_validate.py
 ```
 
-Copia `dist/` a la CM5 (por ejemplo a `/opt/eh3d-studio`), pon `studio_dir = /opt/eh3d-studio` en el `server.cfg` del servidor y reinícialo: Studio se abre en la dirección del servidor, por ejemplo `http://cm5:18200/`. La primera vez, la página pide el código de alta que el servidor muestra en su consola y crea el administrador.
+Copia `build/web/` a la CM5 (por ejemplo a `/opt/eh3d-studio`), pon `studio_dir = /opt/eh3d-studio` en el `server.cfg` del servidor y reinícialo: Studio se abre en la dirección del servidor, por ejemplo `http://cm5:18200/`. La primera vez, la página pide el código de alta que el servidor muestra en su consola y crea el administrador.
 
 ## 🧪 Pruebas
 
@@ -216,7 +216,7 @@ Copia `dist/` a la CM5 (por ejemplo a `/opt/eh3d-studio`), pon `studio_dir = /op
 
 ## 🏗️ Compilación y publicación
 
-La versión vive en `package.json` y en `eh3d.project.json`, y cada versión tiene su entrada en [CHANGELOG.md](CHANGELOG.md). `build.sh` / `build.bat` instalan lo necesario la primera vez y compilan las páginas en `dist/`; `test.sh` / `test.bat` ejecutan la comprobación de tipos, el lint y las pruebas; `run.sh` / `run.bat` abren Studio en desarrollo contra un servidor (`run.sh http://cm5:18200`).
+La versión vive en `package.json` y en `eh3d.project.json`, y cada versión tiene su entrada en [CHANGELOG.md](CHANGELOG.md). `build.sh` / `build.bat` instalan lo necesario la primera vez y compilan las páginas en `build/web/`; `test.sh` / `test.bat` ejecutan la comprobación de tipos, el lint y las pruebas; `run.sh` / `run.bat` abren Studio en desarrollo contra un servidor (`run.sh http://cm5:18200`).
 
 ## 🩺 Resolución de problemas
 

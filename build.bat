@@ -12,7 +12,7 @@ if not defined PRETTY_RUN if exist "%~dp0tools\pretty_run.py" (
     set "NOPAUSE="
 )
 rem PRETTY_RUN_END
-rem EH3D-STUDIO: installs what it needs (npm ci) the first time and builds the pages into dist\.
+rem EH3D-STUDIO: installs what it needs (npm ci) the first time and builds the pages into build\web\ (dist\ holds the releases and is never touched).
 setlocal
 cd /d "%~dp0"
 if not exist node_modules call npm ci
