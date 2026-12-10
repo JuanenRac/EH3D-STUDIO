@@ -19,6 +19,25 @@ export class ApiError extends Error {
 
 type Fetcher = (input: string, init?: RequestInit) => Promise<Response>;
 
+/** Sends one file and says how many of its bytes have gone. It is apart from the fetcher because `fetch` cannot tell how far an upload is. */
+export type Uploader = (url: string, headers: Record<string, string>, body: Blob, sent: (bytes: number) => void) => Promise<{ status: number; text: string }>;
+
+/** The longest one file of a release may take to go up. */
+export const UPLOAD_TIMEOUT_MS = 600_000;
+
+export const browserUpload: Uploader = (url, headers, body, sent) =>
+  new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open("PUT", url);
+    for (const [name, value] of Object.entries(headers)) request.setRequestHeader(name, value);
+    request.timeout = UPLOAD_TIMEOUT_MS;
+    request.upload.onprogress = (e) => sent(e.loaded);
+    request.onload = () => resolve({ status: request.status, text: request.responseText });
+    request.onerror = () => reject(new ApiError(0, "unreachable", ""));
+    request.ontimeout = () => reject(new ApiError(0, "timeout", `${UPLOAD_TIMEOUT_MS} ms`));
+    request.send(body);
+  });
+
 const BASE = "/api/v1";
 
 /** The application Studio says it logs in for (`POST /auth/login`): the server keeps it with the login and in the audit. */
@@ -244,6 +263,26 @@ export class Api {
   undoUpdates = (components: string[]) => this.request<unknown>("POST", "/updates/undo", { components });
   /** Empties the list of the jobs that the update helper did before. */
   clearUpdateHistory = () => this.request<unknown>("POST", "/updates/clear-history", {});
+
+  // ---- a release installed from its files (the switch update_allow_upload of the server)
+  uploader: Uploader = browserUpload;
+  /** Sends one file of a release; the server only keeps it. */
+  uploadReleaseFile = async (component: string, name: string, body: Blob, sent: (bytes: number) => void = () => undefined): Promise<void> => {
+    const headers: Record<string, string> = { "content-type": "application/octet-stream" };
+    if (this.token) headers.authorization = `Bearer ${this.token}`;
+    const answer = await this.uploader(`${BASE}/updates/upload/${encodeURIComponent(component)}/${encodeURIComponent(name)}`, headers, body, sent);
+    if (answer.status >= 200 && answer.status < 300) return;
+    let refused: { error?: string; detail?: string } = {};
+    try {
+      refused = JSON.parse(answer.text) as typeof refused;
+    } catch {
+      // an answer that is not of the server (a proxy): the status says it
+    }
+    throw new ApiError(answer.status, refused.error ?? `http_${answer.status}`, refused.detail ?? "");
+  };
+  discardUpload = (component: string) => this.request<unknown>("DELETE", `/updates/upload/${encodeURIComponent(component)}`);
+  /** Asks the update helper to install what was uploaded; it checks the signature and the rest itself. */
+  installUpload = (components: string[]) => this.request<unknown>("POST", "/updates/upload/apply", { components });
 
   /** The address of the websocket of the events: a browser cannot set a header on a websocket, so the address carries a ticket. */
   eventsUrl(location: { protocol: string; host: string }, ticket: string): string {

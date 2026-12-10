@@ -301,6 +301,18 @@ export interface UpdatesView {
   steps?: UpdateStep[];
   history?: UpdateHistoryEntry[];
   components: UpdateComponent[];
+  /** Installing a release from its files; a server of before leaves it out. */
+  upload?: UploadState;
+}
+
+export interface UploadState {
+  /** The switch `update_allow_upload` of the server. */
+  allowed: boolean;
+  max_mb: number;
+  /** The processor of the server: the package of a release of the server has to be for it. */
+  arch: string;
+  /** What was uploaded and waits to be installed, by component. */
+  files: Record<string, { name: string; size: number }[]>;
 }
 
 export interface Fleet {

@@ -8,6 +8,7 @@
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { useApp, usePolled } from "../context";
 import { Badge, Card, DangerButton, Empty, Field } from "../components/ui";
+import { ReleaseUpload } from "../components/ReleaseUpload";
 import { cfgKeys, tokenDays, tokenState, connectionBody, dollarSwitchShown, connectionKey, DEFAULT_BAUD, emptyMachine, machineProblems, parseReleaseNotes, reloadAfterUpdate, splitStep, studioReplaced, toInput, updatable, lastKnown, reloginReady, updatePhase, updatesBusy, UPDATE_LOST_AFTER_MS, validName, validPassword } from "../model";
 import type { MachineProblem, UpdatePhase } from "../model";
 import { copyId, isWebLink, machineExport, machineImport } from "../jobtools";
@@ -525,6 +526,7 @@ export const SERVER_SETTINGS: { key: string; value: string; text: TextKey }[] = 
   { key: "studio_dir", value: "-", text: "srv_studio_dir" },
   { key: "updates_dir", value: "-", text: "srv_updates_dir" },
   { key: "update_allow_unsigned", value: "false", text: "srv_update_allow_unsigned" },
+  { key: "update_allow_upload", value: "false", text: "srv_update_allow_upload" },
   { key: "update_keep_logins", value: "false", text: "srv_update_keep_logins" },
   { key: "gcode_finish_wait_s", value: "900", text: "srv_gcode_finish_wait_s" },
   { key: "exit_on_panic", value: "true", text: "srv_exit_on_panic" },
@@ -846,6 +848,7 @@ export function UpdatesPage() {
         {todo.length === 0 && data.components.some((c) => c.latest != null) && <p className="hint">{t("up_nothing")}</p>}
         <p className="hint">{t("up_restart")}</p>
       </Card>
+      <ReleaseUpload data={data} busy={busy} ask={ask} reload={reload} />
       {showJob && (
         <Card
           title={t("up_job")}
@@ -905,7 +908,7 @@ export function UpdatesPage() {
             {[...history].reverse().map((h) => (
               <li key={`${h.id}-${h.kind}`}>
                 <span>{new Date(h.started * 1000).toLocaleString()}</span>
-                <strong>{h.kind === "check" ? t("up_kind_check") : h.kind === "undo" ? t("up_kind_undo") : t("up_kind_apply")}</strong>
+                <strong>{h.kind === "check" ? t("up_kind_check") : h.kind === "undo" ? t("up_kind_undo") : h.kind === "apply_upload" ? t("up_kind_upload") : t("up_kind_apply")}</strong>
                 <span>{h.kind === "check" ? "" : h.label}</span>
                 <Badge tone={h.state === "done" ? "ok" : "bad"}>{t(h.state === "done" ? "up_state_done" : "up_state_error")}</Badge>
               </li>

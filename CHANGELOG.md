@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **A release can be installed from its files, without GitHub (tried against a simulated server only):** the updates page takes the files of the folder of a release of the server or of Studio (chosen together or dropped), says which release it is and which files are missing, uploads them with a bar of progress and installs them after a confirmation; the steps, the log and the way back are the ones of any update. It needs a server with the switch `update_allow_upload` on (off by default, on the security page); the server installs only a signed release. Texts in the eight languages (translations not reviewed by a native speaker).
 - **Every code file carries the header of authorship with the mail of the author:** the name of the repository and the path of the file, the author with his mail and the licence; `tools/headers.py` writes it (`--write`) and `tools/ci_validate.py` fails on a code file without it.
 - **The validation of the repository refuses the address of a real machine of the workshop:** `tools/ci_validate.py` (the shared copy) fails when a tracked file holds it and asks for an address of the documentation range (192.0.2.0/24).
 - **The four new refusals of the server are told in the eight languages:** a jog or a test fire from a phone without the held button, plain HTTP from outside the local network, too many stations and a station that is not registered.

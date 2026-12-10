@@ -484,6 +484,11 @@ a { color: var(--accent); }
 .up-steps li.failed { color: var(--bad); }
 .up-history { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .up-history li { display: grid; grid-template-columns: 12em 8em 1fr auto; gap: 10px; align-items: center; }
+.up-drop { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; justify-content: center; padding: 18px; border: 2px dashed var(--line); border-radius: 6px; margin: 10px 0; }
+.up-drop:hover { border-color: var(--accent); }
+.up-files { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 6px; }
+.up-files code { overflow-wrap: anywhere; }
+.up-waiting { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 4px; }
 @media (max-width: 640px) {
   .up-total { grid-template-columns: 1fr; }
   .up-steps li { grid-template-columns: 1fr; gap: 4px; }
