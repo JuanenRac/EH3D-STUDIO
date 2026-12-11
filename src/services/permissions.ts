@@ -24,6 +24,11 @@ export type Action =
   | "jobs.start"
   | "jobs.cancel"
   | "jobs.authorize"
+  | "artifacts.read"
+  | "artifacts.write"
+  | "artifacts.delete"
+  | "tasks.read"
+  | "tasks.run"
   | "catalog.read"
   | "catalog.write"
   | "sessions.own"
@@ -45,6 +50,11 @@ export const RULES: Record<Action, { role: Role; scope: string | null }> = {
   "jobs.start": { role: "operator", scope: "jobs:start" },
   "jobs.cancel": { role: "operator", scope: "jobs:cancel" },
   "jobs.authorize": { role: "operator", scope: "jobs:authorize" },
+  "artifacts.read": { role: "viewer", scope: "artifacts:read" },
+  "artifacts.write": { role: "operator", scope: "artifacts:write" },
+  "artifacts.delete": { role: "admin", scope: "artifacts:write" },
+  "tasks.read": { role: "viewer", scope: "tasks:read" },
+  "tasks.run": { role: "operator", scope: "tasks:run" },
   "catalog.read": { role: "viewer", scope: "catalog:read" },
   "catalog.write": { role: "admin", scope: "catalog:write" },
   "sessions.own": { role: "viewer", scope: null },

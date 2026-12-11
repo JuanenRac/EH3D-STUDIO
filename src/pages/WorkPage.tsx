@@ -17,6 +17,9 @@ import { PrintersCard } from "../components/Printers";
 import { BambuOrdersCard } from "../components/BambuOrders";
 import { PrinterMachinesCard } from "../components/PrinterMachines";
 import { CncPositionCard } from "../components/CncPosition";
+import { GerberReport } from "../components/GerberReport";
+import { ArtifactsCard, SharedProjectsCard, TasksCard } from "../components/SharedWork";
+import { FarmCard, SliceCard } from "../components/SliceFarm";
 import { PnpFeedersCard } from "../components/PnpFeeders";
 import { EMPTY_FEED, affects, eventLine, feedReducer, matchesFeed } from "../services/events";
 import type { FeedEvent } from "../services/events";
@@ -51,8 +54,8 @@ import { WORK_STATES } from "../services/types";
 import type { WorkJob, WorkJobSummary, WorkMachineInfo, WorkNotification, WorkState } from "../services/types";
 import type { TextKey } from "../i18n";
 
-const TABS = ["queue", "machines", "pcb", "laser", "cad", "nodes", "printers", "live", "atc", "notices"] as const;
-const TAB_TEXT: Record<(typeof TABS)[number], TextKey> = { queue: "nav_jobs", machines: "ov_machines", pcb: "st_tab_pcb", laser: "st_tab_laser", cad: "st_tab_cad", nodes: "pnp_tab", printers: "pr_tab", live: "nav_live", atc: "atc_title", notices: "wk_tab_notices" };
+const TABS = ["queue", "machines", "pcb", "laser", "cad", "nodes", "printers", "sharing", "live", "atc", "notices"] as const;
+const TAB_TEXT: Record<(typeof TABS)[number], TextKey> = { queue: "nav_jobs", machines: "ov_machines", pcb: "st_tab_pcb", laser: "st_tab_laser", cad: "st_tab_cad", nodes: "pnp_tab", printers: "pr_tab", sharing: "sw_tab", live: "nav_live", atc: "atc_title", notices: "wk_tab_notices" };
 const AUTH_TEXT: Record<"waiting" | "authorized" | "stale", TextKey> = { waiting: "wk_auth_waiting", authorized: "wk_auth_done", stale: "wk_auth_stale" };
 const STATE_TEXT: Record<WorkState, TextKey> = { queued: "wk_st_queued", running: "job_running", paused: "wk_st_paused", done: "job_done", failed: "job_failed", cancelled: "job_cancelled" };
 type Tab = (typeof TABS)[number];
@@ -187,6 +190,15 @@ export function WorkPage({ route }: { route: string }) {
             <PrintersCard />
             <PrinterMachinesCard machines={machines.data ?? []} />
             <BambuOrdersCard machines={machines.data ?? []} reload={machines.reload} />
+            <SliceCard machines={machines.data ?? []} />
+            <FarmCard machines={machines.data ?? []} reload={reloadAll} />
+          </>
+        )}
+        {tab === "sharing" && (
+          <>
+            <SharedProjectsCard />
+            <ArtifactsCard />
+            <TasksCard />
           </>
         )}
         {tab === "live" && <LiveCard events={feed.events} total={feed.total} resyncs={feed.resyncs} status={feedState} machines={(machines.data ?? []).map((m) => m.id)} onClear={() => feedDispatch({ type: "clear" })} />}
@@ -329,6 +341,7 @@ function QueueCard({ jobs, machines, reload }: { jobs: WorkJobSummary[] | null; 
                             )}
                           </p>
                         ) : null}
+                        {j.plugin === "gerber" && sv.allowed("machines.view") && <GerberReport job={j.id} />}
                         {detail?.history && detail.history.length > 0 ? (
                           <ol>
                             {detail.history.map((h, i) => (
