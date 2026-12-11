@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The tests count the settings of the new contract of the server:** 31 keys of the security page and 71 that the API writes.
 - **The Android app is uploaded from the updates page (tried against a simulated server only):** the same card takes the four files of a release of the app and installs it on the server, which offers it to the phones while its new switch `app_update_offer` (off by default) is on. The settings page knows that switch and the folder of the app, and the new refusal `no_app_release` is told in the eight languages.
 - **The remembered certificate of a Bambu printer:** the new switch of the server `bambu_remember_certificate` (off by default) is in the settings page and the new refusal `bambu_certificate_changed` has its sentence in the eight languages (translations not reviewed by a native speaker). Forgetting the certificate is a route of the server with no button here yet.
 - **Building the pages no longer empties the folder of the releases:** `npm run build`, `build.sh` and `build.bat` now build into `build/web/` instead of `dist/`, which holds the packaged releases and which the build tool emptied before every build. The workflows that package the pages and the instructions to put them on a server name the new folder; 1 new test.
