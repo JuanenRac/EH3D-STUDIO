@@ -57,6 +57,17 @@ describe("the files of a release", () => {
     expect(waitingRelease("studio", [{ name: "eh3d-release.json" }], "aarch64")).toEqual({ version: null, missing: ["eh3d-release.json.sig", "eh3d-studio-VERSION.tar.gz"] });
   });
 
+  it("of the Android app are four: the record, its signature, the APK and its hash", () => {
+    const apk = "EH3D-ANDROID-CONTROL-release.apk";
+    const record = readRecord(sheet("JuanenRac/EH3D-ANDROID-CONTROL", "0.2.6", apk));
+    expect(record).toMatchObject({ component: "android", version: "0.2.6" });
+    const names = ["eh3d-release.json", "eh3d-release.json.sig", `${apk}.sha256`, apk];
+    expect(requiredFiles("android", "0.2.6", "aarch64")).toEqual(names);
+    expect(planRelease(files(names), record, server)).toMatchObject({ ready: true, missing: [], problem: null });
+    expect(waitingRelease("android", names.map((name) => ({ name })), "aarch64")).toEqual({ version: "", missing: [] });
+    expect(waitingRelease("android", [{ name: "eh3d-release.json" }], "aarch64")).toEqual({ version: null, missing: names.slice(1) });
+  });
+
   it("know an older version", () => {
     expect(olderThan("0.2.8", "0.2.9")).toBe(true);
     expect(olderThan("0.10.0", "0.9.9")).toBe(false);

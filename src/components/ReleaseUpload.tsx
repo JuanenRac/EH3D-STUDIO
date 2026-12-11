@@ -26,8 +26,8 @@ export function ReleaseUpload({ data, busy, ask, reload }: { data: UpdatesView; 
       </Card>
     );
   }
-  const nameOf = (id: string) => data.components.find((c) => c.id === id)?.name ?? id;
-  const installedOf = (id: string) => data.components.find((c) => c.id === id)?.installed ?? null;
+  const nameOf = (id: string) => (id === "android" ? "EH3D-ANDROID-CONTROL" : (data.components.find((c) => c.id === id)?.name ?? id));
+  const installedOf = (id: string) => (id === "android" ? (data.app?.version ?? null) : (data.components.find((c) => c.id === id)?.installed ?? null));
 
   // what is chosen or dropped is added to what was there; a file of the same name takes its place
   const add = async (list: FileList | File[] | null | undefined) => {
@@ -92,6 +92,7 @@ export function ReleaseUpload({ data, busy, ask, reload }: { data: UpdatesView; 
   return (
     <Card title={t("up_upload_title")} wide>
       <p className="hint">{t("up_upload_help")}</p>
+      <p className="hint">{t("up_upload_app_help")}</p>
       <label
         className="up-drop"
         data-drop="release"

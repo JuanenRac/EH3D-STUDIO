@@ -303,6 +303,8 @@ export interface UpdatesView {
   components: UpdateComponent[];
   /** Installing a release from its files; a server of before leaves it out. */
   upload?: UploadState;
+  /** The Android app the server offers to the phones (`GET /api/v1/app/android`). */
+  app?: { offered: boolean; available: boolean; version?: string; version_code?: number };
 }
 
 export interface UploadState {

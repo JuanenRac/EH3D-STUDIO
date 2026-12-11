@@ -3,13 +3,16 @@
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
 // GPL-3.0-or-later - see LICENSE
 // =============================================================================
-/* What is needed of the folder of a release to upload it to the server: which release it is (its record, `eh3d-release.json`), the five files that the server takes and
- * which of them are missing. Nothing here decides whether the release is good: the update helper of the server checks the signature, the hash and the version itself. */
+/* What is needed of the folder of a release to upload it to the server: which release it is (its record, `eh3d-release.json`), the files that the server takes (five;
+ * four for the Android app, whose signature is inside the APK) and which of them are missing. Nothing here decides whether the release is good: the update helper of the server checks the signature, the hash and the version itself. */
 
 export const RECORD = "eh3d-release.json";
 
-export type ReleaseComponent = "server" | "studio";
-export const RELEASE_COMPONENTS: readonly ReleaseComponent[] = ["server", "studio"];
+export type ReleaseComponent = "server" | "studio" | "android";
+export const RELEASE_COMPONENTS: readonly ReleaseComponent[] = ["server", "studio", "android"];
+/** The name a release of the Android app gives its package. */
+export const APK = "EH3D-ANDROID-CONTROL-release.apk";
+const REPOSITORIES: Record<string, ReleaseComponent> = { "EH3D-SERVER": "server", "EH3D-STUDIO": "studio", "EH3D-ANDROID-CONTROL": "android" };
 
 export interface ReleaseRecord {
   component: ReleaseComponent;
@@ -19,12 +22,12 @@ export interface ReleaseRecord {
 
 const VERSION = /^\d+(\.\d+){0,3}$/;
 
-/** The record of a release of the server or of Studio, or null when the text is not one. */
+/** The record of a release of the server, of Studio or of the Android app, or null when the text is not one. */
 export function readRecord(text: string): ReleaseRecord | null {
   try {
     const d = JSON.parse(text) as { format?: unknown; repository?: unknown; version?: unknown; files?: unknown };
     const repository = typeof d.repository === "string" ? (d.repository.split("/").pop() ?? "") : "";
-    const component = repository === "EH3D-SERVER" ? "server" : repository === "EH3D-STUDIO" ? "studio" : null;
+    const component = REPOSITORIES[repository] ?? null;
     if (d.format !== "eh3d-release" || !component || typeof d.version !== "string" || !VERSION.test(d.version) || !Array.isArray(d.files)) return null;
     const files = (d.files as { name?: unknown; size?: unknown }[]).flatMap((f) => (typeof f?.name === "string" ? [{ name: f.name, size: typeof f.size === "number" ? f.size : null }] : []));
     return { component, version: d.version, files };
@@ -34,13 +37,15 @@ export function readRecord(text: string): ReleaseRecord | null {
 }
 
 export function packageName(component: ReleaseComponent, version: string, arch: string): string {
+  if (component === "android") return APK;
   return component === "server" ? `eh3d-server-${version}-linux-${arch}.tar.gz` : `eh3d-studio-${version}.tar.gz`;
 }
 
-/** The five files of a release, in the order they are sent (the package last, so a broken upload never looks complete). */
+/** The files of a release, in the order they are sent (the package last, so a broken upload never looks complete). */
 export function requiredFiles(component: ReleaseComponent, version: string, arch: string): string[] {
   const file = packageName(component, version, arch);
-  return [RECORD, `${RECORD}.sig`, `${file}.sha256`, `${file}.sig`, file];
+  const signature = component === "android" ? [] : [`${file}.sig`];
+  return [RECORD, `${RECORD}.sig`, `${file}.sha256`, ...signature, file];
 }
 
 export type PlanProblem = "no_record" | "bad_record" | "other_machine" | "too_big" | "size_differs";
@@ -71,10 +76,13 @@ export function planRelease<F extends { name: string; size: number }>(chosen: F[
   return { record, needed, missing, ignored: chosen.length - (needed.length - missing.length), problem, ready: missing.length === 0 && problem === null };
 }
 
-/** What already waits in the server for a component: the version its package names and what is still missing. Null when nothing waits. */
+/** What already waits in the server for a component: the version its package names (empty for the Android app, whose package names none) and what is still missing. Null when nothing waits. */
 export function waitingRelease(component: ReleaseComponent, files: { name: string }[], arch: string): { version: string | null; missing: string[] } | null {
   if (files.length === 0) return null;
   const names = new Set(files.map((f) => f.name));
+  if (component === "android") {
+    return { version: names.has(APK) ? "" : null, missing: requiredFiles(component, "", arch).filter((n) => !names.has(n)) };
+  }
   const prefix = component === "server" ? "eh3d-server-" : "eh3d-studio-";
   const end = component === "server" ? `-linux-${arch}.tar.gz` : ".tar.gz";
   const found = [...names].find((n) => n.startsWith(prefix) && n.endsWith(end));
