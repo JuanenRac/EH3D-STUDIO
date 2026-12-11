@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.2.9] - The Android app uploaded to the server, a release installed from its files and sign-in as a station of the workshop (not tried on the CM5)
+
 - **The tests count the settings of the new contract of the server:** 31 keys of the security page and 71 that the API writes.
 - **The Android app is uploaded from the updates page (tried against a simulated server only):** the same card takes the four files of a release of the app and installs it on the server, which offers it to the phones while its new switch `app_update_offer` (off by default) is on. The settings page knows that switch and the folder of the app, and the new refusal `no_app_release` is told in the eight languages.
 - **The remembered certificate of a Bambu printer:** the new switch of the server `bambu_remember_certificate` (off by default) is in the settings page and the new refusal `bambu_certificate_changed` has its sentence in the eight languages (translations not reviewed by a native speaker). Forgetting the certificate is a route of the server with no button here yet.
