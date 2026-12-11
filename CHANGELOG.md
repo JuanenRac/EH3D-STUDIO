@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.3.0] - The emergency stop of a laser, the machines of the server one by one and a search of the settings (not tried on a machine)
+
 - **The emergency stop of a laser uses the stop of the server (safety; tried against a simulated server only):** the button only cancelled the job, and was not there when no job showed; it now calls `POST /work/machines/{id}/emergency-stop`, which ends the job, sends the feed hold and the soft reset to a real controller and latches the machine, and it is offered with or without a job. A server from before that route (404 or 501) is asked to cancel the job, as before.
 - **A stop that did not reach the controller is said clearly (safety):** when the server answers `controller.sent: false`, a box that stays until it is closed says that the machine may still be moving or firing and to use the stop on the machine itself, with the reason of the server. Texts in the eight languages (translations not reviewed by a native speaker).
 - **The remembered certificate of a Bambu printer can be forgotten from Studio (tried against a simulated server only):** when the server says it keeps one, the tab of the printers offers an administrator **Forget the certificate**, asked twice; anybody else is told who can. 3 new tests.
