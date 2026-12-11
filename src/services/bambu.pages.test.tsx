@@ -10,7 +10,7 @@ import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { BambuOrdersCard } from "../components/BambuOrders";
-import { bambuOrders, wholeWithin } from "./bambu";
+import { bambuOrders, certificateRemembered, wholeWithin } from "./bambu";
 import { Providers, fakeServer, makeApp, makeServices } from "./testkit";
 import type { WorkMachineInfo } from "./types";
 
@@ -39,15 +39,16 @@ const machine = (open: string[]): WorkMachineInfo => ({
   detail: { open_groups: open, limits: { nozzle_max_c: 300, bed_max_c: 100, heat_max_s: 1800 } },
 });
 
-async function show(machines: WorkMachineInfo[]) {
+async function show(machines: WorkMachineInfo[], role: "admin" | "operator" = "admin") {
   const ok = () => ({});
   const server = fakeServer({
     "POST /work/machines/a1/bambu/light": ok,
     "POST /work/machines/a1/bambu/print": ok,
+    "POST /work/machines/a1/bambu/forget-certificate": () => ({ machine: "a1", forgotten: true }),
   });
-  const services = makeServices(server.fetcher, "admin");
+  const services = makeServices(server.fetcher, role);
   root = createRoot(box!);
-  await act(async () => root!.render(<Providers app={makeApp("admin")} services={services}><BambuOrdersCard machines={machines} reload={() => {}} /></Providers>));
+  await act(async () => root!.render(<Providers app={makeApp(role)} services={services}><BambuOrdersCard machines={machines} reload={() => {}} /></Providers>));
   const button = (label: string) => [...box!.querySelectorAll("button")].find((b) => b.textContent?.trim() === label) as HTMLButtonElement;
   const click = async (b: HTMLButtonElement) => {
     await act(async () => b.click());
@@ -66,7 +67,9 @@ describe("the orders of a Bambu machine", () => {
 
   it("has no control while the server opens no group", async () => {
     await show([machine([])]);
-    expect(box!.querySelectorAll("button, input, select")).toHaveLength(0);
+    expect(box!.querySelectorAll("input, select")).toHaveLength(0);
+    // the only button reads the printer: it sends it nothing
+    expect([...box!.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Read the printer"]);
     expect(box!.textContent).toContain("Orders to this printer are off");
   });
 
@@ -80,6 +83,30 @@ describe("the orders of a Bambu machine", () => {
     expect(p.server.calls).toHaveLength(1);
     await p.click(stop);
     expect(p.server.calls[1].body).toEqual({ action: "stop", confirm: true });
+  });
+
+  it("offers to forget the remembered certificate to an administrator only, and asks twice", async () => {
+    const kept: WorkMachineInfo = { ...machine([]), detail: { open_groups: [], access: { configured: true, certificate_remembered: true } } };
+    const p = await show([kept]);
+    const forget = p.button("Forget the certificate");
+    await p.click(forget);
+    expect(p.server.calls).toHaveLength(0);
+    await p.click(forget);
+    expect(p.server.calls.map((c) => [c.method, c.path, c.body])).toEqual([["POST", "/work/machines/a1/bambu/forget-certificate", { confirm: true }]]);
+  });
+
+  it("only says the certificate is remembered to whoever is not an administrator", async () => {
+    const kept: WorkMachineInfo = { ...machine([]), detail: { open_groups: [], access: { configured: true, certificate_remembered: true } } };
+    await show([kept], "operator");
+    expect([...box!.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Read the printer"]);
+    expect(box!.textContent).toContain("Only an administrator can make it forget it");
+  });
+
+  it("says nothing of a certificate the server does not keep", async () => {
+    await show([{ ...machine([]), detail: { open_groups: [], access: { configured: true } } }]);
+    expect(box!.querySelector("[data-certificate]")).toBeNull();
+    expect(certificateRemembered({ detail: { access: null } })).toBe(false);
+    expect(certificateRemembered({})).toBe(false);
   });
 
   it("reads the groups and the ceilings, closed when they are not there", () => {

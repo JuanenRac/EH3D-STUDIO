@@ -40,18 +40,28 @@ export class WorkClient {
   remove = (id: string) => this.http.json<unknown>("DELETE", `/work/jobs/${encodeURIComponent(id)}`);
 
   /**
-   * The emergency stop of a machine, at once and with no question: the route of its plugin when it has one (`cnc`, `printer3d`: heaters off, motors released, machine latched), else the
-   * cancel of the job that runs on it (a laser: the beam goes off and the machine latches). With neither a route nor a job it asks for nothing and answers null.
+   * The emergency stop of a machine, at once and with no question: the route of its plugin when it has one (`cnc` and `printer3d`: heaters off, motors released, machine latched;
+   * `laser`: the job ends, a real controller gets the feed hold and the soft reset, and the machine latches), else the cancel of the job that runs on it. A server from before the
+   * laser had that route (404 or 501) is asked to cancel the job instead. With neither a route nor a job it asks for nothing and answers null. The answer of a laser says whether
+   * the stop reached its controller (`stopNotDelivered`).
    */
   emergencyStop = async (machine: string, plugin: string, job?: string | null): Promise<unknown> => {
     const route = stopRoute(plugin);
     if (route === null && !job) return null;
-    const send = (): Promise<unknown> => (route !== null ? this.http.json<unknown>("POST", `/work/machines/${encodeURIComponent(machine)}/${route}`) : this.cancel(job as string));
+    // A stop is idempotent in the server, and one that never arrived is worse than one that arrives twice: a stop that got no answer is sent once more.
+    const sendTwice = async (send: () => Promise<unknown>): Promise<unknown> => {
+      try {
+        return await send();
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 0 && (e.code === "timeout" || e.code === "unreachable")) return send();
+        throw e;
+      }
+    };
+    if (route === null) return sendTwice(() => this.cancel(job as string));
     try {
-      return await send();
+      return await sendTwice(() => this.http.json<unknown>("POST", `/work/machines/${encodeURIComponent(machine)}/${route}`));
     } catch (e) {
-      // A stop is idempotent in the server, and one that never arrived is worse than one that arrives twice: a stop that got no answer is sent once more.
-      if (e instanceof ApiError && e.status === 0 && (e.code === "timeout" || e.code === "unreachable")) return send();
+      if (plugin === "laser" && job && e instanceof ApiError && (e.status === 404 || e.status === 501)) return sendTwice(() => this.cancel(job));
       throw e;
     }
   };

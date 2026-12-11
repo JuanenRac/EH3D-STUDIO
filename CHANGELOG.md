@@ -4,6 +4,16 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The emergency stop of a laser uses the stop of the server (safety; tried against a simulated server only):** the button only cancelled the job, and was not there when no job showed; it now calls `POST /work/machines/{id}/emergency-stop`, which ends the job, sends the feed hold and the soft reset to a real controller and latches the machine, and it is offered with or without a job. A server from before that route (404 or 501) is asked to cancel the job, as before.
+- **A stop that did not reach the controller is said clearly (safety):** when the server answers `controller.sent: false`, a box that stays until it is closed says that the machine may still be moving or firing and to use the stop on the machine itself, with the reason of the server. Texts in the eight languages (translations not reviewed by a native speaker).
+- **The remembered certificate of a Bambu printer can be forgotten from Studio (tried against a simulated server only):** when the server says it keeps one, the tab of the printers offers an administrator **Forget the certificate**, asked twice; anybody else is told who can. 3 new tests.
+- **A Bambu Lab printer can be read from Studio (tried against a simulated server only):** **Read the printer** shows its state, temperatures, print, fans, light, spools and alerts, with whether the reading comes from a simulator; what the printer did not say is a dash, never zero. It is asked again only after the time the server names (never under 5 s) and no more once stopped or refused; another certificate than the remembered one is said in words. 5 new tests.
+- **The heaters and the layer of a 3D printer of the server (tried against a simulated server only):** each heater with its reading, target, power and limit, and the layer of the print; an operator sets a target, asked twice and never above the limit the server gives, or switches a heater off with one click.
+- **The key for Moonraker and OctoPrint programs is made from Studio (tried against a simulated server only):** an administrator makes it, replaces it or takes it away; it only reads unless writing is ticked, and it is shown once.
+- **Where a CNC machine is (read only):** machine and work position, state, spindle and overrides, in the tab of the machines. There is no jog.
+- **The feeders of a pick-and-place machine:** which part is in each slot and how many are left; an operator declares, refills or empties a slot (the server refuses it while a job runs). 10 new tests for these four panels; texts in the eight languages (translations not reviewed by a native speaker).
+- **The settings of the server can be searched:** by words of the key, the name, the help or the group, in the language of the person and without minding accents, and narrowed to the ones that are not at their default. 3 new tests.
+
 ## [0.2.9] - The Android app uploaded to the server, a release installed from its files and sign-in as a station of the workshop (not tried on the CM5)
 
 - **The tests count the settings of the new contract of the server:** 31 keys of the security page and 71 that the API writes.

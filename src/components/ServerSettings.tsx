@@ -22,7 +22,9 @@ import {
   canWrite,
   contractText,
   controlKind,
+  findSettings,
   groupSettings,
+  isChanged,
   isHighRisk,
   isTightenOnly,
   loadSettings,
@@ -78,6 +80,8 @@ export function ServerSettings({ embedded = EMBEDDED_CONTRACT }: { embedded?: Se
   const [notices, setNotices] = useState<Record<string, Notice>>({});
   const [pending, setPending] = useState<Pending | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [changedOnly, setChangedOnly] = useState(false);
 
   const data = loaded.data;
   const live = data?.source === "live";
@@ -287,7 +291,10 @@ export function ServerSettings({ embedded = EMBEDDED_CONTRACT }: { embedded?: Se
     );
   };
 
-  const groups = data ? groupSettings(data.contract) : [];
+  const all = data ? groupSettings(data.contract) : [];
+  const filtering = query.trim() !== "" || (changedOnly && shows);
+  const groups = filtering ? findSettings(all, query, lang, changedOnly && shows ? (s) => isChanged(s, data?.values ?? {}, data?.pending ?? {}) : undefined) : all;
+  const count = (list: typeof all) => list.reduce((n, g) => n + g.settings.length, 0);
   const unlisted = data && shows ? unlistedSettings(data.contract, data.values, [...(data.secretKeys ?? []), ...(data.hidden ?? [])]) : [];
   const confirmText = pending ? (pending.why === "weak" ? t("sec_weak_confirm") : t("ssc_confirm_risk", { key: pending.setting.key, warning: contractText(pending.setting.warning, lang) })) : "";
 
@@ -322,6 +329,25 @@ export function ServerSettings({ embedded = EMBEDDED_CONTRACT }: { embedded?: Se
           <button onClick={() => setPending(null)}>{t("act_cancel")}</button>
         </p>
       )}
+      {data && (
+        <div className="filters" role="search">
+          <label>
+            {t("ssc_search")}
+            <input type="search" value={query} maxLength={80} onChange={(e) => setQuery(e.target.value)} />
+          </label>
+          {shows && (
+            <label className="check">
+              <input type="checkbox" checked={changedOnly} onChange={(e) => setChangedOnly(e.target.checked)} />
+              {t("ssc_changed_only")}
+            </label>
+          )}
+          {filtering && (
+            <span className="hint" role="status">
+              {t("ssc_found", { n: count(groups), total: count(all) })}
+            </span>
+          )}
+        </div>
+      )}
       {groups.map((g) => (
         <section key={g.id} data-group={g.id}>
           <h4>{contractText(g.label, lang) || g.id}</h4>
@@ -338,7 +364,7 @@ export function ServerSettings({ embedded = EMBEDDED_CONTRACT }: { embedded?: Se
           </table>
         </section>
       ))}
-      {unlisted.length > 0 && (
+      {unlisted.length > 0 && !filtering && (
         <section data-group="other">
           <h4>{t("ssc_other")}</h4>
           <table className="table">

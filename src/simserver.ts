@@ -154,12 +154,12 @@ export class SimServer {
     return Promise.resolve(this.answer(method, path, authorization, init?.body, headers["if-none-match"] ?? null));
   };
 
-  /** The emergency stop and the releases, as the plugins answer them: the stop latches a CNC machine or a 3D printer (a laser stops by cancelling its job), the release lets go of a latch. */
+  /** The emergency stop and the releases, as the plugins answer them: the stop latches a CNC machine, a 3D printer or a laser (whose answer says whether it reached a controller: a simulated one has none), the release lets go of a latch. */
   private operate(id: string, route: string): Response {
     const m = this.workMachines.find((x) => x.id === id);
     if (!m) return json(404, { error: "not_found", detail: id });
     const stopRoute = route === "emergency-stop";
-    const mine = stopRoute ? m.plugin === "cnc" || m.plugin === "printer3d" : route === "laser/release" ? m.plugin === "laser" : m.plugin === "cnc" || m.plugin === "printer3d";
+    const mine = stopRoute ? m.plugin === "cnc" || m.plugin === "printer3d" || m.plugin === "laser" : route === "laser/release" ? m.plugin === "laser" : m.plugin === "cnc" || m.plugin === "printer3d";
     if (!mine) return json(404, { error: "not_found", detail: `${route} on ${m.plugin}` });
     const key = m.plugin === "laser" ? "estop_latched" : "latched";
     m.detail = { ...m.detail, [key]: stopRoute };
@@ -167,6 +167,7 @@ export class SimServer {
       m.job = null;
       m.state = "idle";
     }
+    if (stopRoute && m.plugin === "laser") return json(200, { stopped_job: null, estop_latched: true, controller: { sent: false, detail: "the machine has no link to a controller (simulation)" } });
     return json(200, { ok: true, machine: m.id, latched: stopRoute });
   }
 

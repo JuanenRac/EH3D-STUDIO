@@ -60,3 +60,14 @@ export function bambuTemperature(http: ServiceHttp, machine: string, heater: Hea
 export function bambuPrint(http: ServiceHttp, machine: string, action: "pause" | "stop") {
   return http.json<unknown>("POST", route(machine, "print"), { json: { action, confirm: true } });
 }
+
+/** Whether the server says it keeps a certificate of this printer that can be forgotten (`detail.access.certificate_remembered`, there only when it is true). */
+export function certificateRemembered(machine: Pick<WorkMachineInfo, "detail">): boolean {
+  const access = machine.detail?.access;
+  return typeof access === "object" && access !== null && (access as Record<string, unknown>).certificate_remembered === true;
+}
+
+/** Makes the server forget the certificate it remembered for the printer (an administrator): the next one the printer shows is remembered instead. `forgotten` is false when it kept none. */
+export function bambuForgetCertificate(http: ServiceHttp, machine: string) {
+  return http.json<{ forgotten?: boolean }>("POST", route(machine, "forget-certificate"), { json: { confirm: true } });
+}

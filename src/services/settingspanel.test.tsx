@@ -356,7 +356,7 @@ describe("who may change the settings", () => {
   it("shows an operator every value in force with no control, read from the light view", async () => {
     const p = await show({ "GET /settings/values": () => json(lightFor({ login_ip_limit: 5 }), 200, { etag: '"a"' }) }, "operator");
     expect(p.text()).toContain("(light view)");
-    expect(p.$$("input, select")).toHaveLength(0);
+    expect(p.$$("tr[data-setting] input, tr[data-setting] select")).toHaveLength(0);
     expect(p.row("login_ip_limit")!.textContent).toContain("5");
     expect(button("Save")).toBeUndefined();
   });
@@ -384,7 +384,7 @@ describe("the copy of the contract kept in Studio", () => {
     expect(p.text()).toContain("The server did not give its contract (forbidden)");
     expect(p.text()).not.toContain("Contract read from the server");
     expect(p.$$("tr[data-setting]")).toHaveLength(EMBEDDED_CONTRACT.settings.length);
-    expect(p.$$("input, select")).toHaveLength(0);
+    expect(p.$$("tr[data-setting] input, tr[data-setting] select")).toHaveLength(0);
     expect(p.row("login_ip_limit")!.textContent).toContain("Default:");
     expect(button("Save")).toBeUndefined();
   });
@@ -396,7 +396,7 @@ describe("the copy of the contract kept in Studio", () => {
     root = null;
     const other = await show({ "GET /settings/contract": () => ({ ...liveAnswer(), schema: "eh3d.settings.contract/2" }), "GET /settings/values": () => new Response("x", { status: 200 }) });
     expect(other.text()).toContain("(shape)");
-    expect(other.$$("input, select")).toHaveLength(0);
+    expect(other.$$("tr[data-setting] input, tr[data-setting] select")).toHaveLength(0);
   });
 
   it("is replaced by the live contract, which may describe more keys than the copy", async () => {

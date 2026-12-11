@@ -142,7 +142,7 @@ describe("the texts of the screen of the settings", () => {
   const KEYS = Object.keys(ROWS).filter((k) => k.startsWith("ssc_"));
 
   it("exist in every language of Studio, with the same markers as English", () => {
-    expect(KEYS.length).toBe(27);
+    expect(KEYS.length).toBe(30);
     const markers = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
     for (const k of KEYS) {
       const english = text("en", k as keyof typeof ROWS);

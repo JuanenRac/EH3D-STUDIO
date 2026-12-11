@@ -21,7 +21,7 @@ export type SafetyAction = "emergency_stop" | "release";
 type Detail = Record<string, unknown> | null | undefined;
 
 /** The plugins with a route of their own for the emergency stop; the others stop by cancelling the job that runs. */
-const STOP_ROUTES: Readonly<Record<string, string>> = { cnc: "emergency-stop", printer3d: "emergency-stop" };
+const STOP_ROUTES: Readonly<Record<string, string>> = { cnc: "emergency-stop", printer3d: "emergency-stop", laser: "emergency-stop" };
 /** The plugins that latch and the route that releases the latch. */
 const RELEASE_ROUTES: Readonly<Record<string, string>> = { cnc: "release", printer3d: "release", laser: "laser/release" };
 /** The plugins whose job waits for a person to start it. */
@@ -52,6 +52,19 @@ export const INTERLOCK_TEXT = { latched: "il_latched", estop_latched: "il_estop_
 /** The route of the emergency stop of the plugin under `/work/machines/{id}/`, or null when the plugin stops by cancelling its job. */
 export function stopRoute(plugin: string): string | null {
   return STOP_ROUTES[plugin] ?? null;
+}
+
+/**
+ * What the answer of an emergency stop says of the controller of the machine: null when it says nothing (a plugin that does not tell, an older server) or when the stop got there;
+ * otherwise the stop did NOT reach the controller (`controller.sent` is false), with the words of the server about why.
+ */
+export function stopNotDelivered(answer: unknown): { detail: string } | null {
+  if (typeof answer !== "object" || answer === null) return null;
+  const controller = (answer as Record<string, unknown>).controller;
+  if (typeof controller !== "object" || controller === null) return null;
+  const c = controller as Record<string, unknown>;
+  if (c.sent !== false) return null;
+  return { detail: typeof c.detail === "string" ? c.detail.slice(0, 200) : "" };
 }
 
 /** The route that releases the latch of the plugin under `/work/machines/{id}/`, or null when the plugin does not latch. */

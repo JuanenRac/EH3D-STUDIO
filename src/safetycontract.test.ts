@@ -12,7 +12,7 @@ import { Api, ApiError } from "./api";
 import { errorText } from "./i18n";
 import { AuthClient } from "./services/authsvc";
 import { ServiceHttp } from "./services/http";
-import { SWITCH_NOTES, interlocks, isSimulatorOnly, releaseRoute, safetyActions, stopRoute } from "./services/safety";
+import { SWITCH_NOTES, interlocks, isSimulatorOnly, releaseRoute, safetyActions, stopNotDelivered, stopRoute } from "./services/safety";
 import { WorkClient } from "./services/work";
 import { SIM_PASSWORD, SIM_POLICY_KEYS, SimServer } from "./simserver";
 import { ROWS } from "./texts";
@@ -63,12 +63,21 @@ describe("the machines of the plugins in the simulated server", () => {
 
   it("refuse a route the plugin does not have, and the client does not ask for it", async () => {
     const { server, work } = await signedIn();
-    expect(stopRoute("laser")).toBeNull();
+    expect(stopRoute("pnp")).toBeNull();
     expect(releaseRoute("pnp")).toBeNull();
     expect(await work.release("laser-1", "pnp")).toBeNull();
     expect(server.requests.some((r) => r.path.includes("/release"))).toBe(false);
     const http = new ServiceHttp(() => "sim-token-1", server.fetcher, { retries: 0 }, async () => undefined);
-    await expect(http.json("POST", "/work/machines/laser-1/emergency-stop")).rejects.toMatchObject({ status: 404, code: "not_found" });
+    await expect(http.json("POST", "/work/machines/laser-1/release")).rejects.toMatchObject({ status: 404, code: "not_found" });
+  });
+
+  it("stop a laser through its emergency stop, with no job, and learn that it has no controller to reach", async () => {
+    const { server, work } = await signedIn();
+    expect(safetyActions(operator, "laser", (await work.machines())[0].detail, null)).toEqual(["emergency_stop"]);
+    const answer = await work.emergencyStop("laser-1", "laser", null);
+    expect(stopNotDelivered(answer)?.detail).toContain("no link to a controller");
+    expect(interlocks((await work.machines())[0].detail)).toEqual(["estop_latched"]);
+    expect(server.requests.filter((r) => r.method === "POST" && r.path.startsWith("/work/")).map((r) => r.path)).toEqual(["/work/machines/laser-1/emergency-stop"]);
   });
 });
 

@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { ROWS } from "../texts";
 import { editableKind, policyRows } from "./authsvc";
 import { ServiceHttp } from "./http";
-import { INTERLOCK_TEXT, PERSISTENCE_NOTES, SWITCH_NOTES, detailFacts, interlocks, isSimulatorOnly, needsManualStart, releaseRoute, safetyActions, startsByItself, stopRoute } from "./safety";
+import { INTERLOCK_TEXT, PERSISTENCE_NOTES, SWITCH_NOTES, detailFacts, interlocks, isSimulatorOnly, needsManualStart, releaseRoute, safetyActions, startsByItself, stopNotDelivered, stopRoute } from "./safety";
 import { fakeServer } from "./testkit";
 import { WorkClient } from "./work";
 import type { Who } from "./permissions";
@@ -52,10 +52,11 @@ describe("the interlocks of a machine", () => {
 });
 
 describe("the routes of the plugins", () => {
-  it("stop with a route of their own only the CNC machine and the 3D printer, and release the three that latch", () => {
+  it("stop with a route of their own the CNC machine, the 3D printer and the laser, and release the three that latch", () => {
     expect(stopRoute("cnc")).toBe("emergency-stop");
     expect(stopRoute("printer3d")).toBe("emergency-stop");
-    for (const p of ["laser", "pnp", "pcb", "gerber", "cam", "vision", "cad", "demo", "bungard"]) expect(stopRoute(p), p).toBeNull();
+    expect(stopRoute("laser")).toBe("emergency-stop");
+    for (const p of ["pnp", "pcb", "gerber", "cam", "vision", "cad", "demo", "bungard"]) expect(stopRoute(p), p).toBeNull();
     expect(releaseRoute("cnc")).toBe("release");
     expect(releaseRoute("printer3d")).toBe("release");
     expect(releaseRoute("laser")).toBe("laser/release");
@@ -71,10 +72,11 @@ describe("the safe actions of a person on a machine", () => {
     expect(safetyActions(null, "cnc", SIM, "j1")).toEqual([]);
   });
 
-  it("gives the emergency stop of the other plugins only while a job runs on the machine", () => {
-    expect(safetyActions(operator, "laser", SIM, null)).toEqual([]);
-    expect(safetyActions(operator, "laser", SIM, "")).toEqual([]);
+  it("gives the emergency stop of a laser with a job or without one, and of the other plugins only while a job runs on the machine", () => {
+    expect(safetyActions(operator, "laser", SIM, null)).toEqual(["emergency_stop"]);
     expect(safetyActions(operator, "laser", SIM, "j1")).toEqual(["emergency_stop"]);
+    expect(safetyActions(operator, "pnp", SIM, null)).toEqual([]);
+    expect(safetyActions(operator, "pnp", SIM, "")).toEqual([]);
     expect(safetyActions(operator, "pnp", SIM, "j1")).toEqual(["emergency_stop"]);
   });
 
@@ -150,13 +152,38 @@ describe("the emergency stop and the release through the client", () => {
     expect(s.calls.every((c) => c.body === undefined || c.body === null)).toBe(true);
   });
 
-  it("stop a laser by cancelling its job, and ask for nothing when no job runs and the plugin has no route", async () => {
-    const { s, work } = client({ "POST /work/jobs/j1/cancel": ok });
+  it("stop a laser by its emergency stop, with a job or without one", async () => {
+    const { s, work } = client({ "POST /work/machines/laser-1/emergency-stop": ok });
     await work.emergencyStop("laser-1", "laser", "j1");
-    expect(s.calls.map((c) => `${c.method} ${c.path}`)).toEqual(["POST /work/jobs/j1/cancel"]);
-    expect(await work.emergencyStop("laser-1", "laser", null)).toBeNull();
+    await work.emergencyStop("laser-1", "laser", null);
+    expect(s.calls.map((c) => `${c.method} ${c.path}`)).toEqual(["POST /work/machines/laser-1/emergency-stop", "POST /work/machines/laser-1/emergency-stop"]);
+  });
+
+  it("cancel the job of a laser when the server is from before its stop (404 or 501), and not for any other refusal", async () => {
+    const answers = (status: number, error: string) => () => new Response(JSON.stringify({ error, detail: "" }), { status });
+    for (const status of [404, 501]) {
+      const { s, work } = client({ "POST /work/machines/laser-1/emergency-stop": answers(status, "not_supported"), "POST /work/jobs/j1/cancel": ok });
+      await work.emergencyStop("laser-1", "laser", "j1");
+      expect(s.calls.map((c) => c.path), String(status)).toEqual(["/work/machines/laser-1/emergency-stop", "/work/jobs/j1/cancel"]);
+      // with no job there is nothing to cancel: the failure is told
+      await expect(work.emergencyStop("laser-1", "laser", null)).rejects.toMatchObject({ status });
+    }
+    const refused = client({ "POST /work/machines/laser-1/emergency-stop": answers(403, "forbidden"), "POST /work/jobs/j1/cancel": ok });
+    await expect(refused.work.emergencyStop("laser-1", "laser", "j1")).rejects.toMatchObject({ status: 403 });
+    expect(refused.s.calls).toHaveLength(1);
+  });
+
+  it("stop a plugin with no route by cancelling its job, and ask for nothing when none runs", async () => {
+    const { s, work } = client({ "POST /work/jobs/j1/cancel": ok });
+    await work.emergencyStop("pnp-1", "pnp", "j1");
     expect(await work.emergencyStop("pnp-1", "pnp")).toBeNull();
-    expect(s.calls).toHaveLength(1);
+    expect(s.calls.map((c) => c.path)).toEqual(["/work/jobs/j1/cancel"]);
+  });
+
+  it("says that a stop did not reach the controller only when the server says so", () => {
+    expect(stopNotDelivered({ controller: { sent: false, detail: "connection refused" } })).toEqual({ detail: "connection refused" });
+    expect(stopNotDelivered({ controller: { sent: false } })).toEqual({ detail: "" });
+    for (const fine of [{ controller: { sent: true, detail: "" } }, { ok: true }, { controller: null }, null, undefined, "x"]) expect(stopNotDelivered(fine)).toBeNull();
   });
 
   it("release the latch by the route of the plugin, escape a machine name and ask for nothing when the plugin does not latch", async () => {

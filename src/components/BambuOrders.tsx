@@ -9,7 +9,8 @@ import { useState } from "react";
 import { useApp } from "../context";
 import { useServices } from "../services/context";
 import { Card, DangerButton, Field } from "./ui";
-import { bambuFan, bambuLight, bambuOrders, bambuPrint, bambuTemperature, wholeWithin } from "../services/bambu";
+import { BambuStatePanel } from "./BambuState";
+import { bambuFan, bambuForgetCertificate, bambuLight, bambuOrders, bambuPrint, bambuTemperature, certificateRemembered, wholeWithin } from "../services/bambu";
 import type { Heater } from "../services/bambu";
 import type { WorkMachineInfo } from "../services/types";
 
@@ -53,6 +54,19 @@ function BambuMachine({ machine, reload }: { machine: WorkMachineInfo; reload: (
     }
   };
 
+  const forget = async () => {
+    setBusy(true);
+    try {
+      const answer = await bambuForgetCertificate(sv.http, machine.id);
+      say(t(answer?.forgotten === false ? "bb_cert_none" : "bb_cert_forgotten"), "ok");
+    } catch (e) {
+      say(err(e), "error");
+    } finally {
+      setBusy(false);
+      reload();
+    }
+  };
+
   const max = heater === "nozzle" ? state.nozzleMaxC : state.bedMaxC;
   const targetC = wholeWithin(target, 0, max);
   const time = wholeWithin(seconds, 1, state.heatMaxS);
@@ -61,6 +75,7 @@ function BambuMachine({ machine, reload }: { machine: WorkMachineInfo; reload: (
   return (
     <section aria-label={machine.name}>
       <h4>{machine.name}</h4>
+      <BambuStatePanel machine={machine.id} />
       {state.groups.length === 0 ? (
         <p className="hint">{t("bb_off")}</p>
       ) : shown.length === 0 ? (
@@ -108,6 +123,12 @@ function BambuMachine({ machine, reload }: { machine: WorkMachineInfo; reload: (
         <div className="row">
           <DangerButton label={t("bb_pause")} disabled={busy} onConfirm={() => void send(() => bambuPrint(sv.http, machine.id, "pause"))} />
           <DangerButton label={t("bb_stop")} disabled={busy} onConfirm={() => void send(() => bambuPrint(sv.http, machine.id, "stop"))} />
+        </div>
+      )}
+      {certificateRemembered(machine) && (
+        <div className="row" data-certificate={machine.id}>
+          <span className="hint">{t(sv.allowed("machines.manage") ? "bb_cert_kept" : "bb_cert_admin")}</span>
+          {sv.allowed("machines.manage") && <DangerButton label={t("bb_cert_forget")} deliberate disabled={busy} onConfirm={() => void forget()} />}
         </div>
       )}
     </section>

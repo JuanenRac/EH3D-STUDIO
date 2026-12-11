@@ -22,7 +22,7 @@ The plugins `laser`, `pnp`, `pcb`, `cnc`, `gerber`, `cam`, `printer3d`, `vision`
 
 * **Simulator only:** a machine whose `detail` says `simulator_only` or `evidence: "simulator"` (or whose plugin does so in its capabilities) wears the badge *SIMULATOR ONLY*; no machine is shown as proven on hardware.
 * **Interlocks in red:** `latched`, `estop_latched` and an alarm (`alarm`, or the state word `Alarm` of a router) are badges next to the state; a machine that says its queue starts by itself (`auto_start_queue`) is called out too. The other short facts of `detail` are listed under the name.
-* **Emergency stop:** for an operator (`jobs:cancel`), one touch and no question. A router and a 3D printer stop by `POST /work/machines/{id}/emergency-stop` (and latch); any other machine stops by cancelling its job, so it is offered only while a job runs. It is not offered for a machine that is already held. A stop that gets no answer is sent once more.
+* **Emergency stop:** for an operator (`jobs:cancel`), one touch and no question. A router, a 3D printer and a laser stop by `POST /work/machines/{id}/emergency-stop` (and latch), with a job or without one; a server from before the laser had that route (404 or 501) is asked to cancel the job instead. Any other machine stops by cancelling its job, so it is offered only while a job runs. When the answer says `controller.sent: false` the stop did **not** reach the controller of the machine: a box says so, with the reason of the server, and stays until the person closes it. It is not offered for a machine that is already held. A stop that gets no answer is sent once more.
 * **Release:** for an administrator (`machines:manage`), only for a held machine whose plugin has a route (`release` for a router and a printer, `laser/release` for a laser), and the button asks twice.
 * **A person starts a print:** a print of a 3D printer waits in the queue with the note that a person must start it; the start asks twice like every start. Studio never switches a queue to start by itself.
 
@@ -37,12 +37,21 @@ The tab **Nodes** (`src/components/PnpNodes.tsx`, rules and client in `src/servi
 
 ## The 3D printers, read only
 
-The tab **Printers** (`src/components/Printers.tsx`, rules and client in `src/services/printers.ts`) shows `GET /api/v1/printers` (contract `eh3d.printers.status/1`): for each printer its health, state, temperatures with their targets, progress, time left (marked when the server estimated it), layers, job and whether it has a camera; Studio never receives the access code or key of a printer, nor a camera picture or address. It has no control at all: no button, field or form that reaches a printer, and the client only knows how to `GET` the list. Printers are registered on the server (`docs/API.md` there), not here.
+The tab **Printers** (`src/components/Printers.tsx`, rules and client in `src/services/printers.ts`) shows `GET /api/v1/printers` (contract `eh3d.printers.status/1`): for each printer its health, state, temperatures with their targets, progress, time left (marked when the server estimated it), layers, job and whether it has a camera; Studio never receives the access code or key of a printer, nor a camera picture or address. The list has no control at all: no button, field or form that reaches a printer, and its client only knows how to `GET` it (the panels of the next section are for the machines of the plugins). Printers are registered on the server (`docs/API.md` there), not here.
 
 * **Warnings:** a box lists what a person should see now (firmware stopped, error, failed print, alerts of the printer, paused, access refused, certificate not trusted, answer not understood, no answer, old information). What appears while the tab is open is also told in the line of news, a finished print too, with the sound of the alerts when they are on.
 * The list is asked again at the refresh rate of Studio while the tab is shown. A value the printer did not say, or an impossible one, is shown as unknown, never as zero; an answer that is not the contract is an error, not an empty list. When the server stops answering, the last list stays with a line that says it is old.
 * With `printers_enabled` off the server answers `501 printers_off` and the tab says so.
 * Everything seen here was seen against a simulator: nothing has run on a real printer.
+
+## The machines of the server, one by one
+
+Each of these panels is drawn only when the server has a machine of its plugin, asks nothing until the person opens it, and offers only what the role allows. Code: `src/components/BambuState.tsx`, `BambuOrders.tsx`, `PrinterMachines.tsx`, `CncPosition.tsx`, `PnpFeeders.tsx`; `src/services/bambustate.ts` and `machineops.ts`. Tried against a stand-in of the server only.
+
+* **A Bambu Lab printer (tab Printers).** **Read the printer** asks `GET /work/machines/{id}/state` and shows the state, the temperatures, the print, the fans, the light, the spools of the AMS and the alerts with their code; a value the printer did not say is a dash. It asks again after `next_read_in_s` (never under 5 s) until **Stop reading**, a refusal or leaving the tab. When the server says it keeps the certificate of the printer (`detail.access.certificate_remembered`), an administrator (`machines:manage`) can make it forget it (`POST /work/machines/{id}/bambu/forget-certificate`, asked twice).
+* **A 3D printer of the plugin `printer3d` (tab Printers).** The heaters (`GET .../temperatures`) with their limit, and the layer (`GET .../layer`). An operator (`jobs:start`) sets a target with `PUT .../temperatures`, asked twice and not above the limit; switching a heater off takes one click. An administrator reads, makes, replaces and removes the key for the programs written for Moonraker or OctoPrint (`.../compat/key`): it is shown once and writes only when that was ticked.
+* **A CNC machine (tab Machines).** Where it is (`GET .../position`): machine and work position, state, spindle and overrides. There is no jog.
+* **A pick-and-place machine (tab Nodes).** The feeders (`GET .../feeders`); an operator (`jobs:prepare`) declares, refills or empties a slot (`PUT .../feeders`).
 
 ## The hash and the authorization of a job
 

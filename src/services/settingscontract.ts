@@ -165,6 +165,36 @@ export function groupSettings(contract: SettingsContract): SettingsGroup[] {
   return out.filter((g) => g.settings.length > 0);
 }
 
+/** Text as it is compared in a search: lower case and without accents, so "sesion" finds "Sesión". */
+function folded(text: string): string {
+  return text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+}
+
+/** Whether the value in force, or the one waiting in server.cfg, is not the default. A setting whose value is not known (a secret, a path kept back) is not counted as changed. */
+export function isChanged(s: Setting, values: Record<string, unknown>, pending: Record<string, unknown> = {}): boolean {
+  if (Object.prototype.hasOwnProperty.call(pending, s.key)) return true;
+  const v = valueOf(s, values);
+  return v !== undefined && !sameValue(v, s.default);
+}
+
+/**
+ * The groups with only the settings a search keeps: every word typed has to be in the key, the label or the help in the language of the person, or the name of the group. With
+ * `changed`, only the settings it accepts. A group left with nothing is not drawn.
+ */
+export function findSettings(groups: readonly SettingsGroup[], query: string, lang: Lang, changed?: (s: Setting) => boolean): SettingsGroup[] {
+  const words = folded(query).split(/\s+/).filter((w) => w !== "");
+  return groups
+    .map((g) => ({
+      ...g,
+      settings: g.settings.filter((s) => {
+        if (changed && !changed(s)) return false;
+        const text = folded(`${s.key} ${contractText(s.label, lang)} ${contractText(s.help, lang)} ${contractText(g.label, lang)}`);
+        return words.every((w) => text.includes(w));
+      }),
+    }))
+    .filter((g) => g.settings.length > 0);
+}
+
 /**
  * The settings that the server reports a value for but that the contract does not list (a key newer than both the server's contract and Studio's copy): they are drawn read-only
  * with the generic control, so nothing the server holds is hidden and nothing breaks.

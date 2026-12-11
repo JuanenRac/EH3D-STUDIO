@@ -15,6 +15,9 @@ import { PluginStations } from "../components/PluginStations";
 import { STATION_PLUGINS, keepRequest } from "../services/stations";
 import { PrintersCard } from "../components/Printers";
 import { BambuOrdersCard } from "../components/BambuOrders";
+import { PrinterMachinesCard } from "../components/PrinterMachines";
+import { CncPositionCard } from "../components/CncPosition";
+import { PnpFeedersCard } from "../components/PnpFeeders";
 import { EMPTY_FEED, affects, eventLine, feedReducer, matchesFeed } from "../services/events";
 import type { FeedEvent } from "../services/events";
 import { whenText } from "../services/format";
@@ -43,7 +46,7 @@ import {
   withNotification,
 } from "../services/work";
 import type { JobAction } from "../services/work";
-import { INTERLOCK_TEXT, detailFacts, interlocks, isSimulatorOnly, needsManualStart, safetyActions, startsByItself } from "../services/safety";
+import { INTERLOCK_TEXT, detailFacts, interlocks, isSimulatorOnly, needsManualStart, safetyActions, startsByItself, stopNotDelivered } from "../services/safety";
 import { WORK_STATES } from "../services/types";
 import type { WorkJob, WorkJobSummary, WorkMachineInfo, WorkNotification, WorkState } from "../services/types";
 import type { TextKey } from "../i18n";
@@ -151,7 +154,12 @@ export function WorkPage({ route }: { route: string }) {
             {sv.allowed("jobs.prepare") && <NewJob machines={machines.data ?? []} plugins={plugins.data ?? []} picked={picked} request={request} setRequest={setRequest} reload={reloadAll} />}
           </>
         )}
-        {tab === "machines" && <MachinesCard machines={machines.data ?? null} plugins={plugins.data ?? null} reload={reloadAll} />}
+        {tab === "machines" && (
+          <>
+            <MachinesCard machines={machines.data ?? null} plugins={plugins.data ?? null} reload={reloadAll} />
+            <CncPositionCard machines={machines.data ?? []} />
+          </>
+        )}
         {STATION_PLUGINS.map(
           (p) =>
             tab === p && (
@@ -168,10 +176,16 @@ export function WorkPage({ route }: { route: string }) {
               />
             ),
         )}
-        {tab === "nodes" && <PnpNodesCard machines={(machines.data ?? []).filter((m) => m.plugin === "pnp")} />}
+        {tab === "nodes" && (
+          <>
+            <PnpNodesCard machines={(machines.data ?? []).filter((m) => m.plugin === "pnp")} />
+            <PnpFeedersCard machines={machines.data ?? []} />
+          </>
+        )}
         {tab === "printers" && (
           <>
             <PrintersCard />
+            <PrinterMachinesCard machines={machines.data ?? []} />
             <BambuOrdersCard machines={machines.data ?? []} reload={machines.reload} />
           </>
         )}
@@ -480,6 +494,8 @@ function MachinesCard({ machines, plugins, reload }: { machines: WorkMachineInfo
   const [plugin, setPlugin] = useState("");
   const [settings, setSettings] = useState("");
   const [busy, setBusy] = useState(false);
+  /** The machines whose emergency stop did not reach their controller, with what to say of each. */
+  const [notReached, setNotReached] = useState<Record<string, string>>({});
   const own = (plugins ?? []).filter((p) => p.manages_machines);
   const parsedSettings = parseSettings(settings);
   const ok = admin && validMachineId(id) && nm.trim() !== "" && (plugin || own[0]?.kind) && parsedSettings !== null;
@@ -511,8 +527,16 @@ function MachinesCard({ machines, plugins, reload }: { machines: WorkMachineInfo
   /** The emergency stop: at once, with no question, and the machine is asked again either way, because it may have latched. */
   const emergency = async (m: WorkMachineInfo) => {
     try {
-      await sv.work.emergencyStop(m.id, m.plugin, m.job);
-      say(t("wk_estop_done"), "ok");
+      const lost = stopNotDelivered(await sv.work.emergencyStop(m.id, m.plugin, m.job));
+      if (lost) {
+        // said in a box that stays until the person closes it: the machine may still be moving or firing
+        const message = `${t("estop_not_reached", { machine: m.name || m.id })}${lost.detail ? ` (${lost.detail})` : ""}`;
+        setNotReached((all) => ({ ...all, [m.id]: message }));
+        say(message, "error");
+      } else {
+        setNotReached((all) => Object.fromEntries(Object.entries(all).filter(([k]) => k !== m.id)));
+        say(t("wk_estop_done"), "ok");
+      }
     } catch (e) {
       say(stopErrorText(lang, e), "error");
       err(e);
@@ -543,6 +567,14 @@ function MachinesCard({ machines, plugins, reload }: { machines: WorkMachineInfo
   return (
     <>
       <Card title={t("ov_machines")} actions={<button onClick={reload}>{t("act_refresh")}</button>}>
+        {Object.entries(notReached).map(([machine, message]) => (
+          <p key={machine} className="error" role="alert" data-estop-lost={machine}>
+            <strong>{message}</strong>{" "}
+            <button type="button" onClick={() => setNotReached((all) => Object.fromEntries(Object.entries(all).filter(([k]) => k !== machine)))}>
+              {t("estop_seen")}
+            </button>
+          </p>
+        ))}
         {machines === null ? (
           <p className="muted">{t("svc_loading")}</p>
         ) : machines.length === 0 ? (

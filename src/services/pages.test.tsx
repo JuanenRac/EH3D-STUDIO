@@ -263,6 +263,7 @@ describe("the machines of the plugins and their safety", () => {
     }),
     "GET /notifications": () => ({ notifications: [] }),
     "POST /work/machines/cnc-1/emergency-stop": () => ({ ok: true }),
+    "POST /work/machines/laser-1/emergency-stop": () => ({ stopped_job: "w-9", estop_latched: true, controller: { sent: true, detail: "" } }),
     "POST /work/jobs/w-9/cancel": () => ({ id: "w-9", state: "cancelled" }),
     "POST /work/machines/print-1/release": () => ({ ok: true }),
     "POST /work/machines/laser-2/laser/release": () => ({ ok: true }),
@@ -299,7 +300,7 @@ describe("the machines of the plugins and their safety", () => {
     for (const name of ["Bench laser", "Router", "Printer", "Spare laser"]) expect(rowButtons(name), name).toEqual([]);
   });
 
-  it("stops a machine with one touch for an operator, by the route of its plugin or by the cancel of its job", async () => {
+  it("stops a machine with one touch for an operator, by the route of its plugin", async () => {
     const p = await machinesTab("operator");
     expect(rowButton("Router", "Emergency stop")).toBeTruthy();
     await click(rowButton("Router", "Emergency stop"));
@@ -307,10 +308,25 @@ describe("the machines of the plugins and their safety", () => {
     expect(p.server.calls.filter((c) => c.method === "POST").map((c) => c.path)).toEqual(["/work/machines/cnc-1/emergency-stop"]);
     await click(rowButton("Bench laser", "Emergency stop"));
     expect(button("Sure?")).toBeUndefined();
-    expect(p.server.calls.some((c) => c.method === "POST" && c.path === "/work/jobs/w-9/cancel")).toBe(true);
+    expect(p.server.calls.some((c) => c.method === "POST" && c.path === "/work/machines/laser-1/emergency-stop")).toBe(true);
+    expect(p.server.calls.some((c) => c.path === "/work/jobs/w-9/cancel")).toBe(false);
+    expect(box!.querySelector("[data-estop-lost]")).toBeNull();
   });
 
-  it("offers an operator no emergency stop for a machine that is held, a laser with no job, or a plugin with no way to stop, and no release at all", async () => {
+  it("says in a box that stays that the stop did not reach the controller of a laser", async () => {
+    const p = await show(<WorkPage route="" />, "operator", { ...MACHINES, "POST /work/machines/laser-1/emergency-stop": () => ({ stopped_job: "w-9", estop_latched: true, controller: { sent: false, detail: "connection refused" } }) });
+    await click(p.$$("[role=tab]").find((t) => t.textContent === "Machines"));
+    await click(rowButton("Bench laser", "Emergency stop"));
+    const lost = box!.querySelector("[data-estop-lost=laser-1]");
+    expect(lost?.getAttribute("role")).toBe("alert");
+    expect(lost?.textContent).toContain("STOP NOT DELIVERED");
+    expect(lost?.textContent).toContain("Bench laser");
+    expect(lost?.textContent).toContain("connection refused");
+    await click(button("I have seen it"));
+    expect(box!.querySelector("[data-estop-lost]")).toBeNull();
+  });
+
+  it("offers an operator no emergency stop for a machine that is held or a plugin with no way to stop, and no release at all", async () => {
     await machinesTab("operator");
     expect(rowButtons("Printer")).toEqual([]);
     expect(rowButtons("Old router")).toEqual([]);
