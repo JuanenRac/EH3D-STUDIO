@@ -39,6 +39,9 @@ export const browserUpload: Uploader = (url, headers, body, sent) =>
   });
 
 const BASE = "/api/v1";
+/** The header a page sends for the server to look at the cookie of the login, and the one that asks for the cookie at the sign-in. */
+export const CLIENT_HEADER = "x-eh3d-client";
+const REMEMBER_HEADER = "x-eh3d-remember";
 
 /** The application Studio says it logs in for (`POST /auth/login`): the server keeps it with the login and in the audit. */
 export const LOGIN_APP = "studio";
@@ -63,6 +66,8 @@ export class Api {
   private refusedStop: { machine: string; at: number } | null = null;
   /** The key of the station this computer is (src/stationkey.ts), sent with every sign-in; `null` when it is not one. */
   stationKey: () => string | null = () => readStationKey();
+  /** Whether the login of this browser is kept in the HttpOnly cookie of the server (`auth_remember_cookie`): then every request carries the header `x-eh3d-client`, and a page that is reloaded signs in again with the cookie alone. */
+  cookieMode = false;
 
   constructor(token: string | null = null, fetcher?: Fetcher, timeouts: Partial<Timeouts> = {}) {
     this.token = token;
@@ -76,8 +81,9 @@ export class Api {
   }
 
   /** A request that gets no answer in time ends as the error `timeout`, and the request in flight is cancelled; a server that accepts the connection and then says nothing must not hold the page. */
-  private async request<T>(method: string, path: string, body?: unknown, long = false): Promise<T> {
-    const headers: Record<string, string> = {};
+  private async request<T>(method: string, path: string, body?: unknown, long = false, extra?: Record<string, string>): Promise<T> {
+    const headers: Record<string, string> = { ...extra };
+    if (this.cookieMode) headers[CLIENT_HEADER] = LOGIN_APP;
     if (this.token) headers.authorization = `Bearer ${this.token}`;
     if (body !== undefined) headers["content-type"] = "application/json";
     const limit = path === "/health" ? this.timeouts.health : method === "POST" && /^\/machines\/[^/]+\/stop$/.test(path) ? this.timeouts.stop : long ? this.timeouts.long : this.timeouts.normal;
@@ -140,11 +146,15 @@ export class Api {
   health = () => this.request<Health>("GET", "/health");
   setupNeeded = async () => (await this.request<{ needed: boolean }>("GET", "/setup")).needed;
   setup = (code: string, name: string, password: string) => this.request<unknown>("POST", "/setup", { code, name, password });
-  login = async (name: string, password: string) => {
+  /** With `remember` (or when this browser already keeps its login in the cookie) the sign-in asks the server to keep the token in its HttpOnly cookie; a server that has the switch off, or that does not
+   *  trust the origin, answers without `cookie` and the login stays in the page as before. */
+  login = async (name: string, password: string, remember = false) => {
     const station = this.stationKey();
     const body = station ? { name, password, app: LOGIN_APP, station_key: station } : { name, password, app: LOGIN_APP };
-    const r = await this.request<{ token: string; name: string; role: Role; expires_s: number; app?: string; session_id?: string; station?: boolean }>("POST", "/auth/login", body);
+    const ask = remember || this.cookieMode;
+    const r = await this.request<{ token: string; name: string; role: Role; expires_s: number; app?: string; session_id?: string; station?: boolean; cookie?: boolean }>("POST", "/auth/login", body, false, ask ? { [CLIENT_HEADER]: LOGIN_APP, [REMEMBER_HEADER]: "1" } : undefined);
     this.token = r.token;
+    this.cookieMode = r.cookie === true;
     await this.resendRefusedStop();
     return r;
   };
@@ -153,6 +163,7 @@ export class Api {
       await this.request<unknown>("POST", "/logout");
     } finally {
       this.token = null;
+      this.cookieMode = false;
     }
   };
   session = () => this.request<Session>("GET", "/session");
