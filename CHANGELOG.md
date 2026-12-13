@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The texts of the two refusals of the adjustment of a running laser job, and the examples of the server brought up to date:** `laser_adjust_limit` and `laser_adjust_off` are told in the eight languages (translations not reviewed by a native speaker), and the copies of the updates answer and of the catalog of errors are the ones the server gives now.
 - **No workflow runs on a timer any more:** the scheduled triggers (and the notice sent to the central dashboard, where there was one) are removed, so GitHub Actions only works on the software of this repository when it changes or when a person starts it.
 
 ## [0.3.1] - The report of a Gerber job, sharing, artifacts, computing tasks, slicing and copies on the free printers (not tried on a machine)
