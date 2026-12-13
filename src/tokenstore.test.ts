@@ -4,7 +4,7 @@
 // GPL-3.0-or-later - see LICENSE
 // =============================================================================
 import { describe, expect, it } from "vitest";
-import { TOKEN_KEY, clearToken, isRemembered, readToken, saveToken } from "./tokenstore";
+import { COOKIE_NOTE_KEY, TOKEN_KEY, clearToken, forgetCookie, isCookieLogin, isRemembered, keepInCookie, readToken, saveToken } from "./tokenstore";
 import type { TokenStore, TokenStores } from "./tokenstore";
 import { LANGS, text } from "./i18n";
 import { ROWS } from "./texts";
@@ -152,5 +152,34 @@ describe("the texts of the sign-in and of the new switches", () => {
     expect(column.length).toBeGreaterThan(500);
     for (const [k, s] of column) expect(s, k).not.toMatch(/\bvoc[êe]s?\b/i);
     expect(text("pt", "acc_you")).toBe("tu");
+  });
+});
+
+describe("the login kept in the cookie of the server", () => {
+  it("leaves no token where a script can read it and keeps only a note that says so", () => {
+    const { s, session, local } = stores();
+    saveToken(s, "tok", true);
+    expect(isCookieLogin(s)).toBe(false);
+    expect(keepInCookie(s)).toBe(true);
+    expect(readToken(s)).toBeNull();
+    expect(session.data.size).toBe(0);
+    expect([...local.data.keys()]).toEqual([COOKIE_NOTE_KEY]);
+    expect(local.data.get(COOKIE_NOTE_KEY)).toBe("1");
+    expect(isCookieLogin(s)).toBe(true);
+  });
+
+  it("forgets the note when the person signs out or signs in without the cookie", () => {
+    const { s, local } = stores();
+    keepInCookie(s);
+    forgetCookie(s);
+    expect(isCookieLogin(s)).toBe(false);
+    expect(local.data.size).toBe(0);
+  });
+
+  it("does not fail in a browser that keeps nothing", () => {
+    const none: TokenStores = { session: null, local: null };
+    expect(keepInCookie(none)).toBe(false);
+    expect(isCookieLogin(none)).toBe(false);
+    expect(() => forgetCookie(none)).not.toThrow();
   });
 });

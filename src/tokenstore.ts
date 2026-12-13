@@ -11,6 +11,9 @@
 /** The one key the token is kept under, in either store. */
 export const TOKEN_KEY = "eh3d-studio.token";
 
+/** The key of the note, in localStorage, that this browser keeps its login in the HttpOnly cookie of the server. It holds `"1"` and nothing secret: the token itself is in the cookie, out of reach of the page. */
+export const COOKIE_NOTE_KEY = "eh3d-studio.cookie";
+
 /** What the functions need of a web store (the real ones are `window.sessionStorage` and `window.localStorage`). */
 export interface TokenStore {
   getItem(key: string): string | null;
@@ -93,4 +96,39 @@ export function saveToken(stores: TokenStores, token: string, remember: boolean)
 export function clearToken(stores: TokenStores): void {
   remove(stores.session);
   remove(stores.local);
+}
+
+/** Whether this browser keeps its login in the cookie of the server (the note is there). The page then has no token to read: it signs in again with the cookie alone. */
+export function isCookieLogin(stores: TokenStores): boolean {
+  return readNote(stores.local) === "1";
+}
+
+function readNote(store: TokenStore | null): string | null {
+  try {
+    return store?.getItem(COOKIE_NOTE_KEY) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Keeps the login in the cookie: the token is taken out of both stores (nothing of it stays where a script can read it) and the note is written. When localStorage refuses the note, the
+ *  login lasts until the page is reloaded. Returns whether the note was written. */
+export function keepInCookie(stores: TokenStores): boolean {
+  clearToken(stores);
+  try {
+    if (!stores.local) return false;
+    stores.local.setItem(COOKIE_NOTE_KEY, "1");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Takes the note away (signing out, a login that ended, or a login made without the cookie). */
+export function forgetCookie(stores: TokenStores): void {
+  try {
+    stores.local?.removeItem(COOKIE_NOTE_KEY);
+  } catch {
+    /* nothing to remove */
+  }
 }

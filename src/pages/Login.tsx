@@ -34,7 +34,7 @@ export function Login({ api, lang, onLang, onSignedIn }: { api: Api; lang: Lang;
     setError("");
     try {
       if (needed) await api.setup(code.trim(), name.trim(), password);
-      await api.login(name.trim(), password);
+      await api.login(name.trim(), password, remember);
       onSignedIn(remember);
     } catch (e) {
       setError(errorText(lang, e));

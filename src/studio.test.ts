@@ -75,6 +75,36 @@ describe("the client of the API", () => {
     expect(f.calls[1].init?.body).toBe(JSON.stringify({ name: "ana", password: "a-long-password", app: "studio" }));
   });
 
+  it("asks for the cookie only when the person asked to be remembered, and then sends the header of the client with every request", async () => {
+    const f = fakeFetch([
+      { status: 200, body: { token: "t1", name: "ana", role: "admin", expires_s: 10 } },
+      { status: 200, body: { token: "t2", name: "ana", role: "admin", expires_s: 10, cookie: true } },
+      { status: 200, body: [] },
+      { status: 200, body: { token: "t3", name: "ana", role: "admin", expires_s: 10 } },
+    ]);
+    const api = new Api(null, f.fetcher);
+    const header = (i: number, k: string) => (f.calls[i].init?.headers as Record<string, string>)[k];
+    await api.login("ana", "a-long-password");
+    expect(header(0, "x-eh3d-remember")).toBeUndefined();
+    expect(api.cookieMode).toBe(false);
+    await api.login("ana", "a-long-password", true);
+    expect(header(1, "x-eh3d-remember")).toBe("1");
+    expect(header(1, "x-eh3d-client")).toBe("studio");
+    expect(api.cookieMode).toBe(true);
+    await api.jobs();
+    expect(header(2, "x-eh3d-client")).toBe("studio");
+    // a sign-in that follows keeps asking while the browser keeps its login in the cookie, and a server that gave no cookie ends the mode
+    await api.login("ana", "a-long-password");
+    expect(header(3, "x-eh3d-remember")).toBe("1");
+    expect(api.cookieMode).toBe(false);
+  });
+
+  it("does not send the header of the client when the login is not in the cookie", async () => {
+    const f = fakeFetch([{ status: 200, body: [] }]);
+    await new Api("abc", f.fetcher).jobs();
+    expect((f.calls[0].init?.headers as Record<string, string>)["x-eh3d-client"]).toBeUndefined();
+  });
+
   it("turns a refusal into one kind of error", async () => {
     const f = fakeFetch([{ status: 409, body: { error: "machine_busy", detail: "a job runs" } }, { status: 502 }]);
     const api = new Api(null, f.fetcher);
