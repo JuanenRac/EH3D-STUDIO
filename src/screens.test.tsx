@@ -122,7 +122,7 @@ describe("the sign-in screen", () => {
     await typeInto(nameInput(), "  ana ");
     await typeInto(passwordInput(), " pass phrase ");
     await submit();
-    expect(api.login).toHaveBeenCalledWith("ana", " pass phrase ");
+    expect(api.login).toHaveBeenCalledWith("ana", " pass phrase ", false);
     expect(api.setup).not.toHaveBeenCalled();
     expect(done).toHaveBeenCalledWith(false);
   });
@@ -183,7 +183,7 @@ describe("the sign-in screen", () => {
     await typeInto(passwordInput(), "a long enough phrase");
     await submit();
     expect(api.setup).toHaveBeenCalledWith("123456", "owner", "a long enough phrase");
-    expect(api.login).toHaveBeenCalledWith("owner", "a long enough phrase");
+    expect(api.login).toHaveBeenCalledWith("owner", "a long enough phrase", false);
     expect(done).toHaveBeenCalledWith(false);
   });
 

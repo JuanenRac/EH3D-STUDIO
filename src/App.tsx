@@ -12,7 +12,7 @@ import { useAttention, useReachable } from "./attention";
 import { startLang, text } from "./i18n";
 import type { Lang, TextKey } from "./i18n";
 import { forgetPrograms } from "./jobtools";
-import { browserStores, clearToken, isRemembered, readToken, saveToken } from "./tokenstore";
+import { browserStores, clearToken, forgetCookie, isCookieLogin, isRemembered, keepInCookie, readToken, saveToken } from "./tokenstore";
 import { parseRoute, pagesFor } from "./model";
 import type { PageId } from "./model";
 import type { Session } from "./types";
@@ -74,7 +74,12 @@ export default function App() {
   const [alerts, setAlerts] = useState<boolean>(() => read("alerts") === "1");
   // the token of the login is kept by this tab only (sessionStorage), or by the browser when the person ticked "remember me" (localStorage): see tokenstore.ts
   const stores = useMemo(() => browserStores(), []);
-  const api = useMemo(() => new Api(readToken(stores)), [stores]);
+  const api = useMemo(() => {
+    const a = new Api(readToken(stores));
+    // a login kept in the cookie of the server has no token here: the first request goes with the cookie alone
+    a.cookieMode = isCookieLogin(stores);
+    return a;
+  }, [stores]);
   const [session, setSession] = useState<Session | null>(null);
   const [checked, setChecked] = useState(false);
   const [route, setRoute] = useState(routeFromHash);
@@ -93,14 +98,16 @@ export default function App() {
 
   const signOutLocally = useCallback(() => {
     api.token = null;
+    api.cookieMode = false;
     clearToken(stores);
+    forgetCookie(stores);
     forgetPrograms();
     setSession(null);
   }, [api, stores]);
 
   // a saved token is checked once; a refusal means it has expired
   useEffect(() => {
-    if (!api.token) {
+    if (!api.token && !api.cookieMode) {
       setChecked(true);
       return;
     }
@@ -116,14 +123,24 @@ export default function App() {
     );
   }, [api, signOutLocally]);
 
+  // where the login of a sign-in is kept: in the cookie of the server when it took it, else in the page as before
+  const keepLogin = (remember: boolean) => {
+    if (api.cookieMode) {
+      keepInCookie(stores);
+    } else {
+      forgetCookie(stores);
+      if (api.token) saveToken(stores, api.token, remember);
+    }
+  };
+
   const signedIn = async (remember: boolean) => {
-    if (api.token) saveToken(stores, api.token, remember);
+    keepLogin(remember);
     setSession(await api.session());
   };
 
   // a sign-in made inside a page keeps the new token in the same kind of store as the old one (the password is never kept)
   const stayedIn = async () => {
-    if (api.token) saveToken(stores, api.token, isRemembered(stores));
+    keepLogin(isRemembered(stores));
     try {
       setSession(await api.session());
     } catch {
