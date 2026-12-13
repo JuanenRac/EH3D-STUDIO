@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **No workflow runs on a timer any more:** the scheduled triggers (and the notice sent to the central dashboard, where there was one) are removed, so GitHub Actions only works on the software of this repository when it changes or when a person starts it.
+
 ## [0.3.1] - The report of a Gerber job, sharing, artifacts, computing tasks, slicing and copies on the free printers (not tried on a machine)
 
 - **The layers and the findings of a Gerber job (read only; tried against a simulated server only):** in the list of jobs, a job of a `gerber` machine has **Layers and findings**, which asks the server (`GET /work/jobs/{id}/layers` and `.../findings`) only when it is opened and shows each layer (function, units, size, tracks, pads, regions, holes), the size of the board and the verdict of the check; the findings come a page of 100 at a time with the severity written in words and in a badge, can be narrowed by severity, layer and rule on the server, and say when the server cut the list. A job that only read the files says in words that it has no findings, and a job of another plugin shows the refusal of the server. 5 new tests.
