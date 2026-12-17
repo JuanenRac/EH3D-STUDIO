@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The build tool Vite is updated to 8.3.7 (security fix):** the development server of the previous version could be reached from the network and run code; only the development server was affected, not the released application.
+
 ## [0.3.2] - The error texts of the laser adjustment, the new example of the updates and the contract of 140 settings
 
 - **The texts of the two refusals of the adjustment of a running laser job, and the examples of the server brought up to date:** `laser_adjust_limit` and `laser_adjust_off` are told in the eight languages (translations not reviewed by a native speaker), and the copies of the updates answer and of the catalog of errors are the ones the server gives now.
