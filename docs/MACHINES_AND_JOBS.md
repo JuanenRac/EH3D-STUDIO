@@ -96,7 +96,15 @@ The tab of the laser machines (**Laser**) has the panel **Settings of single obj
 * **The rules are shown before anything is sent.** `src/services/laserobjects.ts` holds the same rules as the server, in the same order, with the codes of the contract of the laser program (`PHOENIX-LASER-OBJ-*`): never more power than the layer or the machine, never less speed than the layer or more than the machine, never more passes than the machine allows, a layer of the job, a number of changes not over the limit. A change that would be refused shows the sentence of its code (in the eight languages) and the object, and the check button stays shut.
 * **Limits only get harder.** The number of changes can be lowered from what the machine says (never over 1000) and `clamp` (bring a value back to the limit) is offered only when the machine takes it (`limits.on_excess` of the list); otherwise `reject` is sent.
 * **The check.** **Check with the server** sends the changes (`POST /work/machines/{id}/laser/objects/check`) with the digest of the list they were made for. The server answers with the changes, the notes of what was brought back, and `applied: false` and `forwarded: false`: it only checks for now, so the panel says that nothing was applied to the job and nothing was sent to the machine. A rule the server breaks that Studio let through is `422 bad_objects`, shown as the sentence of its code and the object. The keys, ranges and codes are in the section `objects` of the copy of the settings contract (`src/data/settings-contract.json`).
-* Not tried against a laser; Android and iOS do not have the panel yet.
+* Not tried against a laser; the Android and iPhone apps have the same panel.
+
+## Adjusting a laser job that runs
+
+The tab of the laser machines has the panel **Adjust a laser job that runs** for an operator (`jobs:start`). It is offered only while the machine says `detail.live_adjust.enabled` (the key `laser_live_adjust` is set in `server.cfg` only and is off by default; the panel says so when it is off) and a job runs or is held on it.
+
+* **Whole percents inside the bounds the server gives.** The power and the speed are typed as whole percents of what the job was planned with, from the lowest to the highest value of `detail.live_adjust.bounds`; an empty field leaves that value as it is, and nothing outside the bounds or that is not a whole number is sent (`src/services/laseradjust.ts`).
+* **The server decides.** The request is `POST /work/machines/{id}/laser/adjust` with only the values typed; `422 laser_adjust_limit` and `409 laser_adjust_off` keep their sentences, and the panel shows the values in force that the answer gives and whether they were applied to the simulator or to the controller.
+* Studio may raise the power or slow the head inside the bounds (the phone apps only lower the power and raise the speed). Not tried against a laser or a real controller.
 
 ## The radius of the cutter
 

@@ -4,6 +4,9 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **A laser job that runs or is held can be adjusted from Studio (safety; simulator only, not tried on a laser or a real controller):** the tab of the laser machines has the panel **Adjust a laser job that runs** for an operator. It is offered only while the machine says the adjustment is on (`laser_live_adjust` is a key of server.cfg only and off by default; the panel says so when it is off) and a job is active; the power and the speed are whole percents of what the job was planned with inside the bounds the server gives, nothing outside them or that is not whole is sent, only the values typed go in the body and the answer shows what is in force and where it was applied. 20 new texts in the eight languages (translations not reviewed by a native speaker) and 14 new tests.
+- **The tests count the 140 settings and the 17 groups of the contract exactly,** where they only asked for at least 89 settings.
+
 - **The build tool Vite is updated to 8.3.7 (security fix):** the development server of the previous version could be reached from the network and run code; only the development server was affected, not the released application.
 
 ## [0.3.2] - The error texts of the laser adjustment, the new example of the updates and the contract of 140 settings

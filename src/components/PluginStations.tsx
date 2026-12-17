@@ -13,6 +13,7 @@ import { EXAMPLES, readReport } from "../services/stations";
 import type { Report, StationPlugin } from "../services/stations";
 import type { WorkJobSummary, WorkMachineInfo } from "../services/types";
 import type { TextKey } from "../i18n";
+import { LaserAdjust } from "./LaserAdjust";
 import { LaserObjects } from "./LaserObjects";
 import { Badge, Card, Empty, Field } from "./ui";
 
@@ -92,6 +93,7 @@ export function PluginStations({
         </Card>
       )}
       {plugin === "laser" && own.length > 0 && sv.allowed("jobs.prepare") && <LaserObjects machines={own} />}
+      {plugin === "laser" && own.length > 0 && sv.allowed("jobs.start") && <LaserAdjust machines={own} />}
       <Card title={t("st_reports")}>
         {ownJobs.length === 0 ? (
           <Empty>{t("st_no_jobs")}</Empty>
