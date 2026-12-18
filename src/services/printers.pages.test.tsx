@@ -68,12 +68,14 @@ describe("the tab of the printers", () => {
     for (const words of ["Simulated A", "Printing", "Nozzle: 220 / 220 °C", "42 %", "1 h 23 min left", "layer 50 of 120", "SIMULATOR ONLY", "Simulated B", "Not reachable", "The printer does not answer."]) {
       expect(p.text(), words).toContain(words);
     }
-    expect(p.$$("[role=tabpanel] button").map((b) => b.textContent?.trim())).toEqual(["Refresh"]);
+    expect(p.$$("[role=tabpanel] button").map((b) => b.textContent?.trim())).toEqual(["Refresh", "Refresh"]);
     expect(p.$$("[role=tabpanel] input, [role=tabpanel] select, [role=tabpanel] form")).toEqual([]);
     expect(p.$$("[role=alert]")).toHaveLength(1);
     expect(p.said).toEqual([]);
     const printerCalls = p.server.calls.filter((c) => c.path.startsWith("/printers"));
-    expect(printerCalls.map((c) => c.method)).toEqual(["GET"]);
+    // the list, and the plain words and the history of each printer (the second card): reads, all of them
+    expect(new Set(printerCalls.map((c) => c.method))).toEqual(new Set(["GET"]));
+    expect(printerCalls.some((c) => c.path === "/printers")).toBe(true);
   });
 
   it("tells a new alert once, keeps the last list when the server fails and says that it is old", async () => {

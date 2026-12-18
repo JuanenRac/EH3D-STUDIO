@@ -44,6 +44,15 @@ The tab **Printers** (`src/components/Printers.tsx`, rules and client in `src/se
 * With `printers_enabled` off the server answers `501 printers_off` and the tab says so.
 * Everything seen here was seen against a simulator: nothing has run on a real printer.
 
+### The printers in plain words and how their prints went
+
+Under the table of the printers, the card **Printers in plain words and their last prints** (`src/components/PrinterWords.tsx`, rules and client in `src/services/printeraccess.ts`) asks, for each printer of the list (at most 16), `GET /api/v1/printers/{id}/access?lang=` (contract `eh3d.printers.access/1`, in the language of Studio) and `GET /api/v1/printers/{id}/history?limit=50` (contract `eh3d.printers.history/1`); role viewer, scope `machines:view`. Both are reads: the server only turns what the printers already said into words and keeps a bounded list of how the prints ended.
+
+* **What is shown:** one sentence for the state with a badge for how urgent it is (calm, for your information, needs attention, urgent), each alert of the printer explained in a few plain words with its code, and the last prints (started, paused, went on, finished, failed, cancelled, error, emergency stop) with their moment, job and alert codes.
+* **Sound and voice:** the server says what is worth a sound (`sound`) and a voice (`speak`) and Studio decides: it plays the note of the alerts once when something new that the server marks with a sound appears (only with the sounds of Studio on, and not for what was already there when the page opened), and **Read aloud** appears only when the server has a text worth a voice and the browser has a voice. A `large_text` answer is drawn bigger.
+* **Older servers:** a server without the two routes (404 or 501 that is not `printers_off` or `unknown_printer`) is told in one sentence, not as an error. An urgency or a sound that Studio does not know is shown as needing attention and as no sound; an event of a kind Studio does not know is not shown; every text is cut and has its control characters taken away.
+* The words come from the server in the eight languages and no native speaker has reviewed them. Everything seen here was seen against a simulator: nothing has run on a real printer.
+
 ## The machines of the server, one by one
 
 Each of these panels is drawn only when the server has a machine of its plugin, asks nothing until the person opens it, and offers only what the role allows. Code: `src/components/BambuState.tsx`, `BambuOrders.tsx`, `PrinterMachines.tsx`, `CncPosition.tsx`, `PnpFeeders.tsx`; `src/services/bambustate.ts` and `machineops.ts`. Tried against a stand-in of the server only.

@@ -11,6 +11,8 @@
 import { ApiError } from "../api";
 import type { TextKey } from "../i18n";
 import type { ServiceHttp } from "./http";
+import { HISTORY_LIMIT, accessPath, historyLimit, historyPath, parseAccess, parseHistory } from "./printeraccess";
+import type { PrinterAccess, PrinterHistory } from "./printeraccess";
 
 export const PRINTERS_SCHEMA = "eh3d.printers.status/1";
 
@@ -166,6 +168,12 @@ export class PrinterClient {
   constructor(private http: ServiceHttp) {}
 
   list = async (): Promise<Printer[]> => parsePrinters(await this.http.json<unknown>("GET", "/printers"));
+
+  /** What a printer says in plain words, in the language of the person (`GET /printers/{id}/access`). */
+  access = async (id: string, lang: string): Promise<PrinterAccess> => parseAccess(await this.http.json<unknown>("GET", accessPath(id), { query: { lang } }));
+
+  /** How the last prints of a printer went (`GET /printers/{id}/history`), the newest first. */
+  history = async (id: string, limit = HISTORY_LIMIT): Promise<PrinterHistory> => parseHistory(await this.http.json<unknown>("GET", historyPath(id), { query: { limit: historyLimit(limit) } }));
 }
 
 // ---- how it is shown

@@ -91,6 +91,24 @@ export const SIM_PRINTERS = {
   ],
 };
 
+/** The plain words of a simulated printer, as `GET /printers/{id}/access` answers (contract `eh3d.printers.access/1`). */
+export function simAccess(id: string) {
+  const busy = id === "printer-1";
+  return {
+    schema: "eh3d.printers.access/1", read_only: true, printer: id, name: busy ? "Simulated A" : "Simulated B", lang: "en", state: busy ? "printing" : "unknown",
+    summary: busy ? "Printing. 42% done. About 1 hour 23 minutes left." : "The state is not current.", urgency: "none", sound: "none", speak: "", large_text: false,
+    alerts: [], translations_reviewed: false,
+  };
+}
+
+/** The history of a simulated printer, as `GET /printers/{id}/history` answers (contract `eh3d.printers.history/1`). */
+export function simHistory(id: string) {
+  return {
+    schema: "eh3d.printers.history/1", read_only: true, printer: id, kept: 200,
+    events: id === "printer-1" ? [{ at_unix: 1_700_000_100, printer: id, kind: "started", job_name: "simulated", alerts: [] }] : [],
+  };
+}
+
 export class SimServer {
   mode: SimMode = "up";
   /** In `flaky` mode, the chance in a thousand that a request fails to connect. */
@@ -230,6 +248,12 @@ export class SimServer {
     if (method === "GET" && path === "/jobs") return json(200, jobsExample);
     if (method === "GET" && path === "/work/machines") return json(200, { machines: this.workMachines });
     if (method === "GET" && path === "/printers") return json(200, SIM_PRINTERS);
+    const words = /^\/printers\/([^/]+)\/(access|history)$/.exec(path);
+    if (method === "GET" && words) {
+      const id = decodeURIComponent(words[1]);
+      if (!SIM_PRINTERS.printers.some((p) => p.id === id)) return json(404, { error: "unknown_printer", detail: "no such printer" });
+      return json(200, words[2] === "access" ? simAccess(id) : simHistory(id));
+    }
     const act = /^\/work\/machines\/([^/]+)\/(emergency-stop|release|laser\/release)$/.exec(path);
     if (method === "POST" && act) return this.operate(decodeURIComponent(act[1]), act[2]);
     if (method === "GET" && path === "/settings/contract") {

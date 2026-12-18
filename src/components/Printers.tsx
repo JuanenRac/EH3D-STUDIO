@@ -10,6 +10,7 @@ import { useApp, usePolled } from "../context";
 import { beep } from "../attention";
 import { useServices } from "../services/context";
 import { Badge, Card, Empty, Progress } from "./ui";
+import { PrinterWordsCard } from "./PrinterWords";
 import { healthKey, healthTone, news, printerKey, remainingParts, stateKey, stateTone, temperatureText, warningKey, warningsOf } from "../services/printers";
 import type { Printer, TemperatureName } from "../services/printers";
 import type { TextKey } from "../i18n";
@@ -38,48 +39,51 @@ export function PrintersCard() {
   const warnings = printers ? warningsOf(printers) : [];
 
   return (
-    <Card title={t("pr_title")} actions={<button onClick={list.reload}>{t("act_refresh")}</button>}>
-      <p className="muted">{t("pr_help")}</p>
-      {list.error != null && (
-        <p className="error" role="alert">
-          {printers ? `${t("pr_old")} ` : ""}
-          {err(list.error)}
-        </p>
-      )}
-      {printers === null ? (
-        list.error == null && <p className="muted">{t("svc_loading")}</p>
-      ) : printers.length === 0 ? (
-        <Empty>{t("pr_none")}</Empty>
-      ) : (
-        <>
-          {warnings.length > 0 && (
-            <ul className="error printer-warnings" role="alert" aria-label={t("pr_warnings")}>
-              {warnings.map((w) => (
-                <li key={w.key}>
-                  <strong>{w.printer}</strong>: {t(warningKey(w.kind), { detail: w.detail })}
-                </li>
-              ))}
-            </ul>
-          )}
-          <table className="table">
-            <thead>
-              <tr>
-                <th>{t("pr_name")}</th>
-                <th>{t("pr_state")}</th>
-                <th>{t("pr_temperatures")}</th>
-                <th>{t("pr_progress")}</th>
-                <th>{t("pr_camera")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {printers.map((p) => (
-                <PrinterRow key={printerKey(p)} p={p} />
-              ))}
-            </tbody>
-          </table>
-        </>
-      )}
-    </Card>
+    <>
+      <Card title={t("pr_title")} actions={<button onClick={list.reload}>{t("act_refresh")}</button>}>
+        <p className="muted">{t("pr_help")}</p>
+        {list.error != null && (
+          <p className="error" role="alert">
+            {printers ? `${t("pr_old")} ` : ""}
+            {err(list.error)}
+          </p>
+        )}
+        {printers === null ? (
+          list.error == null && <p className="muted">{t("svc_loading")}</p>
+        ) : printers.length === 0 ? (
+          <Empty>{t("pr_none")}</Empty>
+        ) : (
+          <>
+            {warnings.length > 0 && (
+              <ul className="error printer-warnings" role="alert" aria-label={t("pr_warnings")}>
+                {warnings.map((w) => (
+                  <li key={w.key}>
+                    <strong>{w.printer}</strong>: {t(warningKey(w.kind), { detail: w.detail })}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>{t("pr_name")}</th>
+                  <th>{t("pr_state")}</th>
+                  <th>{t("pr_temperatures")}</th>
+                  <th>{t("pr_progress")}</th>
+                  <th>{t("pr_camera")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {printers.map((p) => (
+                  <PrinterRow key={printerKey(p)} p={p} />
+                ))}
+              </tbody>
+            </table>
+          </>
+        )}
+      </Card>
+      <PrinterWordsCard printers={printers} />
+    </>
   );
 }
 
