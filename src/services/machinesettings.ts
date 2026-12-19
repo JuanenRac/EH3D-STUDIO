@@ -16,8 +16,8 @@ export interface MachineSetting {
   type: string;
   default: unknown;
   unit: string | null;
-  /** `lower` or `higher` for a number, true or false for a switch: which way is stricter; null when neither is. */
-  stricter: "lower" | "higher" | boolean | null;
+  /** `lower` or `higher` for a number, true or false for a switch, the strict word of a list (`reject`): which way is stricter; null when neither is. */
+  stricter: "lower" | "higher" | (string & {}) | boolean | null;
   secret: boolean;
   min?: number;
   max?: number;

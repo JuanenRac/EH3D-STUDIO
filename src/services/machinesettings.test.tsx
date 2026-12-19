@@ -33,6 +33,13 @@ describe("the settings of the machines", () => {
     expect(setting("printer3d", "connection").secret).toBe(true);
   });
 
+  it("list the fields of the Bungard machines and the strict word of a list", () => {
+    expect(setting("bungard", "spindle_guard").stricter).toBe("reject");
+    expect(setting("bungard", "allow_dollar").stricter).toBe(false);
+    expect(setting("bungard", "connection").secret).toBe(true);
+    expect(setting("laser", "over_limit").stricter).toBe("reject");
+  });
+
   it("are searched by every word, and an older server has none", () => {
     expect(findMachineSettings(plugins, "power_limit", "en").flatMap((p) => p.settings.map((s) => s.key))).toEqual(["power_limit_pct"]);
     expect(findMachineSettings(plugins, "no-such-setting-anywhere", "en")).toEqual([]);
