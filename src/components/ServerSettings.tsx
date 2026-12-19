@@ -42,6 +42,7 @@ import {
 } from "../services/settingscontract";
 import type { LoadedContract, Setting, SettingsContract } from "../services/settingscontract";
 import { Badge, Card } from "./ui";
+import { MachineSettings } from "./MachineSettings";
 
 interface Notice {
   kind: "ok" | "error";
@@ -372,6 +373,7 @@ export function ServerSettings({ embedded = EMBEDDED_CONTRACT }: { embedded?: Se
           </table>
         </section>
       )}
+      {data && !changedOnly && <MachineSettings section={data.contract.machine_settings ?? embedded.machine_settings} query={query} />}
     </Card>
   );
 }

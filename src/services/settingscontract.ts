@@ -74,6 +74,8 @@ export interface SettingsContract {
   languages: string[];
   groups: ContractGroup[];
   settings: Setting[];
+  /** The settings of the machines of each plugin (services/machinesettings.ts); absent from an older server. */
+  machine_settings?: unknown;
 }
 
 /** The answer of `GET /api/v1/settings/contract`: the contract and the values in force. */
