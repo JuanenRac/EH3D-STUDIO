@@ -17,7 +17,12 @@ export function MachineSettings({ section, query = "" }: { section: unknown; que
   const stricter = (s: MachineSetting) =>
     s.stricter === null || s.stricter === undefined
       ? ""
-      : t("mset_stricter", { way: typeof s.stricter === "boolean" ? t(s.stricter ? "srv_on" : "srv_off") : t(s.stricter === "lower" ? "mset_lower" : "mset_higher") });
+      : t("mset_stricter", { way: stricterWay(s.stricter) });
+  const stricterWay = (way: string | boolean) => {
+    if (typeof way === "boolean") return t(way ? "srv_on" : "srv_off");
+    if (way === "lower") return t("mset_lower");
+    return way === "higher" ? t("mset_higher") : way;
+  };
   const byDefault = (s: MachineSetting) => (typeof s.default === "boolean" ? t(s.default ? "srv_on" : "srv_off") : machineDefault(s));
   return (
     <section data-machine-settings>
