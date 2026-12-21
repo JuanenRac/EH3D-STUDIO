@@ -12,7 +12,10 @@ import {
   PAGES,
   atLeast,
   canGoOn,
+  dollarLocked,
   dollarSwitchShown,
+  guardLocked,
+  spindleCanBeUnsaid,
   cfgKeys,
   countJobs,
   duration,
@@ -542,6 +545,24 @@ describe("going on from a stopped job and the $ lines of GRBL", () => {
       for (const lang of LANGS) expect(text(lang, key), `${key}/${lang}`).not.toBe("");
     }
     for (const lang of LANGS) expect(errorText(lang, new ApiError(409, "not_stopped", "")), `not_stopped/${lang}`).not.toContain("not_stopped");
+  });
+});
+
+describe("the controls that could only loosen a limit", () => {
+  it("are locked while the only change left would loosen the limit", () => {
+    expect(dollarLocked(undefined)).toBe(true);
+    expect(dollarLocked(false)).toBe(true);
+    expect(dollarLocked(true)).toBe(false);
+    expect(guardLocked("reject")).toBe(true);
+    expect(guardLocked("")).toBe(true);
+    expect(guardLocked("warn")).toBe(false);
+    expect(spindleCanBeUnsaid("")).toBe(true);
+    expect(spindleCanBeUnsaid("vfd")).toBe(false);
+  });
+
+  it("explain themselves in every language", () => {
+    expect(ROWS).toHaveProperty("limit_locked");
+    for (const lang of LANGS) expect(text(lang, "limit_locked"), lang).not.toBe("");
   });
 });
 

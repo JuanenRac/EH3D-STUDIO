@@ -14,7 +14,7 @@ import type { HeadMeasure, SpindleGuard, SpindleId } from "../types";
 import { LIGHT_TONES } from "../types";
 import { SPINDLE_IDS } from "../types";
 import { machineQueue } from "../jobtools";
-import { atLeast, duration, jobPercent, spindleNameKey } from "../model";
+import { atLeast, duration, guardLocked, jobPercent, spindleCanBeUnsaid, spindleNameKey } from "../model";
 import { JOB_TONE, stateKey } from "./Monitor";
 import type { TextKey } from "../i18n";
 
@@ -179,7 +179,7 @@ function SpindleCard({ id, admin }: { id: string; admin: boolean }) {
             <dd>
               {admin ? (
                 <select value={data.spindle} onChange={(e) => void change({ spindle: e.target.value as SpindleId | "" })}>
-                  <option value="">{t("spindle_unset")}</option>
+                  {spindleCanBeUnsaid(data.spindle) && <option value="">{t("spindle_unset")}</option>}
                   {SPINDLE_IDS.map((s) => (
                     <option key={s} value={s}>
                       {t(spindleNameKey(s))}
@@ -192,13 +192,16 @@ function SpindleCard({ id, admin }: { id: string; admin: boolean }) {
             </dd>
             <dt>{t("spindle_guard")}</dt>
             <dd>
-              {admin ? (
+              {admin && !guardLocked(data.guard) ? (
                 <select value={data.guard} onChange={(e) => void change({ guard: e.target.value as SpindleGuard })}>
                   <option value="reject">{t("spindle_guard_reject")}</option>
                   <option value="warn">{t("spindle_guard_warn")}</option>
                 </select>
               ) : (
-                t(data.guard === "warn" ? "spindle_guard_warn" : "spindle_guard_reject")
+                <>
+                  {t(data.guard === "warn" ? "spindle_guard_warn" : "spindle_guard_reject")}
+                  {admin && <small className="hint"> {t("limit_locked")}</small>}
+                </>
               )}
             </dd>
             {data.active && (

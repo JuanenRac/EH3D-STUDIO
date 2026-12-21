@@ -9,7 +9,7 @@ import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { useApp, usePolled } from "../context";
 import { Badge, Card, DangerButton, Empty, Field } from "../components/ui";
 import { ReleaseUpload } from "../components/ReleaseUpload";
-import { cfgKeys, tokenDays, tokenState, connectionBody, dollarSwitchShown, connectionKey, DEFAULT_BAUD, emptyMachine, machineProblems, parseReleaseNotes, reloadAfterUpdate, splitStep, studioReplaced, toInput, updatable, lastKnown, reloginReady, updatePhase, updatesBusy, UPDATE_LOST_AFTER_MS, validName, validPassword } from "../model";
+import { cfgKeys, tokenDays, tokenState, connectionBody, dollarSwitchShown, dollarLocked, connectionKey, DEFAULT_BAUD, emptyMachine, machineProblems, parseReleaseNotes, reloadAfterUpdate, splitStep, studioReplaced, toInput, updatable, lastKnown, reloginReady, updatePhase, updatesBusy, UPDATE_LOST_AFTER_MS, validName, validPassword } from "../model";
 import type { MachineProblem, UpdatePhase } from "../model";
 import { copyId, isWebLink, machineExport, machineImport } from "../jobtools";
 import { copyText } from "../clipboard";
@@ -222,10 +222,15 @@ export function MachinesPage() {
           </div>
           {dollarSwitchShown(form.m.connection.kind, session.role) && (
             <label className="check-row">
-              <input type="checkbox" checked={form.m.allow_dollar === true} onChange={(e) => set({ allow_dollar: e.target.checked })} />
+              {dollarLocked(form.isNew ? undefined : data?.find((x) => x.id === form.m.id)?.allow_dollar) ? (
+                <input type="checkbox" checked={false} disabled readOnly />
+              ) : (
+                <input type="checkbox" checked={form.m.allow_dollar === true} onChange={(e) => set({ allow_dollar: e.target.checked })} />
+              )}
               <span>
                 <strong>{t("mach_allow_dollar")}</strong>
                 <small className="hint">{t("mach_allow_dollar_hint")}</small>
+                {dollarLocked(form.isNew ? undefined : data?.find((x) => x.id === form.m.id)?.allow_dollar) && <small className="hint">{t("limit_locked")}</small>}
               </span>
             </label>
           )}

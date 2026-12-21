@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The controls that could only loosen a limit of a machine are shown to read:** the switch of the `$` lines of GRBL (while it is off, and when a machine is made), the switch of the spindle (while it is on `reject`) and the option that takes a said spindle away, each with a short explanation in eight languages; the server refuses to loosen a limit, and what can still be made stricter stays editable.
 ### Changed
 
 - The README now starts with the name and e-mail of the author.

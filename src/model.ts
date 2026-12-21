@@ -516,6 +516,23 @@ export function dollarSwitchShown(connection: string, role: Role): boolean {
   return role === "admin" && takesJob(connection, "gcode");
 }
 
+/**
+ * The limits of a machine can only be made stricter through the server. A control whose only possible change would loosen one is shown to read:
+ * the switch of the `$` lines is strict while it is off (and a machine that is not made yet starts off), the switch of the spindle is strict on `reject`, and a
+ * spindle that is said cannot be taken away again.
+ */
+export function dollarLocked(current: boolean | undefined): boolean {
+  return current !== true;
+}
+
+export function guardLocked(guard: string): boolean {
+  return guard !== "warn";
+}
+
+export function spindleCanBeUnsaid(spindle: string): boolean {
+  return spindle === "";
+}
+
 /** `1 h 05 min`, `3 min 20 s`, `45 s`. */
 export function duration(seconds: number | null | undefined): string {
   if (seconds == null || !isFinite(seconds) || seconds < 0) return "-";
