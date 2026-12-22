@@ -54,6 +54,25 @@ export const DEFAULT_TIMEOUTS: Timeouts = { normal: 15000, health: 5000, long: 6
 /** How long a stop refused by an ended login stays valid to be sent again after the next login. */
 export const STOP_RESEND_WINDOW_MS = 120_000;
 
+/** The stop of every machine waits for the slowest one (the server's setting goes up to 60 s, plus 12 s), so its answer is given longer than any other. */
+export const STOP_ALL_TIMEOUT_MS = 75_000;
+/** Stands for the stop of every machine among the stops kept for the next login (no machine has this id). */
+const EVERY_MACHINE = "*";
+
+/** How every machine ended after `POST /stop-all`. */
+export interface StopAllMachine {
+  id: string;
+  name: string;
+  kind: string;
+  outcome: string;
+  evidence: string;
+  detail?: string | null;
+}
+export interface StopAllReport {
+  needs_attention: boolean;
+  machines: StopAllMachine[];
+}
+
 /** How long after a taken order of a job the same order is not sent again: the second click of a double click must not answer the next question of the machine. */
 export const ORDER_HOLD_MS = 1000;
 
@@ -86,7 +105,7 @@ export class Api {
     if (this.cookieMode) headers[CLIENT_HEADER] = LOGIN_APP;
     if (this.token) headers.authorization = `Bearer ${this.token}`;
     if (body !== undefined) headers["content-type"] = "application/json";
-    const limit = path === "/health" ? this.timeouts.health : method === "POST" && /^\/machines\/[^/]+\/stop$/.test(path) ? this.timeouts.stop : long ? this.timeouts.long : this.timeouts.normal;
+    const limit = path === "/stop-all" ? STOP_ALL_TIMEOUT_MS : path === "/health" ? this.timeouts.health : method === "POST" && /^\/machines\/[^/]+\/stop$/.test(path) ? this.timeouts.stop : long ? this.timeouts.long : this.timeouts.normal;
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
     const late = new Promise<never>((_, reject) => {
@@ -254,13 +273,27 @@ export class Api {
       throw e;
     }
   };
+  /** Stops every machine the server drives with one request, sent once; the answer says how each one ended. An answer that is not a report is an error: it never reads as a stop. */
+  stopAll = async (): Promise<StopAllReport> => {
+    let r: Partial<StopAllReport> | null;
+    try {
+      r = await this.request<Partial<StopAllReport> | null>("POST", "/stop-all", {});
+    } catch (e) {
+      // refused because the login had ended: kept for a short time and sent again after the next login
+      if (e instanceof ApiError && e.status === 401) this.refusedStop = { machine: EVERY_MACHINE, at: Date.now() };
+      throw e;
+    }
+    if (!r || !Array.isArray(r.machines)) throw new ApiError(200, "bad_json", "the answer is not a stop report");
+    const fine = (o: string) => o === "stopped" || o === "idle";
+    return { machines: r.machines, needs_attention: r.needs_attention === true || r.machines.some((m) => !fine(m.outcome)) };
+  };
   /** Sends again the stop that the ended login refused, once, and only if it was refused a moment ago (a later job is never stopped by an old order). */
   private resendRefusedStop = async (): Promise<void> => {
     const pending = this.refusedStop;
     this.refusedStop = null;
     if (!pending || Date.now() - pending.at > STOP_RESEND_WINDOW_MS) return;
     try {
-      await this.stopMachine(pending.machine);
+      await (pending.machine === EVERY_MACHINE ? this.stopAll() : this.stopMachine(pending.machine));
     } catch {
       // The person is already in; a stop that fails again is shown by the next action, not by the login.
     }

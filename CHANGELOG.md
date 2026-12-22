@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **A button that stops every machine (safety; tested against doubles of the server only, nothing was tried on a machine):** a red button on every page (two clicks) asks the server to stop every machine it drives with one request (`POST /stop-all`) and shows how each one ended; nothing is called stopped unless the server says so. With no report (no answer, or an older server) every machine the page can list is asked one by one and the page says that nothing is confirmed. The texts say that it is a software stop, not a hardware emergency stop (eight languages). It needs the server with that route.
+
 ## [0.3.3] - Folder projects and documentation in line with the code
 
 - **Documentation brought in line with the code (eight languages):** the interface languages are the eight ones, the websocket of the events takes a single-use `ticket`, 32 limits can only be lowered, the browser storage lists every value Studio keeps (the key of the station is told in the security table too) and the caption of the Server page no longer says it is only a reference. The count of the tests is the one of the CI (925).
