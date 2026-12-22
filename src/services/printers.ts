@@ -11,7 +11,7 @@
 import { ApiError } from "../api";
 import type { TextKey } from "../i18n";
 import type { ServiceHttp } from "./http";
-import { HISTORY_LIMIT, accessPath, historyLimit, historyPath, parseAccess, parseHistory } from "./printeraccess";
+import { HISTORY_LIMIT, MAX_VOICE_BYTES, accessPath, historyLimit, historyPath, parseAccess, parseHistory, parseVoice, voicePath } from "./printeraccess";
 import type { PrinterAccess, PrinterHistory } from "./printeraccess";
 
 export const PRINTERS_SCHEMA = "eh3d.printers.status/1";
@@ -171,6 +171,11 @@ export class PrinterClient {
 
   /** What a printer says in plain words, in the language of the person (`GET /printers/{id}/access`). */
   access = async (id: string, lang: string): Promise<PrinterAccess> => parseAccess(await this.http.json<unknown>("GET", accessPath(id), { query: { lang } }));
+
+  /** The notice of a printer read aloud by the voice program of the server (`GET /printers/{id}/access/voice`, only while `voice.offered` is true): the WAV, or null when there is nothing to say (204).
+   *  A refusal (`voice_off` 409, `voice_failed` 502) is the ApiError of the server; it is never tried again, as a voice must not be made twice. */
+  voice = async (id: string, lang: string): Promise<Uint8Array | null> =>
+    parseVoice(await this.http.send("GET", voicePath(id), { query: { lang }, transfer: true, retries: 0, maxDownload: MAX_VOICE_BYTES }));
 
   /** How the last prints of a printer went (`GET /printers/{id}/history`), the newest first. */
   history = async (id: string, limit = HISTORY_LIMIT): Promise<PrinterHistory> => parseHistory(await this.http.json<unknown>("GET", historyPath(id), { query: { limit: historyLimit(limit) } }));

@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import { ApiError } from "../api";
 import { simAccess, simHistory } from "../simserver";
 import { fakeServer, makeServices } from "./testkit";
-import { HISTORY_KINDS, historyLimit, kindKey, momentText, parseAccess, parseHistory, urgencyKey } from "./printeraccess";
+import { HISTORY_KINDS, historyLimit, kindKey, momentText, parseAccess, parseHistory, parseVoice, urgencyKey, voicePath } from "./printeraccess";
 
 describe("the plain words of a printer", () => {
   it("reads the document of the server field by field", () => {
@@ -100,5 +100,61 @@ describe("what is asked of the server", () => {
       ["GET", "/printers/a%20b/access", "pt", null],
       ["GET", "/printers/a%20b/history", null, "200"],
     ]);
+  });
+});
+
+const WAV = new Uint8Array([82, 73, 70, 70, 4, 0, 0, 0, 87, 65, 86, 69, 1, 2, 3]);
+
+describe("the voice of the server", () => {
+  it("is offered only when the server says so, and an older server that says nothing offers nothing", () => {
+    expect(parseAccess({ ...simAccess("p"), voice: { offered: true } }).voiceOffered).toBe(true);
+    for (const odd of [undefined, null, {}, { offered: "yes" }, { offered: false }, [true]]) {
+      expect(parseAccess({ ...simAccess("p"), voice: odd }).voiceOffered, JSON.stringify(odd)).toBe(false);
+    }
+  });
+
+  it("takes a WAV, takes 204 as nothing to say and refuses anything else", () => {
+    expect(parseVoice({ status: 200, body: WAV })).toBe(WAV);
+    expect(parseVoice({ status: 204, body: new Uint8Array() })).toBeNull();
+    expect(parseVoice({ status: 200, body: new Uint8Array() })).toBeNull();
+    for (const odd of [new Uint8Array([1, 2, 3]), new TextEncoder().encode("<html>not a sound</html>"), new Uint8Array([82, 73, 70, 70, 0, 0, 0, 0, 65, 86, 73, 32])]) {
+      expect(() => parseVoice({ status: 200, body: odd })).toThrow(ApiError);
+    }
+  });
+
+  it("writes the id safe in the route", () => {
+    expect(voicePath("a b/c")).toBe("/printers/a%20b%2Fc/access/voice");
+  });
+
+  it("asks with GET once, with the language, and gives the bytes of the WAV", async () => {
+    const server = fakeServer({ "GET /printers/printer-1/access/voice": () => new Response(WAV, { status: 200, headers: { "content-type": "audio/wav" } }) });
+    const sv = makeServices(server.fetcher, "viewer");
+    expect([...(await sv.printers.voice("printer-1", "pt-PT"))!]).toEqual([...WAV]);
+    expect(server.calls.map((c) => [c.method, c.path, c.query.get("lang")])).toEqual([["GET", "/printers/printer-1/access/voice", "pt-PT"]]);
+  });
+
+  it("gives null for 204 and the refusals of the server as they are, without trying a voice again", async () => {
+    let calls = 0;
+    const quiet = fakeServer({ "GET /printers/printer-1/access/voice": () => new Response(null, { status: 204 }) });
+    expect(await makeServices(quiet.fetcher, "viewer").printers.voice("printer-1", "en")).toBeNull();
+    for (const [status, code] of [[409, "voice_off"], [502, "voice_failed"]] as const) {
+      const refused = fakeServer({
+        "GET /printers/printer-1/access/voice": () => {
+          calls += 1;
+          return new Response(JSON.stringify({ error: code, detail: "x" }), { status });
+        },
+      });
+      const sv = makeServices(refused.fetcher, "viewer");
+      await expect(sv.printers.voice("printer-1", "en")).rejects.toMatchObject({ status, code });
+    }
+    // a 502 is a read that could be tried again: the voice is not
+    expect(calls).toBe(2);
+  });
+
+  it("refuses a voice that is bigger than it keeps", async () => {
+    const big = new Uint8Array(4 * 1024 * 1024 + 1);
+    big.set(WAV);
+    const server = fakeServer({ "GET /printers/printer-1/access/voice": () => new Response(big, { status: 200 }) });
+    await expect(makeServices(server.fetcher, "viewer").printers.voice("printer-1", "en")).rejects.toMatchObject({ code: "download_too_big" });
   });
 });

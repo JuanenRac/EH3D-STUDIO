@@ -84,7 +84,7 @@ describe("the copy of the contract kept in Studio", () => {
     expect(isContract(COPY)).toBe(true);
     expect(COPY.schema).toBe(CONTRACT_SCHEMA);
     expect(COPY.languages).toEqual([...CONTRACT_LANGS]);
-    expect(COPY.settings.length).toBe(140);
+    expect(COPY.settings.length).toBe(144);
     expect(COPY.groups.length).toBe(17);
     expect(new Set(COPY.settings.map((s) => s.key)).size).toBe(COPY.settings.length);
   });
@@ -133,7 +133,7 @@ describe("the copy of the contract kept in Studio", () => {
     expect(api).toHaveLength(40);
     expect(api.filter((s) => s.write.mode !== "tighten_only").map((s) => s.key).sort()).toEqual(["bambu_read_min_interval_s", "events_ping_s", "keep_jobs", "keep_tasks", "notifications_keep", "printer_poll_s", "tasks_enabled", "work_keep"]);
     for (const s of api) expect(writePath(s), s.key).toBe("/settings/values");
-    expect(COPY.settings.filter((s) => s.write.via === "file").length).toBe(COPY.settings.length - 71);
+    expect(COPY.settings.filter((s) => s.write.via === "file").length).toBe(COPY.settings.length - 72);
     // none of the keys written through the API is a secret
     for (const s of policy) expect(s.secret, s.key).toBe(false);
   });

@@ -51,6 +51,8 @@ export interface PrinterAccess {
   /** What a voice may read; empty when nothing is worth reading. */
   speak: string;
   largeText: boolean;
+  /** Whether the server can read the `speak` text aloud with its own voice program (`GET /printers/{id}/access/voice`); false when it says nothing, as an older server. */
+  voiceOffered: boolean;
   alerts: AccessAlert[];
   /** False when no native speaker has reviewed the words of the server. */
   reviewed: boolean;
@@ -118,6 +120,7 @@ export function parseAccess(v: unknown): PrinterAccess {
     sound: oneOf(d.sound, SOUNDS, "none"),
     speak: text(d.speak, 1000),
     largeText: d.large_text === true,
+    voiceOffered: record(d.voice)?.offered === true,
     alerts,
     reviewed: d.translations_reviewed === true,
   };
@@ -146,6 +149,23 @@ export function parseHistory(v: unknown): PrinterHistory {
 
 export function accessPath(id: string): string {
   return `/printers/${encodeURIComponent(id)}/access`;
+}
+
+/** The voice of the server for the notice of a printer: a WAV, `204` when there is nothing to say, `409 voice_off` and `502 voice_failed` when it cannot. */
+export function voicePath(id: string): string {
+  return `/printers/${encodeURIComponent(id)}/access/voice`;
+}
+
+/** The most bytes of a voice that Studio keeps (the server's program decides its length; a WAV of a short notice is far smaller). */
+export const MAX_VOICE_BYTES = 4 * 1024 * 1024;
+
+/** The WAV of an answer of the voice route: null for `204` (nothing worth saying); an answer that is not a WAV file is refused, so that no page plays something else. */
+export function parseVoice(reply: { status: number; body: Uint8Array }): Uint8Array | null {
+  if (reply.status === 204 || reply.body.length === 0) return null;
+  const b = reply.body;
+  const tag = (at: number) => String.fromCharCode(b[at] ?? 0, b[at + 1] ?? 0, b[at + 2] ?? 0, b[at + 3] ?? 0);
+  if (b.length < 12 || tag(0) !== "RIFF" || tag(8) !== "WAVE") throw new ApiError(0, "bad_response", "audio/wav");
+  return b;
 }
 
 export function historyPath(id: string): string {

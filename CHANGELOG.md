@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The server's voice for the notices of a printer, and its four settings (tried against a simulated server only; no speech program was heard):** the copy of the settings contract has the 144 settings of the server (the switch `voice_engine`, which asks for the confirmation of a looser value when it is turned on, and the file-only `voice_program`, `voice_args` and `voice_timeout_s`), the catalog of error codes has `voice_off` (409) and `voice_failed` (502) with their sentences in the eight languages (Portuguese of Portugal; translations not reviewed by a native speaker), and the card of the printers in plain words gets **Hear it with the voice of the server** when the printer says `voice.offered`: it plays the WAV of `GET /printers/{id}/access/voice`, falls back on the voice of the browser when the server refuses or fails, and a box, off every time the page opens, plays it by itself for new urgent notices. Tests count the 144 settings and cover the route, the WAV check, the size limit and each refusal.
+
 - **The controls that could only loosen a limit of a machine are shown to read:** the switch of the `$` lines of GRBL (while it is off, and when a machine is made), the switch of the spindle (while it is on `reject`) and the option that takes a said spindle away, each with a short explanation in eight languages; the server refuses to loosen a limit, and what can still be made stricter stays editable.
 ### Changed
 

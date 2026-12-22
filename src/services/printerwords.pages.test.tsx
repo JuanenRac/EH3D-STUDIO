@@ -118,4 +118,69 @@ describe("the printers in plain words", () => {
     expect(p.$$("[role=alert]").length).toBeGreaterThan(0);
     expect(p.text()).toContain("The state is not current.");
   });
+  describe("the voice of the server", () => {
+    const WAV = new Uint8Array([82, 73, 70, 70, 4, 0, 0, 0, 87, 65, 86, 69]);
+    const offered = () => ({ ...loud(), voice: { offered: true } });
+    const sound = () => {
+      const played: string[] = [];
+      vi.stubGlobal("Audio", class { constructor(public src: string) {} addEventListener() {} async play() { played.push(this.src); } });
+      vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: () => "blob:voice", revokeObjectURL: () => undefined }));
+      return played;
+    };
+    const routes = (voice: Handler) => ({ "GET /printers/printer-1/access": () => offered(), "GET /printers/printer-1/history": () => simHistory("printer-1"), "GET /printers/printer-1/access/voice": voice });
+    const labels = (p: { $$: (s: string) => Element[] }) => p.$$("[data-printer-words] button").map((b) => b.textContent);
+    const status = (p: { $$: (s: string) => Element[] }) => p.$$("[role=status]").map((n) => n.textContent).join(" ");
+
+    it("shows the button only while the server says it has a voice, and asks for nothing until it is pressed", async () => {
+      const off = await show({ "GET /printers/printer-1/access": () => loud(), "GET /printers/printer-1/history": () => simHistory("printer-1") });
+      expect(labels(off)).toEqual([]);
+      await act(async () => root!.unmount());
+      const p = await show(routes(() => new Response(WAV)));
+      expect(labels(p)).toEqual(["Hear it with the voice of the server"]);
+      expect(p.server.calls.filter((c) => c.path.endsWith("/voice"))).toEqual([]);
+      expect(p.text()).toContain("off every time this page opens");
+      expect((p.$$("input[type=checkbox]")[0] as HTMLInputElement).checked).toBe(false);
+    });
+
+    it("plays the WAV of the server when the button is pressed", async () => {
+      const played = sound();
+      const p = await show(routes(() => new Response(WAV, { status: 200, headers: { "content-type": "audio/wav" } })));
+      await act(async () => (p.$$("[data-printer-words] button")[0] as HTMLButtonElement).click());
+      await settle();
+      expect(played).toEqual(["blob:voice"]);
+      expect(p.server.calls.filter((c) => c.path.endsWith("/voice")).map((c) => c.query.get("lang"))).toEqual(["en"]);
+    });
+
+    it("says that the server has no voice (voice_off) and reads the text with the voice of the browser", async () => {
+      const said: string[] = [];
+      vi.stubGlobal("speechSynthesis", { cancel: () => undefined, speak: (u: { text: string }) => said.push(u.text) });
+      vi.stubGlobal("SpeechSynthesisUtterance", class { lang = ""; constructor(public text: string) {} });
+      const p = await show(routes(() => refusal(409, "voice_off", "off")));
+      const server = p.$$("[data-printer-words] button").find((b) => b.textContent === "Hear it with the voice of the server") as HTMLButtonElement;
+      await act(async () => server.click());
+      await settle();
+      expect(status(p)).toContain("The server has no voice");
+      expect(said).toEqual(["Alarm. Print failed."]);
+    });
+
+    it("says that the voice failed (voice_failed) and says when there is nothing to say (204)", async () => {
+      const failed = await show(routes(() => refusal(502, "voice_failed", "boom")));
+      await act(async () => (failed.$$("[data-printer-words] button")[0] as HTMLButtonElement).click());
+      await settle();
+      expect(status(failed)).toContain("did not start, took too long, failed");
+      await act(async () => root!.unmount());
+      const quiet = await show(routes(() => new Response(null, { status: 204 })));
+      await act(async () => (quiet.$$("[data-printer-words] button")[0] as HTMLButtonElement).click());
+      await settle();
+      expect(status(quiet)).toContain("nothing urgent to say");
+    });
+
+    it("says it cannot play the sound when the browser has no Audio", async () => {
+      vi.stubGlobal("Audio", undefined);
+      const p = await show(routes(() => new Response(WAV)));
+      await act(async () => (p.$$("[data-printer-words] button")[0] as HTMLButtonElement).click());
+      await settle();
+      expect(status(p)).toContain("cannot play the sound of the server");
+    });
+  });
 });
