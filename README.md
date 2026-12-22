@@ -24,7 +24,7 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**Honesty check - what actually runs today:** a web application in React and TypeScript that signs in to EH3D-SERVER and shows and changes what it holds: the machines with their station, their node and their configuration files, the jobs, the users and the tokens, the live events. The client of the API, the rules of the forms, the menu by role and the 8 languages are covered by 908 tests, and the pages have been looked at in a browser against a local server with simulated machines. **It has not been used against machines on a bench**, and the server does not terminate TLS yet.
+**Honesty check - what actually runs today:** a web application in React and TypeScript that signs in to EH3D-SERVER and shows and changes what it holds: the machines with their station, their node and their configuration files, the jobs, the users and the tokens, the live events. The client of the API, the rules of the forms, the menu by role and the 8 languages are covered by 925 tests, and the pages have been looked at in a browser against a local server with simulated machines. **It has not been used against machines on a bench**, and the server does not terminate TLS yet.
 
 ---
 
@@ -36,7 +36,7 @@ GPL-3.0-or-later - see LICENSE
 |---|---|
 | Version | `0.3.2` |
 | Maturity | Functional |
-| Tests | 908 tests (`npm test`) |
+| Tests | 925 tests (`npm test`) |
 | Stack | React 19, TypeScript, Vite |
 | On real hardware | Not against machines on a bench: looked at in a browser against a local server with simulated machines |
 
@@ -51,7 +51,7 @@ Each line is one part of this repository and the light says how far it is today.
 | Area | State | What it means here |
 |---|---|---|
 | Software | 🟡 | The application builds without warnings (typecheck, lint, build) and is served by the server at the root of its address; it has been run in a browser against a local server. |
-| Tests | 🟡 | 908 tests pass (`npm test`): the client of the API with its errors, the rules of names, passwords and addresses, the menu by role, the fleet by station, the actions of a job, the 8 languages, and the client against a simulated server that goes down, refuses, says nothing, expires the login or fails by chance. |
+| Tests | 🟡 | 925 tests pass (`npm test`): the client of the API with its errors, the rules of names, passwords and addresses, the menu by role, the fleet by station, the actions of a job, the 8 languages, and the client against a simulated server that goes down, refuses, says nothing, expires the login or fails by chance. |
 | Pages | 🟡 | Overview, machines by station, jobs, live events, machines, users and tokens, server, account, preferences and about are written; the jobs and the machines are managed against the real API of the server. No page has been tried by someone who is not the author. |
 | Common services | 🟠 | Projects, machines and jobs, security and design reports are written and tested against a stand-in of the server; not against EH3D-SERVER running or on the CM5. |
 | Languages | 🟡 | 8 languages in every text, the refusals of the server included; the texts are read by a test, but only English and a few phrases of the others have been read by a person. |
@@ -138,7 +138,7 @@ How the parts of this repository fit together: who talks to it, what it holds an
   <img src="images/screenshots/server.png" alt="server" width="100%">
 </p>
 
-<p align="center"><em>The settings of the server, as a reference.</em></p>
+<p align="center"><em>The settings of the server, drawn from its contract: an administrator changes the ones the server lets a client change.</em></p>
 
 <p align="center">
   <img src="images/screenshots/updates.png" alt="updates" width="100%">
@@ -182,6 +182,7 @@ How the parts of this repository fit together: who talks to it, what it holds an
 | Someone who has not signed in | every page needs a login; the server refuses every request without a valid token (`401`), and five wrong passwords block the name for a while |
 | A person doing more than their role allows | the menu and the buttons follow the role, and the server checks the role again on every request |
 | A token read by someone else | the token of a program is shown once, the token of a node never again; the login token lives only in the browser of the person (in `sessionStorage`, so it is gone when the tab is closed; in `localStorage` only when the person ticks "remember me" at the sign-in) and goes only to the server the page came from; if the server has `auth_remember_cookie` on, "remember me" keeps no token in the page at all: it lives in an HttpOnly cookie that no script can read |
+| A station key taken from a browser | the key of the station (`eh3dst_...`, `eh3d-studio.station-key` in `localStorage`) stays after signing out, so anyone who can use that browser can copy it; forget it in the card of the stations on the Security page, and an administrator deletes the station in the server |
 | A wrong value sent to the server | names, passwords and addresses are checked before sending, and the server checks them again and refuses a configuration with a key that does not exist |
 
 **What is not defended:** the server does not terminate TLS yet, so on a plain network the token and the passwords travel in clear text; a browser that someone else can use stays signed in until the person closes the tab (until the person signs out, if "remember me" was ticked) or the login ends (12 hours by default). Studio has had no independent review, and the checks of a form are a convenience: only the server is to be trusted.
@@ -191,9 +192,9 @@ How the parts of this repository fit together: who talks to it, what it holds an
 | Interface | What it is | Where |
 |---|---|---|
 | REST API | everything the pages show and change goes through `/api/v1/` of EH3D-SERVER, with the login token as a bearer token | `src/api.ts` |
-| Websocket | `/api/v1/events?token=...` for the live page, with a reconnection that waits longer each time | `src/pages/Monitor.tsx` |
+| Websocket | `/api/v1/events?ticket=...` for the live page, with a reconnection that waits longer each time | `src/pages/Monitor.tsx` |
 | Server-sent events | `/api/v1/events/stream` with a ticket, `Last-Event-ID` and a reconnection that waits longer each time | `src/services/events.ts` |
-| Browser storage | the login token (`sessionStorage`, or `localStorage` with "remember me"), the language, the theme and the refresh, under `eh3d-studio.*` | `src/App.tsx`, `src/tokenstore.ts` |
+| Browser storage | the login token (`sessionStorage`, or `localStorage` with "remember me"; only a note, `eh3d-studio.cookie`, when the login lives in a cookie), the language, the theme, the refresh, the alerts, the summary before a start (`confirm_start`), the last drill format (`drillFormat`) and the key of the station (`station-key`), under `eh3d-studio.*`; the last 8 G-code programs under `eh3d.gcode.*`, removed at sign out | `src/App.tsx`, `src/tokenstore.ts`, `src/stationkey.ts`, `src/jobtools.ts` |
 
 ## ⚙️ Configuration
 
@@ -203,7 +204,7 @@ Studio has no settings file of its own: the server's settings are in its `server
 |---|---|---|---|
 | `studio_dir` | none | a folder | in `server.cfg` of the server: serve the pages of this folder at its root |
 | `EH3D_SERVER` | `http://127.0.0.1:18200` | a URL | while developing (`run.sh`): the server the pages talk to |
-| `eh3d-studio.lang` | the browser's | `en es it de fr pt zh ja bg hr cs da nl et fi el hu ga lv lt mt pl ro sk sl sv no is uk ru sr sq ca gl eu pt-br fr-ca` | the language of the page |
+| `eh3d-studio.lang` | the browser's | `en es it de fr pt zh ja` | the language of the page |
 | `eh3d-studio.theme` | `forge` | `forge paper neon midnight` | the theme of the page |
 | `eh3d-studio.refresh` | 5 | 0, 2, 5, 10, 30 | seconds between two readings of the server (0: only when asked) |
 
@@ -221,7 +222,7 @@ Copy `build/web/` to the CM5 (for example to `/opt/eh3d-studio`), put `studio_di
 
 ## 🧪 Testing
 
-`npm test` runs 908 tests and all pass: the client of the API (the token, the body, the query, the errors, a network that fails, the paths with names that need escaping), the rules of names, passwords and node addresses, what is wrong with a machine, the menu of each role, the machines grouped by station, the counts and the actions of a job, and the 8 languages (every language has every text, the same placeholders everywhere, the two variants only with keys of the source, Chinese and Japanese in their own scripts, none written right to left). `npm run typecheck` and `npm run lint` pass as well. It also reads the examples of the answers that the tests of the server make, so an answer that changes without Studio following fails here. It also tests the time limit of every request (with a clock that is moved by hand), the polling that waits for the last request, the texts against the catalog of the error codes of the server, and the rules for the tokens of the programs. It also tests the safety of the machines of the plugins: the badge of a machine that has only run against a simulator, the interlocks in red, the emergency stop with no question for an operator and the release of a latch for an administrator only (asked twice), the print of a 3D printer that a person starts, and the four switches of the server that are off, against the simulated server and, next to the repository of the server, against its contract. It also tests the page of the settings of the server: the copy of its contract against the file of the server, the groups, the control of each type, the text in the language of the person, the default that can be restored, the range checked before sending, the restart that is needed, the role that may change a setting, the secret that is never shown, the refusals of the server with their text, and a key that nobody described. It also tests that an order that moves a machine is sent once (a double click does not answer the next question), that the second click of a double click does not confirm a start, that an order with no answer and a stop that did not arrive are said as they are, and that nothing starts from a page with old data.
+`npm test` runs 925 tests and all pass: the client of the API (the token, the body, the query, the errors, a network that fails, the paths with names that need escaping), the rules of names, passwords and node addresses, what is wrong with a machine, the menu of each role, the machines grouped by station, the counts and the actions of a job, and the 8 languages (every language has every text, the same placeholders everywhere, the two variants only with keys of the source, Chinese and Japanese in their own scripts, none written right to left). `npm run typecheck` and `npm run lint` pass as well. It also reads the examples of the answers that the tests of the server make, so an answer that changes without Studio following fails here. It also tests the time limit of every request (with a clock that is moved by hand), the polling that waits for the last request, the texts against the catalog of the error codes of the server, and the rules for the tokens of the programs. It also tests the safety of the machines of the plugins: the badge of a machine that has only run against a simulator, the interlocks in red, the emergency stop with no question for an operator and the release of a latch for an administrator only (asked twice), the print of a 3D printer that a person starts, and the four switches of the server that are off, against the simulated server and, next to the repository of the server, against its contract. It also tests the page of the settings of the server: the copy of its contract against the file of the server, the groups, the control of each type, the text in the language of the person, the default that can be restored, the range checked before sending, the restart that is needed, the role that may change a setting, the secret that is never shown, the refusals of the server with their text, and a key that nobody described. It also tests that an order that moves a machine is sent once (a double click does not answer the next question), that the second click of a double click does not confirm a start, that an order with no answer and a stop that did not arrive are said as they are, and that nothing starts from a page with old data.
 
 ## 🏗️ Build & Release
 
@@ -288,7 +289,7 @@ EH3D-STUDIO/
 
 * It has not been used against machines on a bench: no machine of a workshop has been set up through it and no job has run on a real machine from it.
 * The server does not terminate TLS, so the token and the passwords travel in clear text on a plain network.
-* The settings Studio changes are the ones the server gives a route for: those of the security page, and a few of `server.cfg` that wait for a restart of the server; the rest are shown read-only. Without the contract of the server, Studio shows its own copy, read-only. 31 further limits (sizes, counts and times, such as the largest body or the most tasks) can only be lowered: the page accepts a value from the minimum of the range up to the lower of the value in force and the one waiting, says that raising it is done in `server.cfg`, and does not offer the default when it is higher; the refusal `setting_not_stricter` (`422`) has its sentence in eight languages.
+* The settings Studio changes are the ones the server gives a route for: those of the security page, and a few of `server.cfg` that wait for a restart of the server; the rest are shown read-only. Without the contract of the server, Studio shows its own copy, read-only. 32 further limits (sizes, counts and times, such as the largest body or the most tasks) can only be lowered: the page accepts a value from the minimum of the range up to the lower of the value in force and the one waiting, says that raising it is done in `server.cfg`, and does not offer the default when it is higher; the refusal `setting_not_stricter` (`422`) has its sentence in eight languages.
 * Only the owner has looked at the pages; the texts of the languages other than English have not been read by native speakers.
 * There is no page of the viewer of a job (the plan of the holes) yet.
 * The pages of the common services have only run against a stand-in of the server; the routes they now use for the design run, the audit, the keys, the changes of the policy and the quota are written from the contract of EH3D-SERVER and have not been tried against a running server. The design run needs the server set up for it (it answers 501 otherwise) and has not been tried with the real design program.

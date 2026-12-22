@@ -24,7 +24,7 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**Verificação de honestidade - o que corre hoje:** uma aplicação web em React e TypeScript que entra no EH3D-SERVER e mostra e altera o que ele guarda: as máquinas com a sua estação, o seu nó e os ficheiros de configuração, os trabalhos, os utilizadores e os tokens, os eventos em direto. O cliente da API, as regras dos formulários, o menu por perfil e os 8 idiomas estão cobertos por 908 testes, e as páginas foram vistas num navegador contra um servidor local com máquinas simuladas. **Não foi usada com máquinas numa bancada**, e o servidor ainda não termina TLS.
+**Verificação de honestidade - o que corre hoje:** uma aplicação web em React e TypeScript que entra no EH3D-SERVER e mostra e altera o que ele guarda: as máquinas com a sua estação, o seu nó e os ficheiros de configuração, os trabalhos, os utilizadores e os tokens, os eventos em direto. O cliente da API, as regras dos formulários, o menu por perfil e os 8 idiomas estão cobertos por 925 testes, e as páginas foram vistas num navegador contra um servidor local com máquinas simuladas. **Não foi usada com máquinas numa bancada**, e o servidor ainda não termina TLS.
 
 ---
 
@@ -36,7 +36,7 @@ GPL-3.0-or-later - see LICENSE
 |---|---|
 | Versão | `0.3.2` |
 | Maturidade | Funcional |
-| Testes | 908 testes (`npm test`) |
+| Testes | 925 testes (`npm test`) |
 | Tecnologias | React 19, TypeScript, Vite |
 | Em hardware real | Não com máquinas numa bancada: vista num navegador contra um servidor local com máquinas simuladas |
 
@@ -51,7 +51,7 @@ Cada linha é uma parte deste repositório e a luz diz até onde chega hoje. É 
 | Área | Estado | O que significa aqui |
 |---|---|---|
 | Software | 🟡 | A aplicação compila sem avisos (tipos, lint, compilação) e é servida pelo servidor na raiz do seu endereço; já correu num navegador contra um servidor local. |
-| Testes | 🟡 | Passam 908 testes (`npm test`): o cliente da API com os seus erros, as regras de nomes, palavras-passe e endereços, o menu por perfil, a frota por estação, as ações de um trabalho, os 8 idiomas e o cliente perante um servidor simulado que cai, recusa, não diz nada, faz caducar a sessão ou falha ao acaso. |
+| Testes | 🟡 | Passam 925 testes (`npm test`): o cliente da API com os seus erros, as regras de nomes, palavras-passe e endereços, o menu por perfil, a frota por estação, as ações de um trabalho, os 8 idiomas e o cliente perante um servidor simulado que cai, recusa, não diz nada, faz caducar a sessão ou falha ao acaso. |
 | Páginas | 🟡 | Resumo, máquinas por estação, trabalhos, eventos em direto, máquinas, utilizadores e tokens, servidor, conta, preferências e acerca de estão escritos; os trabalhos e as máquinas gerem-se com a API real do servidor. Nenhuma página foi experimentada por alguém que não seja o autor. |
 | Serviços comuns | 🟠 | Projetos, máquinas e trabalhos, segurança e relatórios de projeto estão escritos e testados contra um substituto do servidor; não contra o EH3D-SERVER em funcionamento nem no CM5. |
 | Idiomas | 🟡 | 8 idiomas em cada texto, incluindo as recusas do servidor; os textos são lidos por um teste, mas só o inglês e algumas frases dos outros foram lidos por uma pessoa. |
@@ -138,7 +138,7 @@ Como as partes deste repositório se encaixam: quem fala com ele, o que contém 
   <img src="images/screenshots/server.png" alt="server" width="100%">
 </p>
 
-<p align="center"><em>As definições do servidor, como referência.</em></p>
+<p align="center"><em>As definições do servidor, desenhadas a partir do seu contrato: um administrador altera as que o servidor deixa um cliente alterar.</em></p>
 
 <p align="center">
   <img src="images/screenshots/updates.png" alt="updates" width="100%">
@@ -182,6 +182,7 @@ Como as partes deste repositório se encaixam: quem fala com ele, o que contém 
 | Alguém que não entrou | toda a página precisa de uma entrada; o servidor recusa todo o pedido sem um token válido (`401`), e cinco palavras-passe erradas bloqueiam o nome durante um tempo |
 | Uma pessoa que faz mais do que o seu perfil permite | o menu e os botões seguem o perfil, e o servidor volta a verificar o perfil em cada pedido |
 | Um token lido por outra pessoa | o token de um programa é mostrado uma vez, o de um nó nunca mais; o token de sessão vive só no navegador da pessoa (em `sessionStorage`, pelo que desaparece ao fechar o separador; em `localStorage` apenas se a pessoa marcar «Lembrar-me» ao iniciar sessão) e vai só para o servidor de onde a página veio; se o servidor tiver `auth_remember_cookie` ativo, «Lembrar-me» não deixa token nenhum na página: vive num cookie HttpOnly que nenhum script consegue ler |
+| Uma chave de posto retirada de um navegador | a chave do posto (`eh3dst_...`, `eh3d-studio.station-key` em `localStorage`) mantém-se depois de terminar a sessão, pelo que quem puder usar esse navegador pode copiá-la; esquece-se no cartão dos postos da página de Segurança, e um administrador apaga o posto no servidor |
 | Um valor errado enviado ao servidor | os nomes, palavras-passe e endereços são verificados antes de enviar, e o servidor volta a verificá-los e recusa uma configuração com uma chave que não existe |
 
 **O que não está defendido:** o servidor ainda não termina TLS, por isso numa rede sem cifra o token e as palavras-passe viajam em claro; um navegador que outra pessoa possa usar continua com a sessão aberta até a pessoa fechar o separador (até sair, se «Lembrar-me» estava marcado) ou a sessão terminar (12 horas por omissão). O Studio não teve revisão independente, e as verificações de um formulário são uma comodidade: só o servidor merece confiança.
@@ -191,9 +192,9 @@ Como as partes deste repositório se encaixam: quem fala com ele, o que contém 
 | Interface | O que é | Onde |
 |---|---|---|
 | API REST | tudo o que as páginas mostram e alteram passa por `/api/v1/` do EH3D-SERVER, com o token de sessão como token portador | `src/api.ts` |
-| Websocket | `/api/v1/events?token=...` para a página em direto, com uma religação que espera mais de cada vez | `src/pages/Monitor.tsx` |
+| Websocket | `/api/v1/events?ticket=...` para a página em direto, com uma religação que espera mais de cada vez | `src/pages/Monitor.tsx` |
 | Eventos do servidor | `/api/v1/events/stream` com bilhete, `Last-Event-ID` e uma religação que espera mais de cada vez | `src/services/events.ts` |
-| Armazenamento do navegador | o token de sessão (`sessionStorage`, ou `localStorage` com «Lembrar-me»), o idioma, o tema e a atualização, sob `eh3d-studio.*` | `src/App.tsx`, `src/tokenstore.ts` |
+| Armazenamento do navegador | o token de sessão (`sessionStorage`, ou `localStorage` com «Lembrar-me»; só uma nota, `eh3d-studio.cookie`, quando a sessão está num cookie), o idioma, o tema, a atualização, os avisos, o resumo antes de iniciar (`confirm_start`), o último formato de furação (`drillFormat`) e a chave do posto (`station-key`), sob `eh3d-studio.*`; os últimos 8 programas G-code sob `eh3d.gcode.*`, apagados ao terminar a sessão | `src/App.tsx`, `src/tokenstore.ts`, `src/stationkey.ts`, `src/jobtools.ts` |
 
 ## ⚙️ Configuração
 
@@ -203,7 +204,7 @@ O Studio não tem ficheiro de definições próprio: as definições do servidor
 |---|---|---|---|
 | `studio_dir` | none | a folder | no `server.cfg` do servidor: serve as páginas desta pasta na sua raiz |
 | `EH3D_SERVER` | `http://127.0.0.1:18200` | a URL | em desenvolvimento (`run.sh`): o servidor com que as páginas falam |
-| `eh3d-studio.lang` | the browser's | `en es it de fr pt zh ja bg hr cs da nl et fi el hu ga lv lt mt pl ro sk sl sv no is uk ru sr sq ca gl eu pt-br fr-ca` | o idioma da página |
+| `eh3d-studio.lang` | the browser's | `en es it de fr pt zh ja` | o idioma da página |
 | `eh3d-studio.theme` | `forge` | `forge paper neon midnight` | o tema da página |
 | `eh3d-studio.refresh` | 5 | 0, 2, 5, 10, 30 | segundos entre duas leituras do servidor (0: só quando se pede) |
 
@@ -221,7 +222,7 @@ Copie `build/web/` para a CM5 (por exemplo para `/opt/eh3d-studio`), ponha `stud
 
 ## 🧪 Testes
 
-`npm test` executa 908 testes e passam todos: o cliente da API (o token, o corpo, a consulta, os erros, uma rede que falha, os caminhos com nomes que precisam de escape), as regras de nomes, palavras-passe e endereços de nó, o que está errado numa máquina, o menu de cada perfil, as máquinas agrupadas por estação, as contagens e as ações de um trabalho, e os 8 idiomas (cada idioma tem todos os textos, os mesmos marcadores em todo o lado, as duas variantes só com chaves da fonte, chinês e japonês na sua escrita, nenhum escrito da direita para a esquerda). `npm run typecheck` e `npm run lint` também passam. Também lê os exemplos de respostas que os testes do servidor produzem, de modo que uma resposta que muda sem que o Studio a acompanhe falha aqui. Também testa o tempo máximo de cada pedido (com um relógio movido à mão), a consulta que espera pelo último pedido, os textos contra o catálogo de códigos de erro do servidor e as regras dos tokens dos programas. Também testa a segurança das máquinas dos plugins: o distintivo de uma máquina que só correu contra um simulador, os bloqueios a vermelho, a paragem de emergência sem pergunta para um operador e a libertação de um bloqueio só para um administrador (pedida duas vezes), a impressão de uma impressora 3D que uma pessoa inicia e os quatro interruptores do servidor que estão desligados, contra o servidor simulado e, ao lado do repositório do servidor, contra o seu contrato. Também testa o ecrã das definições do servidor: a cópia do seu contrato face ao ficheiro do servidor, os grupos, o controlo de cada tipo, o texto no idioma da pessoa, o valor por omissão que se pode repor, o intervalo verificado antes de enviar, o reinício necessário, o papel que pode alterar uma definição, o segredo que nunca é mostrado, as recusas do servidor com o seu texto e uma chave que ninguém descreveu. Testa também que uma ordem que move uma máquina é enviada uma só vez (um duplo clique não responde à pergunta seguinte), que o segundo clique de um duplo clique não confirma um arranque, que uma ordem sem resposta e uma paragem que não chegou são ditas tal como são e que nada arranca a partir de uma página com dados antigos.
+`npm test` executa 925 testes e passam todos: o cliente da API (o token, o corpo, a consulta, os erros, uma rede que falha, os caminhos com nomes que precisam de escape), as regras de nomes, palavras-passe e endereços de nó, o que está errado numa máquina, o menu de cada perfil, as máquinas agrupadas por estação, as contagens e as ações de um trabalho, e os 8 idiomas (cada idioma tem todos os textos, os mesmos marcadores em todo o lado, as duas variantes só com chaves da fonte, chinês e japonês na sua escrita, nenhum escrito da direita para a esquerda). `npm run typecheck` e `npm run lint` também passam. Também lê os exemplos de respostas que os testes do servidor produzem, de modo que uma resposta que muda sem que o Studio a acompanhe falha aqui. Também testa o tempo máximo de cada pedido (com um relógio movido à mão), a consulta que espera pelo último pedido, os textos contra o catálogo de códigos de erro do servidor e as regras dos tokens dos programas. Também testa a segurança das máquinas dos plugins: o distintivo de uma máquina que só correu contra um simulador, os bloqueios a vermelho, a paragem de emergência sem pergunta para um operador e a libertação de um bloqueio só para um administrador (pedida duas vezes), a impressão de uma impressora 3D que uma pessoa inicia e os quatro interruptores do servidor que estão desligados, contra o servidor simulado e, ao lado do repositório do servidor, contra o seu contrato. Também testa o ecrã das definições do servidor: a cópia do seu contrato face ao ficheiro do servidor, os grupos, o controlo de cada tipo, o texto no idioma da pessoa, o valor por omissão que se pode repor, o intervalo verificado antes de enviar, o reinício necessário, o papel que pode alterar uma definição, o segredo que nunca é mostrado, as recusas do servidor com o seu texto e uma chave que ninguém descreveu. Testa também que uma ordem que move uma máquina é enviada uma só vez (um duplo clique não responde à pergunta seguinte), que o segundo clique de um duplo clique não confirma um arranque, que uma ordem sem resposta e uma paragem que não chegou são ditas tal como são e que nada arranca a partir de uma página com dados antigos.
 
 ## 🏗️ Compilação e publicação
 
@@ -288,7 +289,7 @@ EH3D-STUDIO/
 
 * Não foi usada com máquinas numa bancada: nenhuma máquina de uma oficina foi configurada por ela e nenhum trabalho correu a partir dela numa máquina real.
 * O servidor não termina TLS, por isso o token e as palavras-passe viajam em claro numa rede sem cifra.
-* O Studio altera as definições para as quais o servidor oferece uma rota: as da página de segurança e algumas de `server.cfg` que esperam por um reinício do servidor; as restantes são mostradas só para leitura. Sem o contrato do servidor, o Studio mostra a sua própria cópia, só para leitura. Outros 31 limites (tamanhos, quantidades e tempos, como o corpo maior ou o máximo de tarefas) só se podem baixar: a página aceita um valor desde o mínimo do intervalo até ao menor entre o valor em vigor e o que está à espera, diz que subi-lo se faz em `server.cfg` e não oferece o valor por omissão se for mais alto; a recusa `setting_not_stricter` (`422`) tem a sua frase em oito idiomas.
+* O Studio altera as definições para as quais o servidor oferece uma rota: as da página de segurança e algumas de `server.cfg` que esperam por um reinício do servidor; as restantes são mostradas só para leitura. Sem o contrato do servidor, o Studio mostra a sua própria cópia, só para leitura. Outros 32 limites (tamanhos, quantidades e tempos, como o corpo maior ou o máximo de tarefas) só se podem baixar: a página aceita um valor desde o mínimo do intervalo até ao menor entre o valor em vigor e o que está à espera, diz que subi-lo se faz em `server.cfg` e não oferece o valor por omissão se for mais alto; a recusa `setting_not_stricter` (`422`) tem a sua frase em oito idiomas.
 * Só o dono olhou para as páginas; os textos dos idiomas que não o inglês não foram lidos por falantes nativos.
 * Ainda não há página do visor de um trabalho (a planta dos furos).
 * As páginas dos serviços comuns só correram contra um substituto do servidor; as rotas que agora usam para a execução do projeto, a auditoria, as chaves, as alterações da política e a quota foram escritas a partir do contrato do EH3D-SERVER e não foram experimentadas contra um servidor em funcionamento. A execução do projeto precisa de um servidor preparado para isso (senão responde 501) e não foi experimentada com o programa de projeto real.

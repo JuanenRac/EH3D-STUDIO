@@ -24,7 +24,7 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**Ehrlichkeitscheck - was heute läuft:** eine Webanwendung in React und TypeScript, die sich bei EH3D-SERVER anmeldet und zeigt und ändert, was dieser enthält: die Maschinen mit Station, Knoten und Konfigurationsdateien, die Aufträge, die Benutzer und die Tokens, die Live-Ereignisse. Der Client der API, die Regeln der Formulare, das Menü je Rolle und die 8 Sprachen sind durch 908 Tests abgedeckt, und die Seiten wurden in einem Browser gegen einen lokalen Server mit simulierten Maschinen angesehen. **Sie wurde nicht mit Maschinen auf einem Prüfstand benutzt**, und der Server beendet TLS noch nicht.
+**Ehrlichkeitscheck - was heute läuft:** eine Webanwendung in React und TypeScript, die sich bei EH3D-SERVER anmeldet und zeigt und ändert, was dieser enthält: die Maschinen mit Station, Knoten und Konfigurationsdateien, die Aufträge, die Benutzer und die Tokens, die Live-Ereignisse. Der Client der API, die Regeln der Formulare, das Menü je Rolle und die 8 Sprachen sind durch 925 Tests abgedeckt, und die Seiten wurden in einem Browser gegen einen lokalen Server mit simulierten Maschinen angesehen. **Sie wurde nicht mit Maschinen auf einem Prüfstand benutzt**, und der Server beendet TLS noch nicht.
 
 ---
 
@@ -36,7 +36,7 @@ GPL-3.0-or-later - see LICENSE
 |---|---|
 | Version | `0.3.2` |
 | Reifegrad | Funktionsfähig |
-| Tests | 908 Tests (`npm test`) |
+| Tests | 925 Tests (`npm test`) |
 | Technologie-Stack | React 19, TypeScript, Vite |
 | Auf echter Hardware | Nicht mit Maschinen auf einem Prüfstand: im Browser gegen einen lokalen Server mit simulierten Maschinen angesehen |
 
@@ -51,7 +51,7 @@ Jede Zeile ist ein Teil dieses Repositorys, und die Ampel sagt, wie weit er heut
 | Bereich | Stand | Was das hier bedeutet |
 |---|---|---|
 | Software | 🟡 | Die Anwendung baut ohne Warnungen (Typen, Lint, Build) und wird vom Server an der Wurzel seiner Adresse ausgeliefert; sie lief in einem Browser gegen einen lokalen Server. |
-| Tests | 🟡 | 908 Tests bestehen (`npm test`): der Client der API mit seinen Fehlern, die Regeln für Namen, Passwörter und Adressen, das Menü je Rolle, die Flotte je Station, die Aktionen eines Auftrags, die 8 Sprachen und der Client gegen einen simulierten Server, der ausfällt, ablehnt, schweigt, die Anmeldung ablaufen lässt oder zufällig ausfällt. |
+| Tests | 🟡 | 925 Tests bestehen (`npm test`): der Client der API mit seinen Fehlern, die Regeln für Namen, Passwörter und Adressen, das Menü je Rolle, die Flotte je Station, die Aktionen eines Auftrags, die 8 Sprachen und der Client gegen einen simulierten Server, der ausfällt, ablehnt, schweigt, die Anmeldung ablaufen lässt oder zufällig ausfällt. |
 | Seiten | 🟡 | Übersicht, Maschinen je Station, Aufträge, Live-Ereignisse, Maschinen, Benutzer und Tokens, Server, Konto, Einstellungen und Info sind geschrieben; Aufträge und Maschinen werden gegen die echte API des Servers verwaltet. Keine Seite wurde von jemand anderem als dem Autor erprobt. |
 | Gemeinsame Dienste | 🟠 | Projekte, Maschinen und Aufträge, Sicherheit und Entwurfsberichte sind geschrieben und gegen einen Server-Ersatz getestet; nicht gegen einen laufenden EH3D-SERVER oder auf dem CM5. |
 | Sprachen | 🟡 | 8 Sprachen in jedem Text, auch in den Ablehnungen des Servers; die Texte liest ein Test, aber nur Englisch und wenige Sätze der anderen hat ein Mensch gelesen. |
@@ -138,7 +138,7 @@ Wie die Teile dieses Repositorys zusammenpassen: wer mit ihm spricht, was es ent
   <img src="images/screenshots/server.png" alt="server" width="100%">
 </p>
 
-<p align="center"><em>Die Einstellungen des Servers als Referenz.</em></p>
+<p align="center"><em>Die Einstellungen des Servers, aus seinem Vertrag erzeugt: Ein Administrator ändert diejenigen, die der Server einen Client ändern lässt.</em></p>
 
 <p align="center">
   <img src="images/screenshots/updates.png" alt="updates" width="100%">
@@ -182,6 +182,7 @@ Wie die Teile dieses Repositorys zusammenpassen: wer mit ihm spricht, was es ent
 | Jemand, der nicht angemeldet ist | jede Seite braucht eine Anmeldung; der Server lehnt jede Anfrage ohne gültiges Token ab (`401`), und fünf falsche Passwörter sperren den Namen eine Weile |
 | Eine Person, die mehr tut, als ihre Rolle erlaubt | Menü und Knöpfe folgen der Rolle, und der Server prüft die Rolle bei jeder Anfrage erneut |
 | Ein von jemand anderem gelesenes Token | das Token eines Programms wird einmal gezeigt, das eines Knotens nie wieder; das Anmelde-Token lebt nur im Browser der Person (in `sessionStorage`, es verschwindet also beim Schließen des Tabs; in `localStorage` nur, wenn die Person bei der Anmeldung „Angemeldet bleiben“ ankreuzt) und geht nur an den Server, von dem die Seite kam; ist `auth_remember_cookie` im Server eingeschaltet, bleibt bei „Angemeldet bleiben“ gar kein Token in der Seite: Er liegt in einem HttpOnly-Cookie, das kein Skript lesen kann |
+| Ein aus einem Browser entnommener Stationsschlüssel | der Schlüssel der Station (`eh3dst_...`, `eh3d-studio.station-key` in `localStorage`) bleibt nach dem Abmelden erhalten, wer diesen Browser benutzen kann, kann ihn also kopieren; man vergisst ihn in der Karte der Stationen auf der Sicherheitsseite, und ein Administrator löscht die Station im Server |
 | Ein falscher Wert an den Server | Namen, Passwörter und Adressen werden vor dem Senden geprüft, und der Server prüft sie erneut und lehnt eine Konfiguration mit einem unbekannten Schlüssel ab |
 
 **Was nicht abgesichert ist:** der Server beendet TLS noch nicht, daher laufen in einem unverschlüsselten Netz Token und Passwörter im Klartext; ein Browser, den jemand anderes benutzen kann, bleibt angemeldet, bis die Person den Tab schließt (bei „Angemeldet bleiben“, bis sie sich abmeldet) oder die Anmeldung abläuft (standardmäßig 12 Stunden). Studio hatte keine unabhängige Prüfung, und die Prüfungen eines Formulars sind eine Bequemlichkeit: Vertrauen darf man nur dem Server.
@@ -191,9 +192,9 @@ Wie die Teile dieses Repositorys zusammenpassen: wer mit ihm spricht, was es ent
 | Schnittstelle | Was es ist | Wo |
 |---|---|---|
 | REST-API | alles, was die Seiten zeigen und ändern, läuft über `/api/v1/` von EH3D-SERVER, mit dem Anmelde-Token als Bearer-Token | `src/api.ts` |
-| Websocket | `/api/v1/events?token=...` für die Live-Seite, mit einer Wiederverbindung, die jedes Mal länger wartet | `src/pages/Monitor.tsx` |
+| Websocket | `/api/v1/events?ticket=...` für die Live-Seite, mit einer Wiederverbindung, die jedes Mal länger wartet | `src/pages/Monitor.tsx` |
 | Server-Ereignisse | `/api/v1/events/stream` mit Ticket, `Last-Event-ID` und einer Wiederverbindung, die jedes Mal länger wartet | `src/services/events.ts` |
-| Browser-Speicher | das Anmelde-Token (`sessionStorage`, oder `localStorage` bei „Angemeldet bleiben“), die Sprache, das Thema und die Aktualisierung unter `eh3d-studio.*` | `src/App.tsx`, `src/tokenstore.ts` |
+| Browser-Speicher | das Anmelde-Token (`sessionStorage`, oder `localStorage` bei „Angemeldet bleiben“; nur eine Notiz, `eh3d-studio.cookie`, wenn die Anmeldung in einem Cookie liegt), die Sprache, das Thema, die Aktualisierung, die Hinweise, die Übersicht vor dem Start (`confirm_start`), das zuletzt gewählte Bohrformat (`drillFormat`) und der Schlüssel der Station (`station-key`) unter `eh3d-studio.*`; die letzten 8 G-Code-Programme unter `eh3d.gcode.*`, beim Abmelden gelöscht | `src/App.tsx`, `src/tokenstore.ts`, `src/stationkey.ts`, `src/jobtools.ts` |
 
 ## ⚙️ Konfiguration
 
@@ -203,7 +204,7 @@ Studio hat keine eigene Einstellungsdatei: die Einstellungen des Servers stehen 
 |---|---|---|---|
 | `studio_dir` | none | a folder | in der `server.cfg` des Servers: die Seiten dieses Ordners an seiner Wurzel ausliefern |
 | `EH3D_SERVER` | `http://127.0.0.1:18200` | a URL | bei der Entwicklung (`run.sh`): der Server, mit dem die Seiten sprechen |
-| `eh3d-studio.lang` | the browser's | `en es it de fr pt zh ja bg hr cs da nl et fi el hu ga lv lt mt pl ro sk sl sv no is uk ru sr sq ca gl eu pt-br fr-ca` | die Sprache der Seite |
+| `eh3d-studio.lang` | the browser's | `en es it de fr pt zh ja` | die Sprache der Seite |
 | `eh3d-studio.theme` | `forge` | `forge paper neon midnight` | das Thema der Seite |
 | `eh3d-studio.refresh` | 5 | 0, 2, 5, 10, 30 | Sekunden zwischen zwei Abfragen des Servers (0: nur auf Anforderung) |
 
@@ -221,7 +222,7 @@ Kopieren Sie `build/web/` auf die CM5 (zum Beispiel nach `/opt/eh3d-studio`), tr
 
 ## 🧪 Tests
 
-`npm test` führt 908 Tests aus und alle bestehen: der Client der API (das Token, der Rumpf, die Abfrage, die Fehler, ein ausfallendes Netz, die Pfade mit zu maskierenden Namen), die Regeln für Namen, Passwörter und Knotenadressen, was an einer Maschine falsch ist, das Menü jeder Rolle, die nach Station gruppierten Maschinen, die Zählungen und Aktionen eines Auftrags und die 8 Sprachen (jede Sprache hat jeden Text, überall dieselben Platzhalter, die beiden Varianten nur mit Schlüsseln der Quelle, Chinesisch und Japanisch in ihrer Schrift, keine von rechts nach links geschrieben). `npm run typecheck` und `npm run lint` bestehen ebenfalls. Es liest auch die Beispiele der Antworten, die die Tests des Servers erzeugen; eine Antwort, die sich ändert, ohne dass Studio folgt, schlägt hier fehl. Außerdem werden die Zeitgrenze jeder Anfrage (mit einer von Hand gestellten Uhr), die Abfrage, die auf die letzte Anfrage wartet, die Texte gegen den Katalog der Fehlercodes des Servers und die Regeln für die Programm-Tokens getestet. Außerdem wird die Sicherheit der Maschinen der Plugins getestet: das Abzeichen einer Maschine, die nur gegen einen Simulator gelaufen ist, die Verriegelungen in Rot, der Not-Halt ohne Rückfrage für eine Bedienerin oder einen Bediener und das Lösen einer Verriegelung nur für Administratoren (mit doppelter Bestätigung), der Druck eines 3D-Druckers, den eine Person startet, und die vier ausgeschalteten Schalter des Servers, gegen den simulierten Server und, neben dem Repository des Servers, gegen dessen Vertrag. Sie prüft auch die Seite der Server-Einstellungen: die Kopie ihres Vertrags gegen die Datei des Servers, die Gruppen, das Bedienelement jedes Typs, den Text in der Sprache der Person, den Standardwert, der wiederhergestellt werden kann, den vor dem Senden geprüften Bereich, den nötigen Neustart, die Rolle, die eine Einstellung ändern darf, das Geheimnis, das nie angezeigt wird, die Ablehnungen des Servers mit ihrem Text und einen Schlüssel, den niemand beschrieben hat. Geprüft wird auch, dass ein Befehl, der eine Maschine bewegt, nur einmal gesendet wird (ein Doppelklick beantwortet nicht die nächste Frage), dass der zweite Klick eines Doppelklicks keinen Start bestätigt, dass ein Befehl ohne Antwort und ein nicht angekommener Stopp als solche gemeldet werden und dass von einer Seite mit veralteten Daten nichts startet.
+`npm test` führt 925 Tests aus und alle bestehen: der Client der API (das Token, der Rumpf, die Abfrage, die Fehler, ein ausfallendes Netz, die Pfade mit zu maskierenden Namen), die Regeln für Namen, Passwörter und Knotenadressen, was an einer Maschine falsch ist, das Menü jeder Rolle, die nach Station gruppierten Maschinen, die Zählungen und Aktionen eines Auftrags und die 8 Sprachen (jede Sprache hat jeden Text, überall dieselben Platzhalter, die beiden Varianten nur mit Schlüsseln der Quelle, Chinesisch und Japanisch in ihrer Schrift, keine von rechts nach links geschrieben). `npm run typecheck` und `npm run lint` bestehen ebenfalls. Es liest auch die Beispiele der Antworten, die die Tests des Servers erzeugen; eine Antwort, die sich ändert, ohne dass Studio folgt, schlägt hier fehl. Außerdem werden die Zeitgrenze jeder Anfrage (mit einer von Hand gestellten Uhr), die Abfrage, die auf die letzte Anfrage wartet, die Texte gegen den Katalog der Fehlercodes des Servers und die Regeln für die Programm-Tokens getestet. Außerdem wird die Sicherheit der Maschinen der Plugins getestet: das Abzeichen einer Maschine, die nur gegen einen Simulator gelaufen ist, die Verriegelungen in Rot, der Not-Halt ohne Rückfrage für eine Bedienerin oder einen Bediener und das Lösen einer Verriegelung nur für Administratoren (mit doppelter Bestätigung), der Druck eines 3D-Druckers, den eine Person startet, und die vier ausgeschalteten Schalter des Servers, gegen den simulierten Server und, neben dem Repository des Servers, gegen dessen Vertrag. Sie prüft auch die Seite der Server-Einstellungen: die Kopie ihres Vertrags gegen die Datei des Servers, die Gruppen, das Bedienelement jedes Typs, den Text in der Sprache der Person, den Standardwert, der wiederhergestellt werden kann, den vor dem Senden geprüften Bereich, den nötigen Neustart, die Rolle, die eine Einstellung ändern darf, das Geheimnis, das nie angezeigt wird, die Ablehnungen des Servers mit ihrem Text und einen Schlüssel, den niemand beschrieben hat. Geprüft wird auch, dass ein Befehl, der eine Maschine bewegt, nur einmal gesendet wird (ein Doppelklick beantwortet nicht die nächste Frage), dass der zweite Klick eines Doppelklicks keinen Start bestätigt, dass ein Befehl ohne Antwort und ein nicht angekommener Stopp als solche gemeldet werden und dass von einer Seite mit veralteten Daten nichts startet.
 
 ## 🏗️ Build und Veröffentlichung
 
@@ -288,7 +289,7 @@ EH3D-STUDIO/
 
 * Sie wurde nicht mit Maschinen auf einem Prüfstand benutzt: keine Maschine einer Werkstatt wurde über sie eingerichtet und kein Auftrag lief von ihr aus auf einer echten Maschine.
 * Der Server beendet TLS nicht, daher laufen Token und Passwörter in einem unverschlüsselten Netz im Klartext.
-* Studio ändert die Einstellungen, für die der Server eine Route anbietet: die der Sicherheitsseite und einige aus `server.cfg`, die auf einen Neustart des Servers warten; die übrigen werden nur angezeigt. Ohne den Vertrag des Servers zeigt Studio seine eigene Kopie, nur lesend. Weitere 31 Grenzwerte (Größen, Anzahlen und Zeiten, etwa der größte Rumpf oder die meisten Aufgaben) lassen sich nur senken: Die Seite nimmt einen Wert vom Minimum des Bereichs bis zum kleineren aus dem geltenden und dem wartenden Wert an, sagt, dass das Erhöhen in `server.cfg` geschieht, und bietet den Standardwert nicht an, wenn er höher ist; die Ablehnung `setting_not_stricter` (`422`) hat ihren Satz in acht Sprachen.
+* Studio ändert die Einstellungen, für die der Server eine Route anbietet: die der Sicherheitsseite und einige aus `server.cfg`, die auf einen Neustart des Servers warten; die übrigen werden nur angezeigt. Ohne den Vertrag des Servers zeigt Studio seine eigene Kopie, nur lesend. Weitere 32 Grenzwerte (Größen, Anzahlen und Zeiten, etwa der größte Rumpf oder die meisten Aufgaben) lassen sich nur senken: Die Seite nimmt einen Wert vom Minimum des Bereichs bis zum kleineren aus dem geltenden und dem wartenden Wert an, sagt, dass das Erhöhen in `server.cfg` geschieht, und bietet den Standardwert nicht an, wenn er höher ist; die Ablehnung `setting_not_stricter` (`422`) hat ihren Satz in acht Sprachen.
 * Nur der Besitzer hat die Seiten angesehen; die Texte der Sprachen außer Englisch wurden nicht von Muttersprachlern gelesen.
 * Es gibt noch keine Seite für die Ansicht eines Auftrags (den Plan der Löcher).
 * Die Seiten der gemeinsamen Dienste liefen nur gegen einen Server-Ersatz; die Routen, die sie jetzt für den Entwurfslauf, das Audit, die Schlüssel, die Änderungen der Richtlinie und das Kontingent nutzen, sind nach dem Vertrag von EH3D-SERVER geschrieben und wurden nicht gegen einen laufenden Server erprobt. Der Entwurfslauf braucht einen dafür eingerichteten Server (sonst antwortet er 501) und wurde nicht mit dem echten Entwurfsprogramm erprobt.
