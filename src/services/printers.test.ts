@@ -50,13 +50,13 @@ const raw = (id: string, extra: Record<string, unknown> = {}) => ({ id, name: `P
 const printer = (id: string, extra: Record<string, unknown> = {}): Printer => parsePrinter(raw(id, extra)) as Printer;
 
 describe("the client of the printers", () => {
-  it("only ever reads: one GET, whatever is asked of it (the list, the plain words and the history are all reads)", async () => {
+  it("only ever reads: one GET, whatever is asked of it (the list, the plain words, the voice and the history are all reads)", async () => {
     const s = fakeServer({ "GET /printers": () => ({ schema: SCHEMA, printers: [raw("a")] }) });
     const client = new PrinterClient(new ServiceHttp(() => "t", s.fetcher));
     for (let i = 0; i < 3; i++) expect((await client.list())[0].id).toBe("a");
     expect(s.calls.map((c) => `${c.method} ${c.path}`)).toEqual(["GET /printers", "GET /printers", "GET /printers"]);
     expect(s.calls.every((c) => c.body === undefined)).toBe(true);
-    expect(Object.keys(client).filter((k) => typeof (client as unknown as Record<string, unknown>)[k] === "function")).toEqual(["list", "access", "history"]);
+    expect(Object.keys(client).filter((k) => typeof (client as unknown as Record<string, unknown>)[k] === "function")).toEqual(["list", "access", "voice", "history"]);
   });
 
   it("reads the printers of the simulated server", async () => {
