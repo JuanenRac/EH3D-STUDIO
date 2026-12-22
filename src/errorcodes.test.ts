@@ -13,7 +13,7 @@ import { ApiError } from "./api";
 /** The codes of the server that the pages meet when a machine, a project, a catalog or the inspection of the drill head refuses a request. */
 const MACHINE_AND_STORE_CODES = [
   "bad_app", "bad_board", "bad_catalog", "bad_container", "bad_dcf", "bad_hole", "bad_ncd", "bad_path", "bad_picture", "bad_plugin_request", "bad_profile", "bad_samples", "bad_sorting",
-  "bad_tool", "both_sources", "catalog_readonly", "no_hole", "not_locked", "plugin_failed", "too_many_holes", "unknown_catalog", "unknown_file", "unknown_item", "unknown_plugin",
+  "bad_tool", "both_sources", "catalog_readonly", "no_hole", "not_locked", "plugin_failed", "project_folder_off", "project_folder_unreadable", "too_many_holes", "unknown_catalog", "unknown_file", "unknown_item", "unknown_plugin",
   "unknown_tool", "unknown_version",
 ];
 

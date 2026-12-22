@@ -57,7 +57,7 @@ import type { TextKey } from "../i18n";
 const TABS = ["queue", "machines", "pcb", "laser", "cad", "nodes", "printers", "sharing", "live", "atc", "notices"] as const;
 const TAB_TEXT: Record<(typeof TABS)[number], TextKey> = { queue: "nav_jobs", machines: "ov_machines", pcb: "st_tab_pcb", laser: "st_tab_laser", cad: "st_tab_cad", nodes: "pnp_tab", printers: "pr_tab", sharing: "sw_tab", live: "nav_live", atc: "atc_title", notices: "wk_tab_notices" };
 const AUTH_TEXT: Record<"waiting" | "authorized" | "stale", TextKey> = { waiting: "wk_auth_waiting", authorized: "wk_auth_done", stale: "wk_auth_stale" };
-const STATE_TEXT: Record<WorkState, TextKey> = { queued: "wk_st_queued", running: "job_running", paused: "wk_st_paused", done: "job_done", failed: "job_failed", cancelled: "job_cancelled" };
+const STATE_TEXT: Record<WorkState, TextKey> = { queued: "wk_st_queued", running: "job_running", paused: "wk_st_paused", stopping: "wk_st_stopping", done: "job_done", failed: "job_failed", cancelled: "job_cancelled" };
 type Tab = (typeof TABS)[number];
 const FAMILIES = ["", "job", "machine", "project", "catalog", "notification"];
 
@@ -366,7 +366,7 @@ function QueueCard({ jobs, machines, reload }: { jobs: WorkJobSummary[] | null; 
                     {j.state === "queued" && j.toolpath_sha256 ? <small className="muted" title={j.toolpath_sha256}> {shortHash(j.toolpath_sha256)}</small> : null}
                   </td>
                   <td className="cell-bar">
-                    <Progress percent={percentOf(j)} tone={j.state === "failed" ? "bad" : j.state === "done" ? "ok" : j.state === "paused" ? "wait" : "run"} />
+                    <Progress percent={percentOf(j)} tone={j.state === "failed" ? "bad" : j.state === "done" ? "ok" : j.state === "paused" || j.state === "stopping" ? "wait" : "run"} />
                     <small className="muted">{percentOf(j)}%</small>
                   </td>
                   <td>{j.owner ?? j.by ?? ""}</td>

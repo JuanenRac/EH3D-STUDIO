@@ -114,8 +114,8 @@ export interface NewWorkMachine {
   settings?: Record<string, unknown>;
 }
 
-export type WorkState = "queued" | "running" | "paused" | "done" | "failed" | "cancelled";
-export const WORK_STATES: WorkState[] = ["queued", "running", "paused", "done", "failed", "cancelled"];
+export type WorkState = "queued" | "running" | "paused" | "stopping" | "done" | "failed" | "cancelled";
+export const WORK_STATES: WorkState[] = ["queued", "running", "paused", "stopping", "done", "failed", "cancelled"];
 
 export interface WorkHistoryEntry {
   at: number;

@@ -207,3 +207,20 @@ describe("the notifications", () => {
     expect(notificationFromEvent({ id: 1, kind: "job.done" })?.title).toBe("job.done");
   });
 });
+
+describe("a job whose stop the printer did not hear (stopping)", () => {
+  const operator = { role: "operator" } as const;
+  const viewer = { role: "viewer" } as const;
+
+  it("counts as active, is not offered to be held, resumed or removed, and may be asked to stop again", () => {
+    const j = job("s", "stopping");
+    expect(jobActions(j, operator)).toEqual(["cancel"]);
+    expect(jobActions(j, viewer)).toEqual([]);
+    expect(filterQueue([j, job("d", "done")], { machine: "", state: "active", query: "", mine: false, me: "" }).map((x) => x.id)).toEqual(["s"]);
+  });
+
+  it("is listed with what runs and is counted on its own", () => {
+    expect(orderQueue([job("q", "queued"), job("s", "stopping"), job("p", "paused")]).map((x) => x.id)).toEqual(["s", "p", "q"]);
+    expect(countByState([job("s", "stopping"), job("r", "running")])).toMatchObject({ stopping: 1, running: 1 });
+  });
+});

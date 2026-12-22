@@ -84,7 +84,7 @@ describe("the copy of the contract kept in Studio", () => {
     expect(isContract(COPY)).toBe(true);
     expect(COPY.schema).toBe(CONTRACT_SCHEMA);
     expect(COPY.languages).toEqual([...CONTRACT_LANGS]);
-    expect(COPY.settings.length).toBe(144);
+    expect(COPY.settings.length).toBe(146);
     expect(COPY.groups.length).toBe(17);
     expect(new Set(COPY.settings.map((s) => s.key)).size).toBe(COPY.settings.length);
   });
@@ -136,6 +136,19 @@ describe("the copy of the contract kept in Studio", () => {
     expect(COPY.settings.filter((s) => s.write.via === "file").length).toBe(COPY.settings.length - 72);
     // none of the keys written through the API is a secret
     for (const s of policy) expect(s.secret, s.key).toBe(false);
+  });
+
+  it("has the folder of the project files off and the list of trusted addresses empty, both set only in server.cfg, with a label in the eight languages", () => {
+    const folder = COPY.settings.find((s) => s.key === "project_folder")!;
+    const trusted = COPY.settings.find((s) => s.key === "login_ip_trusted")!;
+    expect(folder.default).toBe("");
+    expect(trusted.default).toEqual([]);
+    for (const s of [folder, trusted]) {
+      expect(s.write.via, s.key).toBe("file");
+      expect(s.apply, s.key).toBe("restart");
+      expect(s.risk, s.key).toBe("exposure");
+      for (const lang of CONTRACT_LANGS) expect((s.label[lang] ?? "").length, `${s.key}.${lang}`).toBeGreaterThan(0);
+    }
   });
 });
 

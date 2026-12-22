@@ -79,7 +79,7 @@ export class WorkClient {
 
 // ---- the state of a job
 
-export const ACTIVE_STATES: readonly WorkState[] = ["queued", "running", "paused"];
+export const ACTIVE_STATES: readonly WorkState[] = ["queued", "running", "paused", "stopping"];
 export const FINISHED_STATES: readonly WorkState[] = ["done", "failed", "cancelled"];
 
 export function isFinished(s: WorkState): boolean {
@@ -90,6 +90,7 @@ export const WORK_TONE: Record<WorkState, "ok" | "run" | "wait" | "bad" | "dim">
   queued: "dim",
   running: "run",
   paused: "wait",
+  stopping: "wait",
   done: "ok",
   failed: "bad",
   cancelled: "dim",
@@ -141,6 +142,9 @@ export function jobActions(job: Pick<WorkJobSummary, "state" | "toolpath_sha256"
   } else if (job.state === "paused") {
     if (start) out.push("resume");
     if (cancel) out.push("cancel");
+  } else if (job.state === "stopping") {
+    // the printer did not hear the stop: it cannot be held or started again, and asking to cancel again repeats the stop
+    if (cancel) out.push("cancel");
   } else if (cancel) {
     out.push("remove");
   }
@@ -173,7 +177,7 @@ export function filterQueue(jobs: readonly WorkJobSummary[], f: QueueFilter): Wo
 
 /** The queue as the panel lists it: what is running first, then what waits (in its place), then the finished, the newest first. */
 export function orderQueue(jobs: readonly WorkJobSummary[]): WorkJobSummary[] {
-  const rank = (s: WorkState) => (s === "running" ? 0 : s === "paused" ? 1 : s === "queued" ? 2 : 3);
+  const rank = (s: WorkState) => (s === "running" || s === "stopping" ? 0 : s === "paused" ? 1 : s === "queued" ? 2 : 3);
   return [...jobs].sort((a, b) => {
     if (rank(a.state) !== rank(b.state)) return rank(a.state) - rank(b.state);
     if (a.state === "queued" && b.state === "queued") return (a.position ?? 0) - (b.position ?? 0);
@@ -189,7 +193,7 @@ export function percentOf(j: Pick<WorkJobSummary, "percent" | "done" | "total" |
 }
 
 export function countByState(jobs: readonly WorkJobSummary[]): Record<WorkState, number> {
-  const out: Record<WorkState, number> = { queued: 0, running: 0, paused: 0, done: 0, failed: 0, cancelled: 0 };
+  const out: Record<WorkState, number> = { queued: 0, running: 0, paused: 0, stopping: 0, done: 0, failed: 0, cancelled: 0 };
   for (const j of jobs) out[j.state] += 1;
   return out;
 }

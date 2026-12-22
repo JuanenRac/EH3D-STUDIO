@@ -15,6 +15,10 @@ The page **Projects** (group Services) is the explorer of the project store of E
 
 A write over a file that exists carries the SHA-256 of the version in the list the person saw. If somebody wrote in between, the server answers `412`; a missing tag is `428`; somebody else's lock is `423`. The page shows these three as a warning with a way out: reload, or write over it anyway (a second confirmation that reads the list again and uses the fresh tag). Other refusals (file too big, no room left, a name that is not valid) are told with their sentence.
 
+## Project files of the folder of the server
+
+Under the explorer, the card **Project files of the server folder** (`src/components/FolderProjects.tsx`, `src/services/folderprojects.ts`) lists, read only, the `.eh3d` files that the server finds in its own folder (`GET /api/v1/folder-projects`), with the branches of each one (`GET /api/v1/folder-projects/{id}/branches`, asked again with the button **Read again**). The folder is the setting `project_folder` of `server.cfg`, empty and so off by default: while it is off the card tells so with the sentence of `project_folder_off`, and a folder the server cannot read says `project_folder_unreadable`. A file that cannot be read is a row with its code `EH3D-PKG-0NN` and does not hide the others; the notes of a branch (`unknown`, `sealed`, `encrypted`, `signed`, `out_of_date`) are said in the language of the person and a code that Studio does not know is shown as it is. The server gives no path of the disk and Studio shows none; an answer of another `schema` than `eh3d.project-list/1` is refused. Nothing here writes.
+
 ## Roles
 
 A viewer reads, previews and downloads; an operator also writes, locks, imports and hides their own projects; an administrator also purges and takes locks away. The page hides what the role does not allow and the scopes of a token narrow it (`src/services/permissions.ts`); the server decides in the end.
