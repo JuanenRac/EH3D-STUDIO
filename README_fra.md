@@ -138,7 +138,7 @@ Comment s'assemblent les parties de ce dépôt : qui lui parle, ce qu'il contien
   <img src="images/screenshots/server.png" alt="server" width="100%">
 </p>
 
-<p align="center"><em>Les réglages du serveur, en référence.</em></p>
+<p align="center"><em>Les réglages du serveur, tirés de son contrat : un administrateur modifie ceux que le serveur laisse un client modifier.</em></p>
 
 <p align="center">
   <img src="images/screenshots/updates.png" alt="updates" width="100%">
@@ -182,6 +182,7 @@ Comment s'assemblent les parties de ce dépôt : qui lui parle, ce qu'il contien
 | Quelqu'un qui ne s'est pas connecté | chaque page demande une connexion ; le serveur refuse toute requête sans jeton valide (`401`), et cinq mots de passe erronés bloquent le nom un moment |
 | Une personne qui fait plus que son rôle ne permet | le menu et les boutons suivent le rôle, et le serveur revérifie le rôle à chaque requête |
 | Un jeton lu par quelqu'un d'autre | le jeton d'un programme est montré une fois, celui d'un nœud plus jamais ; le jeton de connexion ne vit que dans le navigateur de la personne (dans `sessionStorage`, donc il disparaît à la fermeture de l'onglet ; dans `localStorage` seulement si la personne coche « Se souvenir de moi » à la connexion) et ne va qu'au serveur dont la page est venue; si le serveur a `auth_remember_cookie` activé, « se souvenir de moi » ne laisse aucun jeton dans la page : il vit dans un cookie HttpOnly qu'aucun script ne peut lire |
+| Une clé de poste prise dans un navigateur | la clé du poste (`eh3dst_...`, `eh3d-studio.station-key` dans `localStorage`) reste après la déconnexion : quiconque peut utiliser ce navigateur peut la copier ; on l'oublie dans la carte des postes de la page Sécurité, et un administrateur supprime le poste sur le serveur |
 | Une valeur erronée envoyée au serveur | noms, mots de passe et adresses sont vérifiés avant l'envoi, et le serveur les revérifie et refuse une configuration avec une clé inexistante |
 
 **Ce qui n'est pas défendu :** le serveur ne termine pas encore TLS, donc sur un réseau non chiffré le jeton et les mots de passe circulent en clair ; un navigateur que quelqu'un d'autre peut utiliser reste connecté jusqu'à ce que la personne ferme l'onglet (jusqu'à la déconnexion, si « Se souvenir de moi » était coché) ou que la session expire (12 heures par défaut). Studio n'a pas eu de revue indépendante, et les vérifications d'un formulaire sont un confort : seul le serveur est digne de confiance.
@@ -191,9 +192,9 @@ Comment s'assemblent les parties de ce dépôt : qui lui parle, ce qu'il contien
 | Interface | Ce que c'est | Où |
 |---|---|---|
 | API REST | tout ce que les pages montrent et modifient passe par `/api/v1/` d'EH3D-SERVER, avec le jeton de connexion comme jeton porteur | `src/api.ts` |
-| Websocket | `/api/v1/events?token=...` pour la page en direct, avec une reconnexion qui attend plus longtemps à chaque fois | `src/pages/Monitor.tsx` |
+| Websocket | `/api/v1/events?ticket=...` pour la page en direct, avec une reconnexion qui attend plus longtemps à chaque fois | `src/pages/Monitor.tsx` |
 | Événements du serveur | `/api/v1/events/stream` avec ticket, `Last-Event-ID` et une reconnexion qui attend plus à chaque fois | `src/services/events.ts` |
-| Stockage du navigateur | le jeton de connexion (`sessionStorage`, ou `localStorage` avec « Se souvenir de moi »), la langue, le thème et l'actualisation, sous `eh3d-studio.*` | `src/App.tsx`, `src/tokenstore.ts` |
+| Stockage du navigateur | le jeton de connexion (`sessionStorage`, ou `localStorage` avec « Se souvenir de moi » ; seulement une note, `eh3d-studio.cookie`, quand la connexion est dans un cookie), la langue, le thème, l'actualisation, les alertes, le résumé avant le démarrage (`confirm_start`), le dernier format de perçage (`drillFormat`) et la clé du poste (`station-key`), sous `eh3d-studio.*` ; les 8 derniers programmes G-code sous `eh3d.gcode.*`, effacés à la déconnexion | `src/App.tsx`, `src/tokenstore.ts`, `src/stationkey.ts`, `src/jobtools.ts` |
 
 ## ⚙️ Configuration
 
@@ -203,7 +204,7 @@ Studio n'a pas de fichier de réglages propre : les réglages du serveur sont da
 |---|---|---|---|
 | `studio_dir` | none | a folder | dans le `server.cfg` du serveur : servir les pages de ce dossier à sa racine |
 | `EH3D_SERVER` | `http://127.0.0.1:18200` | a URL | en développement (`run.sh`) : le serveur avec lequel les pages parlent |
-| `eh3d-studio.lang` | the browser's | `en es it de fr pt zh ja bg hr cs da nl et fi el hu ga lv lt mt pl ro sk sl sv no is uk ru sr sq ca gl eu pt-br fr-ca` | la langue de la page |
+| `eh3d-studio.lang` | the browser's | `en es it de fr pt zh ja` | la langue de la page |
 | `eh3d-studio.theme` | `forge` | `forge paper neon midnight` | le thème de la page |
 | `eh3d-studio.refresh` | 5 | 0, 2, 5, 10, 30 | secondes entre deux lectures du serveur (0 : seulement sur demande) |
 
@@ -288,7 +289,7 @@ EH3D-STUDIO/
 
 * Elle n'a pas été utilisée avec des machines sur un banc : aucune machine d'un atelier n'a été configurée par elle et aucun travail n'a tourné depuis elle sur une vraie machine.
 * Le serveur ne termine pas TLS, donc jeton et mots de passe circulent en clair sur un réseau non chiffré.
-* Studio modifie les réglages pour lesquels le serveur offre une route : ceux de la page de sécurité et quelques-uns de `server.cfg` qui attendent un redémarrage du serveur ; les autres sont affichés en lecture seule. Sans le contrat du serveur, Studio affiche sa propre copie, en lecture seule. 31 autres limites (tailles, nombres et durées, comme le plus gros corps ou le plus grand nombre de tâches) ne peuvent qu'être abaissées : la page accepte une valeur du minimum de la plage jusqu'à la plus petite de la valeur en vigueur et de celle qui attend, dit que l'augmenter se fait dans `server.cfg` et ne propose pas la valeur par défaut si elle est plus haute ; le refus `setting_not_stricter` (`422`) a sa phrase en huit langues.
+* Studio modifie les réglages pour lesquels le serveur offre une route : ceux de la page de sécurité et quelques-uns de `server.cfg` qui attendent un redémarrage du serveur ; les autres sont affichés en lecture seule. Sans le contrat du serveur, Studio affiche sa propre copie, en lecture seule. 32 autres limites (tailles, nombres et durées, comme le plus gros corps ou le plus grand nombre de tâches) ne peuvent qu'être abaissées : la page accepte une valeur du minimum de la plage jusqu'à la plus petite de la valeur en vigueur et de celle qui attend, dit que l'augmenter se fait dans `server.cfg` et ne propose pas la valeur par défaut si elle est plus haute ; le refus `setting_not_stricter` (`422`) a sa phrase en huit langues.
 * Seul le propriétaire a regardé les pages ; les textes des langues autres que l'anglais n'ont pas été lus par des locuteurs natifs.
 * Il n'y a pas encore de page de visualisation d'un travail (le plan des trous).
 * Les pages des services communs n'ont tourné que contre un serveur de substitution ; les routes qu'elles utilisent maintenant pour l'exécution de conception, l'audit, les clés, les changements de la politique et le quota sont écrites d'après le contrat d'EH3D-SERVER et n'ont pas été essayées contre un serveur en marche. L'exécution de conception demande que le serveur soit prévu pour cela (sinon il répond 501) et n'a pas été essayée avec le vrai programme de conception.

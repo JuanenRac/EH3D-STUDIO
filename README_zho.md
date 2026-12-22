@@ -138,7 +138,7 @@ EH3D-STUDIO 之于 EH3D-SERVER，就像 ARMOR-STUDIO 之于 ARMOR 服务器：�
   <img src="images/screenshots/server.png" alt="server" width="100%">
 </p>
 
-<p align="center"><em>服务器设置的参考。</em></p>
+<p align="center"><em>服务器设置（根据服务器契约显示）：管理员可以更改服务器允许客户端更改的项。</em></p>
 
 <p align="center">
   <img src="images/screenshots/updates.png" alt="updates" width="100%">
@@ -182,6 +182,7 @@ EH3D-STUDIO 之于 EH3D-SERVER，就像 ARMOR-STUDIO 之于 ARMOR 服务器：�
 | 未登录的人 | 每个页面都需要登录；服务器拒绝所有没有有效令牌的请求（`401`），连续五次密码错误会暂时锁定该名称 |
 | 做了超出其角色权限的事 | 菜单和按钮跟随角色，服务器在每次请求时再次检查角色 |
 | 令牌被他人读取 | 程序令牌只显示一次，节点令牌之后绝不再显示；登录令牌只保存在本人的浏览器中（保存在 `sessionStorage`，关闭标签页即消失；仅当本人在登录时勾选“记住我”才保存在 `localStorage`），只发送给提供该页面的服务器；如果服务器开启了 `auth_remember_cookie`，“记住我”不会在页面中留下任何令牌：令牌保存在任何脚本都无法读取的 HttpOnly Cookie 中 |
+| 从浏览器中取走的工位密钥 | 工位密钥（`eh3dst_...`，保存在 `localStorage` 的 `eh3d-studio.station-key`）在退出登录后仍然保留，能使用该浏览器的人都可以复制它；可在“安全”页面的工位卡片中让浏览器忘记它，管理员可在服务器上删除该工位 |
 | 向服务器发送错误的值 | 名称、密码和地址在发送前检查，服务器会再次检查，并拒绝含有不存在的键的配置 |
 
 **未设防的部分：** 服务器尚未终结 TLS，所以在未加密的网络上令牌和密码以明文传输；别人也能使用的浏览器会一直保持登录，直到本人关闭标签页（若勾选了“记住我”，则直到本人退出）或登录过期（默认 12 小时）。Studio 没有经过独立审查，表单的检查只是为了方便：只有服务器才值得信任。
@@ -191,9 +192,9 @@ EH3D-STUDIO 之于 EH3D-SERVER，就像 ARMOR-STUDIO 之于 ARMOR 服务器：�
 | 接口 | 内容 | 位置 |
 |---|---|---|
 | REST API | 页面显示和修改的一切都经由 EH3D-SERVER 的 `/api/v1/`，以登录令牌作为 bearer 令牌 | `src/api.ts` |
-| Websocket | 实时页面使用 `/api/v1/events?token=...`，每次重连等待更久 | `src/pages/Monitor.tsx` |
+| Websocket | 实时页面使用 `/api/v1/events?ticket=...`，每次重连等待更久 | `src/pages/Monitor.tsx` |
 | 服务器事件 | 带票据的 `/api/v1/events/stream`、`Last-Event-ID`，以及每次等待更久的重连 | `src/services/events.ts` |
-| 浏览器存储 | 登录令牌（`sessionStorage`，勾选“记住我”时为 `localStorage`）、语言、主题和刷新间隔，保存在 `eh3d-studio.*` 下 | `src/App.tsx`、`src/tokenstore.ts` |
+| 浏览器存储 | 登录令牌（`sessionStorage`，勾选“记住我”时为 `localStorage`；登录保存在 Cookie 中时只保存一个标记 `eh3d-studio.cookie`）、语言、主题、刷新间隔、提醒、开始前的摘要（`confirm_start`）、上次选择的钻孔格式（`drillFormat`）和工位密钥（`station-key`），保存在 `eh3d-studio.*` 下；最近 8 个 G-code 程序保存在 `eh3d.gcode.*` 下，退出登录时删除 | `src/App.tsx`、`src/tokenstore.ts`、`src/stationkey.ts`、`src/jobtools.ts` |
 
 ## ⚙️ 配置
 
@@ -203,7 +204,7 @@ Studio 没有自己的设置文件：服务器的设置在它的 `server.cfg` �
 |---|---|---|---|
 | `studio_dir` | none | a folder | 在服务器的 `server.cfg` 中：在其根路径提供此文件夹中的页面 |
 | `EH3D_SERVER` | `http://127.0.0.1:18200` | a URL | 开发时（`run.sh`）：页面所对接的服务器 |
-| `eh3d-studio.lang` | the browser's | `en es it de fr pt zh ja bg hr cs da nl et fi el hu ga lv lt mt pl ro sk sl sv no is uk ru sr sq ca gl eu pt-br fr-ca` | 页面语言 |
+| `eh3d-studio.lang` | the browser's | `en es it de fr pt zh ja` | 页面语言 |
 | `eh3d-studio.theme` | `forge` | `forge paper neon midnight` | 页面主题 |
 | `eh3d-studio.refresh` | 5 | 0, 2, 5, 10, 30 | 两次读取服务器之间的秒数（0：仅在请求时） |
 
@@ -288,7 +289,7 @@ EH3D-STUDIO/
 
 * 尚未在试验台的机床上使用过：没有通过它配置过任何车间机床，也没有从它在真实机床上运行过作业。
 * 服务器不终结 TLS，因此在未加密的网络上令牌和密码以明文传输。
-* Studio 只能更改服务器提供了接口的设置：安全页面中的设置，以及 `server.cfg` 中少数需重启服务器后生效的设置；其余仅以只读方式显示。没有服务器契约时，Studio 以只读方式显示自带的副本。 另有 31 个上限（大小、数量和时间，例如最大请求体或最多任务数）只能调低：页面接受从范围最小值到当前生效值与待生效值中较小者之间的值，说明调高要在 `server.cfg` 中进行，并且在默认值更高时不提供默认值；拒绝 `setting_not_stricter`（`422`）有八种语言的说明。
+* Studio 只能更改服务器提供了接口的设置：安全页面中的设置，以及 `server.cfg` 中少数需重启服务器后生效的设置；其余仅以只读方式显示。没有服务器契约时，Studio 以只读方式显示自带的副本。 另有 32 个上限（大小、数量和时间，例如最大请求体或最多任务数）只能调低：页面接受从范围最小值到当前生效值与待生效值中较小者之间的值，说明调高要在 `server.cfg` 中进行，并且在默认值更高时不提供默认值；拒绝 `setting_not_stricter`（`422`）有八种语言的说明。
 * 只有所有者看过这些页面；英语以外语言的文本没有经过母语者阅读。
 * 还没有作业查看页面（孔位平面图）。
 * 共用服务的页面只对服务器替身运行过；它们现在用于设计运行、审计、密钥、策略更改和配额的路由是按 EH3D-SERVER 的契约编写的，尚未对运行中的服务器试过。设计运行需要服务器已为此设置（否则返回 501），也没有用真实的设计程序试过。

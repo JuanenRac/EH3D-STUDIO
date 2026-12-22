@@ -138,7 +138,7 @@ How the parts of this repository fit together: who talks to it, what it holds an
   <img src="images/screenshots/server.png" alt="server" width="100%">
 </p>
 
-<p align="center"><em>The settings of the server, as a reference.</em></p>
+<p align="center"><em>The settings of the server, drawn from its contract: an administrator changes the ones the server lets a client change.</em></p>
 
 <p align="center">
   <img src="images/screenshots/updates.png" alt="updates" width="100%">
@@ -182,6 +182,7 @@ How the parts of this repository fit together: who talks to it, what it holds an
 | Someone who has not signed in | every page needs a login; the server refuses every request without a valid token (`401`), and five wrong passwords block the name for a while |
 | A person doing more than their role allows | the menu and the buttons follow the role, and the server checks the role again on every request |
 | A token read by someone else | the token of a program is shown once, the token of a node never again; the login token lives only in the browser of the person (in `sessionStorage`, so it is gone when the tab is closed; in `localStorage` only when the person ticks "remember me" at the sign-in) and goes only to the server the page came from; if the server has `auth_remember_cookie` on, "remember me" keeps no token in the page at all: it lives in an HttpOnly cookie that no script can read |
+| A station key taken from a browser | the key of the station (`eh3dst_...`, `eh3d-studio.station-key` in `localStorage`) stays after signing out, so anyone who can use that browser can copy it; forget it in the card of the stations on the Security page, and an administrator deletes the station in the server |
 | A wrong value sent to the server | names, passwords and addresses are checked before sending, and the server checks them again and refuses a configuration with a key that does not exist |
 
 **What is not defended:** the server does not terminate TLS yet, so on a plain network the token and the passwords travel in clear text; a browser that someone else can use stays signed in until the person closes the tab (until the person signs out, if "remember me" was ticked) or the login ends (12 hours by default). Studio has had no independent review, and the checks of a form are a convenience: only the server is to be trusted.
@@ -191,9 +192,9 @@ How the parts of this repository fit together: who talks to it, what it holds an
 | Interface | What it is | Where |
 |---|---|---|
 | REST API | everything the pages show and change goes through `/api/v1/` of EH3D-SERVER, with the login token as a bearer token | `src/api.ts` |
-| Websocket | `/api/v1/events?token=...` for the live page, with a reconnection that waits longer each time | `src/pages/Monitor.tsx` |
+| Websocket | `/api/v1/events?ticket=...` for the live page, with a reconnection that waits longer each time | `src/pages/Monitor.tsx` |
 | Server-sent events | `/api/v1/events/stream` with a ticket, `Last-Event-ID` and a reconnection that waits longer each time | `src/services/events.ts` |
-| Browser storage | the login token (`sessionStorage`, or `localStorage` with "remember me"), the language, the theme and the refresh, under `eh3d-studio.*` | `src/App.tsx`, `src/tokenstore.ts` |
+| Browser storage | the login token (`sessionStorage`, or `localStorage` with "remember me"; only a note, `eh3d-studio.cookie`, when the login lives in a cookie), the language, the theme, the refresh, the alerts, the summary before a start (`confirm_start`), the last drill format (`drillFormat`) and the key of the station (`station-key`), under `eh3d-studio.*`; the last 8 G-code programs under `eh3d.gcode.*`, removed at sign out | `src/App.tsx`, `src/tokenstore.ts`, `src/stationkey.ts`, `src/jobtools.ts` |
 
 ## ⚙️ Configuration
 
@@ -203,7 +204,7 @@ Studio has no settings file of its own: the server's settings are in its `server
 |---|---|---|---|
 | `studio_dir` | none | a folder | in `server.cfg` of the server: serve the pages of this folder at its root |
 | `EH3D_SERVER` | `http://127.0.0.1:18200` | a URL | while developing (`run.sh`): the server the pages talk to |
-| `eh3d-studio.lang` | the browser's | `en es it de fr pt zh ja bg hr cs da nl et fi el hu ga lv lt mt pl ro sk sl sv no is uk ru sr sq ca gl eu pt-br fr-ca` | the language of the page |
+| `eh3d-studio.lang` | the browser's | `en es it de fr pt zh ja` | the language of the page |
 | `eh3d-studio.theme` | `forge` | `forge paper neon midnight` | the theme of the page |
 | `eh3d-studio.refresh` | 5 | 0, 2, 5, 10, 30 | seconds between two readings of the server (0: only when asked) |
 
@@ -288,7 +289,7 @@ EH3D-STUDIO/
 
 * It has not been used against machines on a bench: no machine of a workshop has been set up through it and no job has run on a real machine from it.
 * The server does not terminate TLS, so the token and the passwords travel in clear text on a plain network.
-* The settings Studio changes are the ones the server gives a route for: those of the security page, and a few of `server.cfg` that wait for a restart of the server; the rest are shown read-only. Without the contract of the server, Studio shows its own copy, read-only. 31 further limits (sizes, counts and times, such as the largest body or the most tasks) can only be lowered: the page accepts a value from the minimum of the range up to the lower of the value in force and the one waiting, says that raising it is done in `server.cfg`, and does not offer the default when it is higher; the refusal `setting_not_stricter` (`422`) has its sentence in eight languages.
+* The settings Studio changes are the ones the server gives a route for: those of the security page, and a few of `server.cfg` that wait for a restart of the server; the rest are shown read-only. Without the contract of the server, Studio shows its own copy, read-only. 32 further limits (sizes, counts and times, such as the largest body or the most tasks) can only be lowered: the page accepts a value from the minimum of the range up to the lower of the value in force and the one waiting, says that raising it is done in `server.cfg`, and does not offer the default when it is higher; the refusal `setting_not_stricter` (`422`) has its sentence in eight languages.
 * Only the owner has looked at the pages; the texts of the languages other than English have not been read by native speakers.
 * There is no page of the viewer of a job (the plan of the holes) yet.
 * The pages of the common services have only run against a stand-in of the server; the routes they now use for the design run, the audit, the keys, the changes of the policy and the quota are written from the contract of EH3D-SERVER and have not been tried against a running server. The design run needs the server set up for it (it answers 501 otherwise) and has not been tried with the real design program.

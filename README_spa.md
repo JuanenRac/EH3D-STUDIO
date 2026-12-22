@@ -138,7 +138,7 @@ Cómo encajan las partes de este repositorio: quién habla con él, qué contien
   <img src="images/screenshots/server.png" alt="server" width="100%">
 </p>
 
-<p align="center"><em>Los ajustes del servidor, como referencia.</em></p>
+<p align="center"><em>Los ajustes del servidor, dibujados a partir de su contrato: un administrador cambia los que el servidor deja cambiar a un cliente.</em></p>
 
 <p align="center">
   <img src="images/screenshots/updates.png" alt="updates" width="100%">
@@ -182,6 +182,7 @@ Cómo encajan las partes de este repositorio: quién habla con él, qué contien
 | Alguien que no ha entrado | toda página necesita un acceso; el servidor rechaza toda petición sin un token válido (`401`), y cinco contraseñas erróneas bloquean el nombre un tiempo |
 | Una persona que hace más de lo que permite su rol | el menú y los botones siguen el rol, y el servidor vuelve a comprobar el rol en cada petición |
 | Un token leído por otra persona | el token de un programa se muestra una vez, el de un nodo nunca más; el token de acceso vive solo en el navegador de la persona (en `sessionStorage`, así que desaparece al cerrar la pestaña; en `localStorage` solo si la persona marca «Recordarme» al entrar) y va solo al servidor del que vino la página; si el servidor tiene `auth_remember_cookie` activado, «recordarme» no deja ningún token en la página: vive en una cookie HttpOnly que ningún script puede leer |
+| Una clave de puesto sacada de un navegador | la clave del puesto (`eh3dst_...`, `eh3d-studio.station-key` en `localStorage`) se queda al salir, así que quien pueda usar ese navegador puede copiarla; se olvida en la tarjeta de puestos de la página de Seguridad, y un administrador borra el puesto en el servidor |
 | Un valor erróneo enviado al servidor | los nombres, contraseñas y direcciones se comprueban antes de enviar, y el servidor los vuelve a comprobar y rechaza una configuración con una clave que no existe |
 
 **Lo que no se defiende:** el servidor aún no termina TLS, así que en una red sin cifrar el token y las contraseñas viajan en claro; un navegador que otra persona puede usar sigue con la sesión abierta hasta que la persona cierra la pestaña (hasta que sale, si «Recordarme» estaba marcado) o la sesión termina (12 horas por defecto). Studio no ha tenido una revisión independiente, y las comprobaciones de un formulario son una comodidad: solo hay que fiarse del servidor.
@@ -191,9 +192,9 @@ Cómo encajan las partes de este repositorio: quién habla con él, qué contien
 | Interfaz | Qué es | Dónde |
 |---|---|---|
 | API REST | todo lo que muestran y cambian las páginas pasa por `/api/v1/` de EH3D-SERVER, con el token de acceso como token portador | `src/api.ts` |
-| Websocket | `/api/v1/events?token=...` para la página en vivo, con una reconexión que espera más cada vez | `src/pages/Monitor.tsx` |
+| Websocket | `/api/v1/events?ticket=...` para la página en vivo, con una reconexión que espera más cada vez | `src/pages/Monitor.tsx` |
 | Eventos del servidor | `/api/v1/events/stream` con ticket, `Last-Event-ID` y una reconexión que espera más cada vez | `src/services/events.ts` |
-| Almacenamiento del navegador | el token de acceso (`sessionStorage`, o `localStorage` con «Recordarme»), el idioma, el tema y la actualización, bajo `eh3d-studio.*` | `src/App.tsx`, `src/tokenstore.ts` |
+| Almacenamiento del navegador | el token de acceso (`sessionStorage`, o `localStorage` con «Recordarme»; solo una nota, `eh3d-studio.cookie`, cuando el acceso vive en una cookie), el idioma, el tema, la actualización, los avisos, el resumen antes de empezar (`confirm_start`), el último formato de taladrado (`drillFormat`) y la clave del puesto (`station-key`), bajo `eh3d-studio.*`; los 8 últimos programas G-code bajo `eh3d.gcode.*`, que se borran al salir | `src/App.tsx`, `src/tokenstore.ts`, `src/stationkey.ts`, `src/jobtools.ts` |
 
 ## ⚙️ Configuración
 
@@ -203,7 +204,7 @@ Studio no tiene fichero de ajustes propio: los ajustes del servidor están en su
 |---|---|---|---|
 | `studio_dir` | none | a folder | en `server.cfg` del servidor: sirve las páginas de esta carpeta en su raíz |
 | `EH3D_SERVER` | `http://127.0.0.1:18200` | a URL | al desarrollar (`run.sh`): el servidor con el que hablan las páginas |
-| `eh3d-studio.lang` | the browser's | `en es it de fr pt zh ja bg hr cs da nl et fi el hu ga lv lt mt pl ro sk sl sv no is uk ru sr sq ca gl eu pt-br fr-ca` | el idioma de la página |
+| `eh3d-studio.lang` | the browser's | `en es it de fr pt zh ja` | el idioma de la página |
 | `eh3d-studio.theme` | `forge` | `forge paper neon midnight` | el tema de la página |
 | `eh3d-studio.refresh` | 5 | 0, 2, 5, 10, 30 | segundos entre dos lecturas del servidor (0: solo cuando se pide) |
 
@@ -288,7 +289,7 @@ EH3D-STUDIO/
 
 * No se ha usado con máquinas en un banco: no se ha configurado a través de ella ninguna máquina de un taller ni se ha ejecutado desde ella ningún trabajo en una máquina real.
 * El servidor no termina TLS, así que el token y las contraseñas viajan en claro en una red sin cifrar.
-* Los ajustes que Studio cambia son aquellos para los que el servidor da una ruta: los de la página de seguridad y unos pocos de `server.cfg` que esperan a un reinicio del servidor; los demás se muestran en solo lectura. Sin el contrato del servidor, Studio muestra su propia copia, en solo lectura. Otros 31 límites (tamaños, cantidades y tiempos, como el cuerpo más grande o el máximo de tareas) solo se pueden bajar: la página acepta un valor desde el mínimo del rango hasta el menor entre el valor en vigor y el que está esperando, dice que subirlo se hace en `server.cfg` y no ofrece el valor por defecto si es más alto; el rechazo `setting_not_stricter` (`422`) tiene su frase en ocho idiomas.
+* Los ajustes que Studio cambia son aquellos para los que el servidor da una ruta: los de la página de seguridad y unos pocos de `server.cfg` que esperan a un reinicio del servidor; los demás se muestran en solo lectura. Sin el contrato del servidor, Studio muestra su propia copia, en solo lectura. Otros 32 límites (tamaños, cantidades y tiempos, como el cuerpo más grande o el máximo de tareas) solo se pueden bajar: la página acepta un valor desde el mínimo del rango hasta el menor entre el valor en vigor y el que está esperando, dice que subirlo se hace en `server.cfg` y no ofrece el valor por defecto si es más alto; el rechazo `setting_not_stricter` (`422`) tiene su frase en ocho idiomas.
 * Solo el dueño ha mirado las páginas; los textos de los idiomas distintos del inglés no los han leído hablantes nativos.
 * Todavía no hay página del visor de un trabajo (el plano de los agujeros).
 * Las páginas de los servicios comunes solo se han ejecutado contra un sustituto del servidor; las rutas que ahora usan para la ejecución del diseño, la auditoría, las claves, los cambios de la política y la cuota están escritas a partir del contrato de EH3D-SERVER y no se han probado contra un servidor en marcha. La ejecución del diseño necesita que el servidor esté preparado para ello (si no, responde 501) y no se ha probado con el programa de diseño real.

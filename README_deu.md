@@ -138,7 +138,7 @@ Wie die Teile dieses Repositorys zusammenpassen: wer mit ihm spricht, was es ent
   <img src="images/screenshots/server.png" alt="server" width="100%">
 </p>
 
-<p align="center"><em>Die Einstellungen des Servers als Referenz.</em></p>
+<p align="center"><em>Die Einstellungen des Servers, aus seinem Vertrag erzeugt: Ein Administrator ändert diejenigen, die der Server einen Client ändern lässt.</em></p>
 
 <p align="center">
   <img src="images/screenshots/updates.png" alt="updates" width="100%">
@@ -182,6 +182,7 @@ Wie die Teile dieses Repositorys zusammenpassen: wer mit ihm spricht, was es ent
 | Jemand, der nicht angemeldet ist | jede Seite braucht eine Anmeldung; der Server lehnt jede Anfrage ohne gültiges Token ab (`401`), und fünf falsche Passwörter sperren den Namen eine Weile |
 | Eine Person, die mehr tut, als ihre Rolle erlaubt | Menü und Knöpfe folgen der Rolle, und der Server prüft die Rolle bei jeder Anfrage erneut |
 | Ein von jemand anderem gelesenes Token | das Token eines Programms wird einmal gezeigt, das eines Knotens nie wieder; das Anmelde-Token lebt nur im Browser der Person (in `sessionStorage`, es verschwindet also beim Schließen des Tabs; in `localStorage` nur, wenn die Person bei der Anmeldung „Angemeldet bleiben“ ankreuzt) und geht nur an den Server, von dem die Seite kam; ist `auth_remember_cookie` im Server eingeschaltet, bleibt bei „Angemeldet bleiben“ gar kein Token in der Seite: Er liegt in einem HttpOnly-Cookie, das kein Skript lesen kann |
+| Ein aus einem Browser entnommener Stationsschlüssel | der Schlüssel der Station (`eh3dst_...`, `eh3d-studio.station-key` in `localStorage`) bleibt nach dem Abmelden erhalten, wer diesen Browser benutzen kann, kann ihn also kopieren; man vergisst ihn in der Karte der Stationen auf der Sicherheitsseite, und ein Administrator löscht die Station im Server |
 | Ein falscher Wert an den Server | Namen, Passwörter und Adressen werden vor dem Senden geprüft, und der Server prüft sie erneut und lehnt eine Konfiguration mit einem unbekannten Schlüssel ab |
 
 **Was nicht abgesichert ist:** der Server beendet TLS noch nicht, daher laufen in einem unverschlüsselten Netz Token und Passwörter im Klartext; ein Browser, den jemand anderes benutzen kann, bleibt angemeldet, bis die Person den Tab schließt (bei „Angemeldet bleiben“, bis sie sich abmeldet) oder die Anmeldung abläuft (standardmäßig 12 Stunden). Studio hatte keine unabhängige Prüfung, und die Prüfungen eines Formulars sind eine Bequemlichkeit: Vertrauen darf man nur dem Server.
@@ -191,9 +192,9 @@ Wie die Teile dieses Repositorys zusammenpassen: wer mit ihm spricht, was es ent
 | Schnittstelle | Was es ist | Wo |
 |---|---|---|
 | REST-API | alles, was die Seiten zeigen und ändern, läuft über `/api/v1/` von EH3D-SERVER, mit dem Anmelde-Token als Bearer-Token | `src/api.ts` |
-| Websocket | `/api/v1/events?token=...` für die Live-Seite, mit einer Wiederverbindung, die jedes Mal länger wartet | `src/pages/Monitor.tsx` |
+| Websocket | `/api/v1/events?ticket=...` für die Live-Seite, mit einer Wiederverbindung, die jedes Mal länger wartet | `src/pages/Monitor.tsx` |
 | Server-Ereignisse | `/api/v1/events/stream` mit Ticket, `Last-Event-ID` und einer Wiederverbindung, die jedes Mal länger wartet | `src/services/events.ts` |
-| Browser-Speicher | das Anmelde-Token (`sessionStorage`, oder `localStorage` bei „Angemeldet bleiben“), die Sprache, das Thema und die Aktualisierung unter `eh3d-studio.*` | `src/App.tsx`, `src/tokenstore.ts` |
+| Browser-Speicher | das Anmelde-Token (`sessionStorage`, oder `localStorage` bei „Angemeldet bleiben“; nur eine Notiz, `eh3d-studio.cookie`, wenn die Anmeldung in einem Cookie liegt), die Sprache, das Thema, die Aktualisierung, die Hinweise, die Übersicht vor dem Start (`confirm_start`), das zuletzt gewählte Bohrformat (`drillFormat`) und der Schlüssel der Station (`station-key`) unter `eh3d-studio.*`; die letzten 8 G-Code-Programme unter `eh3d.gcode.*`, beim Abmelden gelöscht | `src/App.tsx`, `src/tokenstore.ts`, `src/stationkey.ts`, `src/jobtools.ts` |
 
 ## ⚙️ Konfiguration
 
@@ -203,7 +204,7 @@ Studio hat keine eigene Einstellungsdatei: die Einstellungen des Servers stehen 
 |---|---|---|---|
 | `studio_dir` | none | a folder | in der `server.cfg` des Servers: die Seiten dieses Ordners an seiner Wurzel ausliefern |
 | `EH3D_SERVER` | `http://127.0.0.1:18200` | a URL | bei der Entwicklung (`run.sh`): der Server, mit dem die Seiten sprechen |
-| `eh3d-studio.lang` | the browser's | `en es it de fr pt zh ja bg hr cs da nl et fi el hu ga lv lt mt pl ro sk sl sv no is uk ru sr sq ca gl eu pt-br fr-ca` | die Sprache der Seite |
+| `eh3d-studio.lang` | the browser's | `en es it de fr pt zh ja` | die Sprache der Seite |
 | `eh3d-studio.theme` | `forge` | `forge paper neon midnight` | das Thema der Seite |
 | `eh3d-studio.refresh` | 5 | 0, 2, 5, 10, 30 | Sekunden zwischen zwei Abfragen des Servers (0: nur auf Anforderung) |
 
@@ -288,7 +289,7 @@ EH3D-STUDIO/
 
 * Sie wurde nicht mit Maschinen auf einem Prüfstand benutzt: keine Maschine einer Werkstatt wurde über sie eingerichtet und kein Auftrag lief von ihr aus auf einer echten Maschine.
 * Der Server beendet TLS nicht, daher laufen Token und Passwörter in einem unverschlüsselten Netz im Klartext.
-* Studio ändert die Einstellungen, für die der Server eine Route anbietet: die der Sicherheitsseite und einige aus `server.cfg`, die auf einen Neustart des Servers warten; die übrigen werden nur angezeigt. Ohne den Vertrag des Servers zeigt Studio seine eigene Kopie, nur lesend. Weitere 31 Grenzwerte (Größen, Anzahlen und Zeiten, etwa der größte Rumpf oder die meisten Aufgaben) lassen sich nur senken: Die Seite nimmt einen Wert vom Minimum des Bereichs bis zum kleineren aus dem geltenden und dem wartenden Wert an, sagt, dass das Erhöhen in `server.cfg` geschieht, und bietet den Standardwert nicht an, wenn er höher ist; die Ablehnung `setting_not_stricter` (`422`) hat ihren Satz in acht Sprachen.
+* Studio ändert die Einstellungen, für die der Server eine Route anbietet: die der Sicherheitsseite und einige aus `server.cfg`, die auf einen Neustart des Servers warten; die übrigen werden nur angezeigt. Ohne den Vertrag des Servers zeigt Studio seine eigene Kopie, nur lesend. Weitere 32 Grenzwerte (Größen, Anzahlen und Zeiten, etwa der größte Rumpf oder die meisten Aufgaben) lassen sich nur senken: Die Seite nimmt einen Wert vom Minimum des Bereichs bis zum kleineren aus dem geltenden und dem wartenden Wert an, sagt, dass das Erhöhen in `server.cfg` geschieht, und bietet den Standardwert nicht an, wenn er höher ist; die Ablehnung `setting_not_stricter` (`422`) hat ihren Satz in acht Sprachen.
 * Nur der Besitzer hat die Seiten angesehen; die Texte der Sprachen außer Englisch wurden nicht von Muttersprachlern gelesen.
 * Es gibt noch keine Seite für die Ansicht eines Auftrags (den Plan der Löcher).
 * Die Seiten der gemeinsamen Dienste liefen nur gegen einen Server-Ersatz; die Routen, die sie jetzt für den Entwurfslauf, das Audit, die Schlüssel, die Änderungen der Richtlinie und das Kontingent nutzen, sind nach dem Vertrag von EH3D-SERVER geschrieben und wurden nicht gegen einen laufenden Server erprobt. Der Entwurfslauf braucht einen dafür eingerichteten Server (sonst antwortet er 501) und wurde nicht mit dem echten Entwurfsprogramm erprobt.
