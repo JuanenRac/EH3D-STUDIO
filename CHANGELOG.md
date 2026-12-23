@@ -4,6 +4,9 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Move by hand and test fire, holding a button (safety; tested against doubles of the server only, nothing was tried on a machine):** a card in the Machines tab, for operators, moves a CNC machine one step or gives a test fire of a laser only while the button is held. Letting go, losing the focus, another tab, a closed page, a lost network and leaving the panel release it. Every activation asks for the password again; the server checks it and lets it run out after a time without use, so it needs the server with that route. Latched machines have no buttons. Texts in the eight languages; the copy of the settings contract has the new setting `motion_unlock_s`.
+- **Studio says which application it is in every request made with the cookie of the login**, so the server can tell it apart from other clients.
+
 ## [0.3.4] - Stop every machine and confirm before resuming
 
 - **Confirm and Resume take two clicks (safety; tested against doubles of the server only, nothing was tried on a machine):** they let a waiting or held job move the machine, and a single click was enough while Start asked "Sure?". They now ask the same on the overview, the job page, the Monitor list and the queue, and a new question of the job disarms the button.

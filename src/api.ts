@@ -96,7 +96,9 @@ export class Api {
 
   /** What the clients of the common services (src/services) need to talk to the same server: the token as it is at each request, the transport and the time limits. */
   transport(): { token: () => string | null; fetcher: Fetcher; timeouts: Timeouts } {
-    return { token: () => this.token, fetcher: this.fetcher, timeouts: this.timeouts };
+    // with the login in the cookie of the server, its requests need the header that asks the server to look at it, the same as the ones of this class
+    const fetcher: Fetcher = (input, init) => this.fetcher(input, this.cookieMode ? { ...init, headers: { ...(init?.headers as Record<string, string> | undefined), [CLIENT_HEADER]: LOGIN_APP } } : init);
+    return { token: () => this.token, fetcher, timeouts: this.timeouts };
   }
 
   /** A request that gets no answer in time ends as the error `timeout`, and the request in flight is cancelled; a server that accepts the connection and then says nothing must not hold the page. */
