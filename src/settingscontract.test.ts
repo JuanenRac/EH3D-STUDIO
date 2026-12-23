@@ -84,7 +84,7 @@ describe("the copy of the contract kept in Studio", () => {
     expect(isContract(COPY)).toBe(true);
     expect(COPY.schema).toBe(CONTRACT_SCHEMA);
     expect(COPY.languages).toEqual([...CONTRACT_LANGS]);
-    expect(COPY.settings.length).toBe(146);
+    expect(COPY.settings.length).toBe(147);
     expect(COPY.groups.length).toBe(17);
     expect(new Set(COPY.settings.map((s) => s.key)).size).toBe(COPY.settings.length);
   });
