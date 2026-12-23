@@ -6,7 +6,7 @@
 /* The four pages of the group Monitor: the overview, the machines by station, the jobs and the live events. */
 import { useEffect, useRef, useState } from "react";
 import { useApp, usePolled } from "../context";
-import { Badge, Card, DangerButton, Empty, Progress } from "../components/ui";
+import { Badge, Card, DangerButton, Empty, Progress, StartButton } from "../components/ui";
 import { StartJobButton } from "../components/StartJob";
 import { mayHaveArrived, stopErrorText } from "../i18n";
 import { atLeast, countJobs, duration, groupFleet, isActive, jobActions, jobKindKey, jobPercent, pauseKey } from "../model";
@@ -121,14 +121,10 @@ function NeedsYou({ jobs, old, onDone }: { jobs: import("../types").JobSummary[]
             </small>
           </div>
           {jobActions(j, session.role).resume && (
-            <button className="primary" disabled={old} onClick={() => void api.resumeJob(j.id, j.pause?.question).then(onDone, failed)}>
-              {t("act_resume")}
-            </button>
+            <StartButton key={`resume ${j.pause?.question ?? ""}`} label={t("act_resume")} disabled={old} onConfirm={() => void api.resumeJob(j.id, j.pause?.question).then(onDone, failed)} />
           )}
           {jobActions(j, session.role).confirm && (
-            <button className="primary" disabled={old} onClick={() => void api.confirmJob(j.id, j.pause?.question).then(onDone, failed)}>
-              {t("act_confirm")}
-            </button>
+            <StartButton key={`confirm ${j.pause?.question ?? ""}`} label={t("act_confirm")} disabled={old} onConfirm={() => void api.confirmJob(j.id, j.pause?.question).then(onDone, failed)} />
           )}
         </div>
       ))}
@@ -323,9 +319,9 @@ export function JobsPage() {
                   <td>{duration(j.estimate_s)}</td>
                   <td className="row-actions">
                     {a.start && <StartJobButton jobId={j.id} label={t("act_start")} disabled={old} onStart={() => void act(() => api.startJob(j.id), "order")} />}
-                    {a.confirm && <button disabled={old} onClick={() => void act(() => api.confirmJob(j.id, j.pause?.question), "order")}>{t("act_confirm")}</button>}
+                    {a.confirm && <StartButton key={`confirm ${j.pause?.question ?? ""}`} label={t("act_confirm")} disabled={old} onConfirm={() => void act(() => api.confirmJob(j.id, j.pause?.question), "order")} />}
                     {a.pause && <button onClick={() => void act(() => api.pauseJob(j.id))}>{t("act_pause")}</button>}
-                    {a.resume && <button disabled={old} onClick={() => void act(() => api.resumeJob(j.id, j.pause?.question), "order")}>{t("act_resume")}</button>}
+                    {a.resume && <StartButton key={`resume ${j.pause?.question ?? ""}`} label={t("act_resume")} disabled={old} onConfirm={() => void act(() => api.resumeJob(j.id, j.pause?.question), "order")} />}
                     {a.cancel && <button onClick={() => void act(() => (isActive(j) ? api.stopMachine(j.machine) : api.cancelJob(j.id)), isActive(j) ? "stop" : undefined)}>{isActive(j) ? t("act_stop") : t("act_cancel")}</button>}
                     {a.remove && (
                       <button className="danger" onClick={() => void act(() => api.deleteJob(j.id))}>

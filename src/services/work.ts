@@ -151,8 +151,8 @@ export function jobActions(job: Pick<WorkJobSummary, "state" | "toolpath_sha256"
   return out;
 }
 
-/** The actions that stop or remove work are asked twice; starting asks once too (the first touch asks, the second one does it). */
-export const NEEDS_CONFIRMATION: readonly JobAction[] = ["start", "cancel", "remove"];
+/** The actions that stop or remove work are asked twice; starting and resuming ask once too (the first touch asks, the second one does it). */
+export const NEEDS_CONFIRMATION: readonly JobAction[] = ["start", "resume", "cancel", "remove"];
 
 // ---- the queue
 

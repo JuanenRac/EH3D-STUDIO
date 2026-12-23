@@ -2,9 +2,13 @@
 
 The page **Machines and jobs** (group Services) uses the plugins, the generic queue and the stream of events of EH3D-SERVER (`/api/v1/plugins`, `/work/...`, `/events/stream`, `/notifications`; `docs/MACHINE_PLUGINS.md` of that repository). Code: `src/pages/WorkPage.tsx`, `src/components/AtcEditor.tsx`, `src/services/work.ts`, `src/services/atc.ts`, `src/services/events.ts`.
 
+## Stop every machine
+
+A red button on every page (two clicks) sends `POST /stop-all` and lists how each machine ended; nothing is called stopped unless the server says so. With no report (no answer, or an older server) every machine the page can list is asked one by one and the page says that nothing is confirmed. It is a stop by software, not a hardware emergency stop. It has been tested against doubles of the server only.
+
 ## Tabs
 
-* **Jobs:** the queue and history with filters (machine, state, mine, words), progress, position in the queue and the history of each job. Start, stop and delete ask twice; hold and resume are offered only when the plugin can hold. Below it, the form to prepare a job: the machine, a name and the request of the plugin as JSON (a template per kind). A refusal `bad_rack` is told with the place and the tool.
+* **Jobs:** the queue and history with filters (machine, state, mine, words), progress, position in the queue and the history of each job. Start, confirm, resume, stop and delete ask twice; hold and resume are offered only when the plugin can hold. Below it, the form to prepare a job: the machine, a name and the request of the plugin as JSON (a template per kind). A refusal `bad_rack` is told with the place and the tool.
 * **Machines:** the machines of every plugin with their state and job, the safe actions of the next section (a stop button for a busy machine that cancels its job, asks twice), the plugins, and, for an administrator, adding and removing the machines of a plugin that keeps its own (`demo`).
 * **Nodes:** the feeder and head nodes of the pick-and-place machines (next section).
 * **Printers:** the 3D printers the server watches, read only (below).
@@ -78,6 +82,7 @@ Every job of the queue carries `toolpath_sha256`, the hash of what it will do, a
 ## Orders that set a machine going
 
 - Start, confirm, resume and "go on" are sent once: the same order is not sent again while it is on its way, nor for a second after the server takes it. A stop is never held back.
+- Confirm and Resume ask "Sure?" like Start, on the overview, the job page, the Monitor list and the queue: the first click only arms the button.
 - The second click of a double click does not answer "Sure?", does not start from the summary and does not release the latch of a machine.
 - While the last request for a job or for the list failed, Start, Confirm, Resume and "go on" are off. The stop stays.
 - An order with no answer (or a 502 or 504) says that it may have arrived; a stop that did not get there says that it has not reached the server.

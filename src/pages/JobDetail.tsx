@@ -7,7 +7,7 @@
 import { useState } from "react";
 import { ApiError } from "../api";
 import { useApp, usePolled } from "../context";
-import { Badge, Card, DangerButton, Empty, Progress } from "../components/ui";
+import { Badge, Card, DangerButton, Empty, Progress, StartButton } from "../components/ui";
 import { StartJobButton } from "../components/StartJob";
 import { PlanDownload, PlanView } from "../components/PlanView";
 import { mayHaveArrived, stopErrorText } from "../i18n";
@@ -66,9 +66,7 @@ export function JobPage({ id }: { id: string }) {
               <StartJobButton jobId={job.id} label={t("act_start")} disabled={old} onStart={() => void act(() => api.startJob(job.id), undefined, "order")} />
             )}
             {a.confirm && (
-              <button className="primary" disabled={old} onClick={() => void act(() => api.confirmJob(job.id, job.pause?.question), undefined, "order")}>
-                {t("act_confirm")}
-              </button>
+              <StartButton key={`confirm ${job.id} ${job.pause?.question ?? ""}`} label={t("act_confirm")} disabled={old} onConfirm={() => void act(() => api.confirmJob(job.id, job.pause?.question), undefined, "order")} />
             )}
             {a.pause && (
               <button
@@ -84,9 +82,7 @@ export function JobPage({ id }: { id: string }) {
               </button>
             )}
             {a.resume && (
-              <button className="primary" disabled={old} onClick={() => void act(() => api.resumeJob(job.id, job.pause?.question), undefined, "order")}>
-                {t("act_resume")}
-              </button>
+              <StartButton key={`resume ${job.id} ${job.pause?.question ?? ""}`} label={t("act_resume")} disabled={old} onConfirm={() => void act(() => api.resumeJob(job.id, job.pause?.question), undefined, "order")} />
             )}
             {canGoOn(job, session.role) && (
               <button
