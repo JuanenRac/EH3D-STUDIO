@@ -146,6 +146,7 @@ describe("the contract of the server", () => {
     const paths = (JSON.parse(readFileSync(dir("openapi.json"), "utf8")) as { paths: Record<string, Record<string, unknown>> }).paths;
     const wanted: [string, string][] = [
       ["/work/machines", "get"],
+      ["/stop-all", "post"],
       ["/work/machines/{id}/emergency-stop", "post"],
       ["/work/machines/{id}/release", "post"],
       ["/work/machines/{id}/laser/release", "post"],

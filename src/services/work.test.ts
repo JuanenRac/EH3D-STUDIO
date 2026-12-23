@@ -24,6 +24,7 @@ import {
   unreadCount,
   validMachineId,
   withNotification,
+  NEEDS_CONFIRMATION,
 } from "./work";
 import type { WorkJobSummary, WorkNotification } from "./types";
 
@@ -93,6 +94,7 @@ describe("the buttons of a job", () => {
     expect(jobActions(job("a", "queued"), operator)).toEqual(["start", "cancel"]);
     expect(jobActions(job("a", "running"), operator)).toEqual(["pause", "cancel"]);
     expect(jobActions(job("a", "paused"), operator)).toEqual(["resume", "cancel"]);
+    expect(NEEDS_CONFIRMATION).toContain("resume");
     for (const s of ["done", "failed", "cancelled"] as const) expect(jobActions(job("a", s), admin)).toEqual(["remove"]);
   });
 

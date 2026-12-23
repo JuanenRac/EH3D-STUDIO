@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Confirm and Resume take two clicks (safety; tested against doubles of the server only, nothing was tried on a machine):** they let a waiting or held job move the machine, and a single click was enough while Start asked "Sure?". They now ask the same on the overview, the job page, the Monitor list and the queue, and a new question of the job disarms the button.
+- **In step with the server:** the copy of the settings contract has the seven settings of the latest server (the commands a 3D printer program may carry, the ceilings of acceleration, jerk, pressure advance and filament change, the feed ceiling of the CNC machines and printers on a public address), and the text of `project_quota` says which limits it is about, in the eight languages.
+- **A button that stops every machine (safety; tested against doubles of the server only, nothing was tried on a machine):** a red button on every page (two clicks) asks the server to stop every machine it drives with one request (`POST /stop-all`) and shows how each one ended; nothing is called stopped unless the server says so. With no report (no answer, or an older server) every machine the page can list is asked one by one and the page says that nothing is confirmed. The texts say that it is a software stop, not a hardware emergency stop (eight languages). It needs the server with that route.
+
 ## [0.3.3] - Folder projects and documentation in line with the code
 
 - **Documentation brought in line with the code (eight languages):** the interface languages are the eight ones, the websocket of the events takes a single-use `ticket`, 32 limits can only be lowered, the browser storage lists every value Studio keeps (the key of the station is told in the security table too) and the caption of the Server page no longer says it is only a reference. The count of the tests is the one of the CI (925).

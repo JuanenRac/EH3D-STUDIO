@@ -144,6 +144,42 @@ describe("the buttons and a double click", () => {
   });
 });
 
+describe("confirm and resume from a waiting job", () => {
+  const waiting = (question: string): Job => ({
+    id: "j1", machine: "m1", name: "board", kind: "drill", state: "waiting_operator", created: 1, started: 2, finished: null, by: "ana", items_total: 4, items_done: 1, holes_total: 4, holes_done: 1,
+    message: null, pause: { kind: "tool_change", tool: 2, question }, estimate_s: 10, view: null,
+  });
+
+  it("send nothing on the first click or a double click, and a new question disarms the button", async () => {
+    vi.useFakeTimers();
+    let question = "q1";
+    const confirmed: (string | undefined)[] = [];
+    const app = makeApp("operator");
+    app.api = {
+      job: async () => waiting(question),
+      confirmJob: async (_id: string, q?: string) => void confirmed.push(q),
+    } as unknown as Api;
+    await show(<JobPage id="j1" />, app);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10);
+    });
+    const confirm = () => [...box!.querySelectorAll("button")].find((b) => b.textContent === app.t("act_confirm") || b.textContent === app.t("sure")) as HTMLButtonElement;
+    await click(confirm(), 1);
+    await click(confirm(), 2);
+    expect(confirmed).toEqual([]);
+    expect(confirm().textContent).toBe(app.t("sure"));
+    question = "q2";
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3100);
+    });
+    expect(confirm().textContent).toBe(app.t("act_confirm"));
+    await click(confirm(), 1);
+    expect(confirmed).toEqual([]);
+    await click(confirm(), 1);
+    expect(confirmed).toEqual(["q2"]);
+  });
+});
+
 describe("what is said when an order or a stop fails", () => {
   const lost = new ApiError(0, "timeout", "15000 ms");
 

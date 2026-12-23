@@ -24,6 +24,7 @@ import { MachinePage } from "./pages/MachinePage";
 import { AccessPage, MachinesPage, ServerPage, UpdatesPage } from "./pages/Configure";
 import { AboutPage, AccountPage, PreferencesPage } from "./pages/Account";
 import { ServicesProvider } from "./services/context";
+import { StopAll } from "./components/StopAll";
 
 // the pages of the common services load when they are first opened
 const ProjectsPage = lazy(() => import("./pages/ProjectsPage").then((m) => ({ default: m.ProjectsPage })));
@@ -301,6 +302,7 @@ export default function App() {
               </button>
             </div>
           </header>
+          <StopAll />
           {!reachable && (
             <div className="lost" role="alert">
               {t("net_lost")}

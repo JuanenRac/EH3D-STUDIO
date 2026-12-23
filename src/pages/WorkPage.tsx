@@ -378,11 +378,13 @@ function QueueCard({ jobs, machines, reload }: { jobs: WorkJobSummary[] | null; 
                           <StartButton key={a} label={t("act_start")} disabled={busy} onConfirm={() => void act(j, a)} />
                         ) : a === "authorize" ? (
                           <StartButton key={a} label={t("wk_authorize")} disabled={busy} onConfirm={() => void act(j, a)} />
+                        ) : a === "resume" ? (
+                          <StartButton key={a} label={t("act_resume")} disabled={busy} onConfirm={() => void act(j, a)} />
                         ) : NEEDS_CONFIRMATION.includes(a) ? (
                           <DangerButton key={a} label={a === "remove" ? t("act_delete") : t("act_stop")} disabled={busy} onConfirm={() => void act(j, a)} />
                         ) : (
                           <button key={a} disabled={busy} onClick={() => void act(j, a)}>
-                            {a === "pause" ? t("act_pause") : t("act_resume")}
+                            {t("act_pause")}
                           </button>
                         ),
                       )}
