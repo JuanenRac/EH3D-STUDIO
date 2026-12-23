@@ -17,6 +17,7 @@ import { PrintersCard } from "../components/Printers";
 import { BambuOrdersCard } from "../components/BambuOrders";
 import { PrinterMachinesCard } from "../components/PrinterMachines";
 import { CncPositionCard } from "../components/CncPosition";
+import { HandMoveCard } from "../components/HandMove";
 import { GerberReport } from "../components/GerberReport";
 import { ArtifactsCard, SharedProjectsCard, TasksCard } from "../components/SharedWork";
 import { FarmCard, SliceCard } from "../components/SliceFarm";
@@ -161,6 +162,7 @@ export function WorkPage({ route }: { route: string }) {
           <>
             <MachinesCard machines={machines.data ?? null} plugins={plugins.data ?? null} reload={reloadAll} />
             <CncPositionCard machines={machines.data ?? []} />
+            <HandMoveCard machines={machines.data ?? []} />
           </>
         )}
         {STATION_PLUGINS.map(

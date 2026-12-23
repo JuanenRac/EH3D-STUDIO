@@ -50,6 +50,8 @@ export interface Request {
   contentType?: string;
   /** A file goes or comes: the longer time limit applies. */
   transfer?: boolean;
+  /** The request still goes when the page is being closed. */
+  keepalive?: boolean;
   /** Overrides the limit of the download for this request. */
   maxDownload?: number;
   /** Overrides the number of new tries of a read. */
@@ -173,7 +175,7 @@ export class ServiceHttp {
     });
     try {
       const answer = async (): Promise<Reply> => {
-        const r = await this.fetcher(API_BASE + withQuery(path, req.query), { method, headers, body, signal: controller.signal });
+        const r = await this.fetcher(API_BASE + withQuery(path, req.query), { method, headers, body, signal: controller.signal, ...(req.keepalive ? { keepalive: true } : {}) });
         const bytes = await readLimited(r, max);
         return { status: r.status, headers: r.headers, body: bytes };
       };

@@ -3,7 +3,7 @@
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
 // GPL-3.0-or-later - see LICENSE
 // =============================================================================
-/* Where the CNC machines of the server are, read only and only while the person keeps it open. There is no jog here. Nothing is drawn without such a machine. GPL-3.0-or-later. */
+/* Where the CNC machines of the server are, read only and only while the person keeps it open. The jog is in HandMove.tsx. Nothing is drawn without such a machine. GPL-3.0-or-later. */
 import { useState } from "react";
 import { useApp, usePolled } from "../context";
 import { useServices } from "../services/context";
