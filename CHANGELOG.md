@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The attachments card checks the integrity of an `.eh3d` file before opening it:** every entry is compared with `integrity.json` (size and SHA-256, computed in the browser, also on a page served without HTTPS), and a file that does not match, is cut, has bytes after its end or repeats a name is refused with a warning, as is another major of the format. Branches and files of a newer 1.x that nobody knows are accepted. Tested with test files of the `.eh3d` specification, not on a real installation.
+
 ## [0.3.5] - Two-step sign-in, backups and health, and move by hand (tried against doubles only)
 
 - **Two-step sign-in and the switch of the encrypted backups (needs the server with them; tried against doubles of the server only):** the Account page turns on a code of an authenticator app for the own account (QR code, recovery codes shown once), the sign-in asks for it when the server says so, an administrator can take it off another person, and the card of the backups turns them on and off. Texts in the eight languages; the copy of the settings contract and of the error codes follows the server.

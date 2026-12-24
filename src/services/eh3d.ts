@@ -5,11 +5,12 @@
 // =============================================================================
 /*
  * The attachments of an `.eh3d` project, read in the browser from the file a person chooses (docs/FORMAT_EH3D.md of EH3D-COMMON): a ZIP with `attachments/index.json` and the bytes under
- * `attachments/blobs/<sha256>/00000, 00001...`. Only the parts that are asked for are read from the file, nothing is sent anywhere and nothing is run: text and pictures are shown, any
- * other kind can only be saved as a copy. GPL-3.0-or-later.
+ * `attachments/blobs/<sha256>/00000, 00001...`. Before anything of it is used, the whole file is checked against its `integrity.json` (the `.eh3d` specification, EH3D-SPEC): a file that
+ * does not match is refused. Nothing is sent anywhere and nothing is run: text and pictures are shown, any other kind can only be saved as a copy. GPL-3.0-or-later.
  */
+import { Sha256, crc32 } from "./sha256";
 
-export type Eh3dProblem = "not_zip" | "unsupported" | "damaged" | "too_large";
+export type Eh3dProblem = "not_zip" | "unsupported" | "damaged" | "integrity" | "too_large";
 
 export class Eh3dError extends Error {
   constructor(public problem: Eh3dProblem) {
@@ -19,6 +20,7 @@ export class Eh3dError extends Error {
 
 interface Entry {
   method: number;
+  crc: number;
   packed: number;
   size: number;
   offset: number;
@@ -26,7 +28,15 @@ interface Entry {
 
 /** The most the viewer takes into memory: the index, a text or a picture it shows, a copy it saves. */
 export const LIMITS = { index: 8 * 1024 * 1024, text: 1024 * 1024, image: 32 * 1024 * 1024, save: 256 * 1024 * 1024 };
-const MOST_ENTRIES = 60000;
+// the limits of the specification for a whole file (chapter 5)
+const MOST_ENTRIES = 50000;
+const MOST_RECORD = 16 * 1024 * 1024;
+const MOST_INTEGRITY = 64 * 1024 * 1024;
+const MOST_ENTRY = 256 * 1024 * 1024;
+const MOST_DATA_ENTRY = 1024 * 1024 * 1024;
+const DATA_ROOTS = /^(cad|3dp|cnc|pnp|laser|manufacturing)\//;
+const MOST_TOTAL = 0xfffffffe;
+const CHUNK = 1024 * 1024;
 
 async function bytesOf(file: Blob, from: number, to: number): Promise<Uint8Array> {
   return new Uint8Array(await file.slice(from, to).arrayBuffer());
@@ -35,74 +45,161 @@ async function bytesOf(file: Blob, from: number, to: number): Promise<Uint8Array
 const u16 = (b: Uint8Array, at: number) => b[at] | (b[at + 1] << 8);
 const u32 = (b: Uint8Array, at: number) => (u16(b, at) | (u16(b, at + 2) << 16)) >>> 0;
 
-/** The entries of the central directory of a ZIP. */
+/** The entries of the central directory of a ZIP. A ZIP that is cut, has bytes after its end or names an entry twice is refused. */
 export async function entriesOf(file: Blob): Promise<Map<string, Entry>> {
   const tailStart = Math.max(0, file.size - 65557);
   const tail = await bytesOf(file, tailStart, file.size);
   let end = -1;
+  let trailing = false;
   for (let i = tail.length - 22; i >= 0; i--) {
-    if (u32(tail, i) === 0x06054b50) {
+    if (u32(tail, i) !== 0x06054b50) continue;
+    const stop = i + 22 + u16(tail, i + 20);
+    if (stop === tail.length) {
       end = i;
       break;
     }
+    if (stop < tail.length) trailing = true;
   }
-  if (end < 0) throw new Eh3dError("not_zip");
+  if (end < 0) {
+    const head = await bytesOf(file, 0, 4);
+    // bytes after the end, or a file that starts as a ZIP and has no end: damaged, not another kind of file
+    throw new Eh3dError(trailing || (head.length === 4 && u32(head, 0) === 0x04034b50) ? "damaged" : "not_zip");
+  }
+  if (u16(tail, end + 4) !== 0 || u16(tail, end + 6) !== 0) throw new Eh3dError("damaged");
   const count = u16(tail, end + 10);
   const length = u32(tail, end + 12);
   const start = u32(tail, end + 16);
-  if (count === 0xffff || start === 0xffffffff || count > MOST_ENTRIES) throw new Eh3dError("unsupported");
-  if (start + length > file.size) throw new Eh3dError("damaged");
+  if (count === 0xffff || start === 0xffffffff || length === 0xffffffff) throw new Eh3dError("unsupported");
+  if (count > MOST_ENTRIES) throw new Eh3dError("too_large");
+  if (start + length > tailStart + end) throw new Eh3dError("damaged");
   const dir = await bytesOf(file, start, start + length);
   const out = new Map<string, Entry>();
+  const seen = new Set<string>();
+  const names = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
   let at = 0;
+  let total = 0;
   for (let n = 0; n < count; n++) {
     if (at + 46 > dir.length || u32(dir, at) !== 0x02014b50) throw new Eh3dError("damaged");
     const nameLength = u16(dir, at + 28);
-    const name = new TextDecoder().decode(dir.subarray(at + 46, at + 46 + nameLength));
-    out.set(name, { method: u16(dir, at + 10), packed: u32(dir, at + 20), size: u32(dir, at + 24), offset: u32(dir, at + 42) });
+    let name: string;
+    try {
+      name = names.decode(dir.subarray(at + 46, at + 46 + nameLength));
+    } catch {
+      throw new Eh3dError("damaged");
+    }
+    const key = name.normalize("NFC").toLowerCase();
+    if (seen.has(key)) throw new Eh3dError("damaged");
+    seen.add(key);
+    const entry = { method: u16(dir, at + 10), crc: u32(dir, at + 16), packed: u32(dir, at + 20), size: u32(dir, at + 24), offset: u32(dir, at + 42) };
+    total += entry.size;
+    if (entry.size > (DATA_ROOTS.test(name) ? MOST_DATA_ENTRY : MOST_ENTRY) || total > MOST_TOTAL) throw new Eh3dError("too_large");
+    if (entry.offset + 30 > start) throw new Eh3dError("damaged");
+    out.set(name, entry);
     at += 46 + nameLength + u16(dir, at + 30) + u16(dir, at + 32);
   }
+  if (at !== dir.length) throw new Eh3dError("damaged");
   return out;
+}
+
+/** Gives the content of an entry to `sink` in pieces. More or fewer bytes than announced, or another CRC-32, is refused. */
+async function streamEntry(file: Blob, entry: Entry, sink: (piece: Uint8Array) => void): Promise<void> {
+  const head = await bytesOf(file, entry.offset, entry.offset + 30);
+  if (head.length < 30 || u32(head, 0) !== 0x04034b50) throw new Eh3dError("damaged");
+  const from = entry.offset + 30 + u16(head, 26) + u16(head, 28);
+  if (from + entry.packed > file.size) throw new Eh3dError("damaged");
+  if (entry.method !== 0 && entry.method !== 8) throw new Eh3dError("unsupported");
+  let next = from;
+  const source = new ReadableStream<Uint8Array>({
+    async pull(c) {
+      if (next >= from + entry.packed) return c.close();
+      const to = Math.min(next + CHUNK, from + entry.packed);
+      c.enqueue(await bytesOf(file, next, to));
+      next = to;
+    },
+  });
+  let size = 0;
+  let crc = 0;
+  try {
+    const stream = entry.method === 0 ? source : source.pipeThrough(new DecompressionStream("deflate-raw") as unknown as ReadableWritablePair<Uint8Array, Uint8Array>);
+    const reader = stream.getReader();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.length;
+      if (size > entry.size) {
+        await reader.cancel();
+        throw new Eh3dError("damaged");
+      }
+      crc = crc32(value, crc);
+      sink(value);
+    }
+  } catch (e) {
+    throw e instanceof Eh3dError ? e : new Eh3dError("damaged");
+  }
+  if (size !== entry.size || crc !== entry.crc) throw new Eh3dError("damaged");
 }
 
 /** The content of an entry, never more than it says it has (a file that unpacks to more is refused). */
 export async function readEntry(file: Blob, entry: Entry, most: number): Promise<Uint8Array> {
   if (entry.size > most) throw new Eh3dError("too_large");
-  const head = await bytesOf(file, entry.offset, entry.offset + 30);
-  if (head.length < 30 || u32(head, 0) !== 0x04034b50) throw new Eh3dError("damaged");
-  const from = entry.offset + 30 + u16(head, 26) + u16(head, 28);
-  const packed = await bytesOf(file, from, from + entry.packed);
-  if (packed.length !== entry.packed) throw new Eh3dError("damaged");
-  if (entry.method === 0) {
-    if (packed.length !== entry.size) throw new Eh3dError("damaged");
-    return packed;
-  }
-  if (entry.method !== 8) throw new Eh3dError("unsupported");
   const out = new Uint8Array(entry.size);
   let at = 0;
-  try {
-    const source = new ReadableStream<Uint8Array>({
-      start(c) {
-        c.enqueue(packed);
-        c.close();
-      },
-    });
-    const reader = source.pipeThrough(new DecompressionStream("deflate-raw") as unknown as ReadableWritablePair<Uint8Array, Uint8Array>).getReader();
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      if (at + value.length > out.length) {
-        await reader.cancel();
-        throw new Eh3dError("damaged");
-      }
-      out.set(value, at);
-      at += value.length;
-    }
-  } catch (e) {
-    throw e instanceof Eh3dError ? e : new Eh3dError("damaged");
-  }
-  if (at !== entry.size) throw new Eh3dError("damaged");
+  await streamEntry(file, entry, (piece) => {
+    out.set(piece, at);
+    at += piece.length;
+  });
   return out;
+}
+
+async function record(file: Blob, entry: Entry, most: number, problem: Eh3dProblem): Promise<Record<string, unknown>> {
+  const bytes = await readEntry(file, entry, most);
+  let value: unknown;
+  try {
+    value = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+  } catch {
+    throw new Eh3dError(problem);
+  }
+  if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Eh3dError(problem);
+  return value as Record<string, unknown>;
+}
+
+/** Any 1.x is read, whatever it adds; another major, or a newer shape of `project.json`, is not. */
+function checkVersions(project: Record<string, unknown>): void {
+  if (typeof project.schema === "number" && project.schema > 1) throw new Eh3dError("unsupported");
+  const format = project.format_version;
+  if (typeof format !== "string" || !/^\d+\.\d+\.\d+$/.test(format)) throw new Eh3dError("damaged");
+  const container = project.container_version;
+  if (!format.startsWith("1.") || typeof container !== "string" || !/^1\.\d+$/.test(container)) throw new Eh3dError("unsupported");
+}
+
+/** Checks `integrity.json` against every entry of the file: each one but itself is listed, is there, and has that size and SHA-256. */
+export async function verifyIntegrity(file: Blob, entries: Map<string, Entry>): Promise<void> {
+  const own = entries.get("integrity.json");
+  if (!own) throw new Eh3dError("integrity");
+  const kept = await record(file, own, MOST_INTEGRITY, "integrity");
+  const files = kept.files;
+  if (kept.algorithm !== "sha256" || typeof files !== "object" || files === null || Array.isArray(files)) throw new Eh3dError("integrity");
+  const listed = new Map(Object.entries(files as Record<string, unknown>));
+  // the names first: a file with an entry too many or too few is refused without unpacking it
+  if (listed.size !== entries.size - 1) throw new Eh3dError("integrity");
+  for (const [name, entry] of entries) {
+    if (name === "integrity.json") continue;
+    const want = listed.get(name) as { sha256?: unknown; size?: unknown } | null | undefined;
+    if (!want || want.size !== entry.size || typeof want.sha256 !== "string") throw new Eh3dError("integrity");
+  }
+  let since = 0;
+  for (const [name, entry] of entries) {
+    if (name === "integrity.json") continue;
+    const hash = new Sha256();
+    await streamEntry(file, entry, (piece) => hash.update(piece));
+    if (hash.hex() !== (listed.get(name) as { sha256: string }).sha256) throw new Eh3dError("integrity");
+    since += entry.size;
+    if (since >= 16 * CHUNK) {
+      since = 0;
+      // lets the page draw while a large project is checked
+      await new Promise((done) => setTimeout(done, 0));
+    }
+  }
 }
 
 export interface Attachment {
@@ -166,22 +263,21 @@ function readIndex(text: string): Attachment[] {
   return out;
 }
 
+/** Opens a project only when the whole file matches its integrity record; branches and files nobody knows are accepted like any other. */
 export async function openProject(file: Blob): Promise<Project> {
   const entries = await entriesOf(file);
-  if (!entries.has("project.json")) throw new Eh3dError("not_zip");
+  const project = entries.get("project.json");
+  if (!project) throw new Eh3dError("not_zip");
+  if (!entries.has("integrity.json")) throw new Eh3dError("integrity");
+  checkVersions(await record(file, project, MOST_RECORD, "damaged"));
+  await verifyIntegrity(file, entries);
   const index = entries.get("attachments/index.json");
   const attachments = index ? readIndex(new TextDecoder().decode(await readEntry(file, index, LIMITS.index))) : [];
   return { file, entries, attachments };
 }
 
-export interface Content {
-  bytes: Uint8Array;
-  /** The content has the SHA-256 the index says; null where the browser cannot tell (a page not served over HTTPS). */
-  verified: boolean | null;
-}
-
-/** The bytes of an attachment that is inside the file. */
-export async function readAttachment(p: Project, a: Attachment, most: number): Promise<Content> {
+/** The bytes of an attachment that is inside the file, checked against the SHA-256 that names it. */
+export async function readAttachment(p: Project, a: Attachment, most: number): Promise<Uint8Array> {
   const parts: Entry[] = [];
   for (let n = 0; ; n++) {
     const e = p.entries.get(`attachments/blobs/${a.sha256}/${String(n).padStart(5, "0")}`);
@@ -197,12 +293,10 @@ export async function readAttachment(p: Project, a: Attachment, most: number): P
     bytes.set(await readEntry(p.file, e, most), at);
     at += e.size;
   }
-  const subtle = globalThis.crypto?.subtle;
-  if (!subtle) return { bytes, verified: null };
-  const digest = new Uint8Array(await subtle.digest("SHA-256", bytes as unknown as BufferSource));
-  const hex = Array.from(digest, (b) => b.toString(16).padStart(2, "0")).join("");
-  if (hex !== a.sha256) throw new Eh3dError("damaged");
-  return { bytes, verified: true };
+  const hash = new Sha256();
+  hash.update(bytes);
+  if (hash.hex() !== a.sha256) throw new Eh3dError("damaged");
+  return bytes;
 }
 
 /** The type of a picture the browser can show without running anything, told by its first bytes; null for anything else (SVG among them). */
