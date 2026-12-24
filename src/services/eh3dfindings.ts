@@ -72,10 +72,11 @@ const bytesIn = (value: string) => new TextEncoder().encode(value).length;
 
 function localized(value: unknown): void {
   const entries = Object.entries(object(value));
-  need(entries.every(([key]) => LANGUAGES.includes(key)));
   need(entries.length === 0 || entries.some(([key]) => key === "en"));
+  need(entries.every(([, text]) => typeof text === "string"));
+  // a language of a newer version is ignored
   // eslint-disable-next-line no-control-regex
-  need(entries.every(([, text]) => typeof text === "string" && !/[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/.test(text)));
+  need(entries.every(([key, text]) => !LANGUAGES.includes(key) || !/[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/.test(text as string)));
 }
 
 function webAddress(value: unknown): string {
@@ -103,21 +104,22 @@ async function checkDocuments(files: Files, read: ReadJson): Promise<void> {
     const d = item as Json;
     need(files.has(path) && !documents.has(path));
     localized(d.title);
-    need(d.lang === undefined || d.lang === null || LANGUAGES.includes(d.lang as string));
-    need(KINDS[path.slice(path.lastIndexOf(".") + 1).toLowerCase()] === kind);
+    need(d.lang === undefined || d.lang === null || typeof d.lang === "string");
+    // a kind of a newer version is not checked
+    need(!Object.values(KINDS).includes(kind) || KINDS[path.slice(path.lastIndexOf(".") + 1).toLowerCase()] === kind);
     documents.set(path, d);
   }
   for (const d of documents.values()) {
     if (d.translation_of === undefined || d.translation_of === null) continue;
     const source = documents.get(d.translation_of as string);
-    need(source && source.lang !== d.lang);
+    need(source && source !== d && !(typeof d.lang === "string" && source.lang === d.lang));
   }
 }
 
 async function checkAttachments(files: Files, read: ReadJson): Promise<void> {
   need(files.has("index.json"));
   const index = object(await read("index.json"));
-  need((index.schema ?? 1) === 1);
+  need(!("schema" in index) || index.schema === 1);
   const items = list(index.attachments);
   need(items.length <= 10000);
   const seen = new Set<string>();
@@ -127,6 +129,7 @@ async function checkAttachments(files: Files, read: ReadJson): Promise<void> {
     need(HEX64.test(sha256) && !seen.has(sha256));
     seen.add(sha256);
     localized(item.title ?? {});
+    for (const key of ["danger", "added"]) need(item[key] === undefined || item[key] === null || typeof item[key] === "string");
     need(!/[/\\]/.test(name) && !["", ".", ".."].includes(name) && bytesIn(name) <= 150);
     if (storage === "link") {
       need(!webAddress(item.url).split("//")[1].split("/")[0].includes("@"));

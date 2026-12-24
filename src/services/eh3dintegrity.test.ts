@@ -26,6 +26,9 @@ describe("the integrity of an .eh3d file", () => {
     "origin-report",
     "encrypted-branch",
     "unknown-members",
+    "newer-document-kind-and-language",
+    "translation-without-lang",
+    "attachments-without-schema",
   ])("opens %s without a warning", async (name) => {
     await expect(openProject(vector(`valid-${name}`))).resolves.toMatchObject({ findings: [], signed: [] });
   });
@@ -43,6 +46,10 @@ describe("the integrity of an .eh3d file", () => {
     ["invalid-plain-text-title", 15, "docs/project"],
     ["invalid-attachments-without-index", 15, "attachments"],
     ["invalid-bad-origin-report", 15, "pcb"],
+    ["invalid-translation-same-language", 15, "docs/project"],
+    ["invalid-translation-of-itself", 15, "docs/project"],
+    ["invalid-attachments-newer-schema", 15, "attachments"],
+    ["invalid-danger-not-a-text", 15, "attachments"],
   ] as const)("opens %s with its warning", async (name, code, branch) => {
     await expect(openProject(vector(name))).resolves.toMatchObject({ findings: [{ code, branch }] });
   });
@@ -54,8 +61,22 @@ describe("the integrity of an .eh3d file", () => {
     expect(p.signed.length).toBeGreaterThan(1);
   });
 
+  it.each(["valid-signed-newer-members", "valid-unknown-signature-algorithm"])("opens %s and tells its signature", async (name) => {
+    const p = await openProject(vector(name));
+    expect(p.findings).toEqual([]);
+    expect(p.signed.length).toBeGreaterThan(0);
+  });
+
   it.each([
     ["no-integrity", "integrity", 10],
+    ["local-name-mismatch", "damaged", 7],
+    ["integrity-too-large", "too_large", 11],
+    ["branch-record-too-large", "too_large", 11],
+    ["optional-record-too-large", "too_large", 11],
+    ["audit-log-too-large", "too_large", 11],
+    ["empty-id", "damaged", 15],
+    ["long-id", "damaged", 15],
+    ["empty-name", "damaged", 15],
     ["wrong-digest", "integrity", 10],
     ["unlisted-entry", "integrity", 10],
     ["crc-mismatch", "damaged", 7],

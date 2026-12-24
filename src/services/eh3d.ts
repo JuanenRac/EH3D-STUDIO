@@ -41,6 +41,10 @@ const MOST_ENTRIES = 50000;
 const MOST_RECORD = 16 * 1024 * 1024;
 const MOST_INTEGRITY = 64 * 1024 * 1024;
 const MOST_AUDIT = 64 * 1024 * 1024;
+const MOST_DIRECTORY = 64 * 1024 * 1024;
+// the entries that are read as records
+const RECORD_NAME =
+  /^(project\.json|common\/meta\/meta\.json|attachments\/index\.json|docs\/[a-z0-9]([a-z0-9-]{0,30}[a-z0-9])?\/index\.json|(docs\/[a-z0-9]([a-z0-9-]{0,30}[a-z0-9])?|(?!x-|docs\/|audit\/)[a-z0-9]([a-z0-9-]{0,30}[a-z0-9])?)\/(branch\.json|origin\/report\.json))$/;
 const MOST_NAME = 240;
 const RESERVED = /^(con|prn|aux|nul|conin\$|conout\$|(com|lpt)[1-9\u00b9\u00b2\u00b3])$/;
 const BRANCH_ENTRY = /^(docs\/[a-z0-9]([a-z0-9-]{0,30}[a-z0-9])?|[a-z0-9]([a-z0-9-]{0,30}[a-z0-9])?)\/./;
@@ -73,6 +77,14 @@ function zip64Extra(extra: Uint8Array): boolean {
   return false;
 }
 
+/** The most bytes an entry of this name may have (chapter 5). */
+function mostFor(name: string): number {
+  if (RECORD_NAME.test(name)) return MOST_RECORD;
+  if (name === "integrity.json") return MOST_INTEGRITY;
+  if (name === "audit/log.jsonl") return MOST_AUDIT;
+  return DATA_ROOTS.test(name) ? MOST_DATA_ENTRY : MOST_ENTRY;
+}
+
 /** The entries of the central directory of a ZIP. An archive that breaks a rule of the container (chapter 1 of the specification) is refused as a whole. */
 export async function entriesOf(file: Blob): Promise<Map<string, Entry>> {
   const tailStart = Math.max(0, file.size - 65557);
@@ -102,7 +114,7 @@ export async function entriesOf(file: Blob): Promise<Map<string, Entry>> {
   const locator = endAt >= 20 ? await bytesOf(file, endAt - 20, endAt - 16) : null;
   if (count === 0xffff || start === 0xffffffff || length === 0xffffffff || (locator !== null && u32(locator, 0) === 0x07064b50)) throw new Eh3dError("entry", 5);
   if (start + length !== endAt) throw new Eh3dError("damaged", 7);
-  if (count > MOST_ENTRIES) throw new Eh3dError("too_large", 11);
+  if (count > MOST_ENTRIES || length > MOST_DIRECTORY) throw new Eh3dError("too_large", 11);
   const dir = await bytesOf(file, start, start + length);
   const out = new Map<string, Entry>();
   const seen = new Set<string>();
@@ -137,9 +149,11 @@ export async function entriesOf(file: Blob): Promise<Map<string, Entry>> {
     seen.add(key);
     const entry = { crc: u32(dir, at + 16), packed: u32(dir, at + 20), size: u32(dir, at + 24), offset: u32(dir, at + 42) };
     total += entry.size;
-    const most = name === "audit/log.jsonl" ? MOST_AUDIT : DATA_ROOTS.test(name) ? MOST_DATA_ENTRY : MOST_ENTRY;
-    if (entry.size > most || total > MOST_TOTAL) throw new Eh3dError("too_large", 11);
+    if (entry.size > mostFor(name) || total > MOST_TOTAL) throw new Eh3dError("too_large", 11);
     if (entry.offset >= start) throw new Eh3dError("damaged", 7);
+    // another reader may take the name from the local header: both have to say the same
+    const local = await bytesOf(file, entry.offset, entry.offset + 30 + raw.length);
+    if (local.length < 30 + raw.length || u32(local, 0) !== 0x04034b50 || u16(local, 26) !== raw.length || raw.some((b, i) => local[30 + i] !== b)) throw new Eh3dError("damaged", 7);
     out.set(name, entry);
     at += 46 + nameLength + extraLength + u16(dir, at + 32);
   }
@@ -234,8 +248,8 @@ function checkProject(project: Record<string, unknown>): ProjectRecord {
   const shaped =
     strings(project, "container_version", "id", "name", "units") &&
     Number.isInteger(schema) &&
-    (id as string).length >= 1 &&
-    (id as string).length <= 128 &&
+    [...(id as string)].length >= 1 &&
+    [...(id as string)].length <= 128 &&
     name !== "" &&
     Array.isArray(branches) &&
     branches.every((b) => strings(b, "id", "app", "format", "app_version", "content_hash")) &&
