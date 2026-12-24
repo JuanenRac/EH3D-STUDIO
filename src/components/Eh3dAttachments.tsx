@@ -4,24 +4,27 @@
 // GPL-3.0-or-later - see LICENSE
 // =============================================================================
 /* The attachments of an `.eh3d` file a person chooses: the list, text and pictures shown inside, a copy saved of anything else. The file stays in the browser. Nothing is run, a link is
- * only written out, and saving a program, a script, a page, an archive or an unknown file asks first. A file that fails its integrity check is not opened. GPL-3.0-or-later. */
+ * only written out, and saving a program, a script, a page, an archive or an unknown file asks first. A file the standard refuses is not opened, and the warnings of its branches
+ * are listed. GPL-3.0-or-later. */
 import { useEffect, useRef, useState } from "react";
 import { useApp } from "../context";
-import { Eh3dError, LIMITS, openProject, pictureType, readAttachment, viewOf } from "../services/eh3d";
+import { Eh3dError, LIMITS, openProject, packageCode, pictureType, readAttachment, viewOf } from "../services/eh3d";
 import type { Attachment, Project } from "../services/eh3d";
+import type { FindingCode } from "../services/eh3dfindings";
 import { saveBytes } from "../services/format";
 import { bytesText } from "../services/store";
 import type { TextKey } from "../i18n";
 import { Badge, Card, DangerButton, Empty, Field } from "./ui";
 
-const PROBLEMS: Record<Eh3dError["problem"], TextKey> = { not_zip: "ea_not_project", unsupported: "ea_unsupported", damaged: "ea_damaged", integrity: "ea_integrity", too_large: "ea_too_large" };
+const PROBLEMS: Record<Eh3dError["problem"], TextKey> = { not_zip: "ea_not_project", unsupported: "ea_unsupported", damaged: "ea_damaged", integrity: "ea_integrity", too_large: "ea_too_large", entry: "ea_entry" };
+const FINDINGS: Record<FindingCode, TextKey> = { 15: "ea_f015", 16: "ea_f016", 18: "ea_f018", 19: "ea_f019", 21: "ea_f021", 24: "ea_f024" };
 
 type Shown = { id: string; name: string; text?: string; picture?: string };
 
 export function Eh3dAttachments() {
   const { t } = useApp();
   const [project, setProject] = useState<Project | null>(null);
-  const [problem, setProblem] = useState<TextKey | null>(null);
+  const [problem, setProblem] = useState<{ text: TextKey; code?: number } | null>(null);
   const [shown, setShown] = useState<Shown | null>(null);
   const [checking, setChecking] = useState(false);
   // only the file chosen last may answer: the check of a large one can end after that of a later one
@@ -31,7 +34,7 @@ export function Eh3dAttachments() {
   const picture = shown?.picture;
   useEffect(() => () => void (picture && URL.revokeObjectURL(picture)), [picture]);
 
-  const fail = (e: unknown) => setProblem(e instanceof Eh3dError ? PROBLEMS[e.problem] : "ea_damaged");
+  const fail = (e: unknown) => setProblem(e instanceof Eh3dError ? { text: PROBLEMS[e.problem], code: e.code } : { text: "ea_damaged" });
 
   const open = async (file: File | null) => {
     const mine = ++chosen.current;
@@ -59,7 +62,7 @@ export function Eh3dAttachments() {
       if (kind === "text") setShown({ ...base, text: new TextDecoder().decode(content) });
       else {
         const type = pictureType(content);
-        if (!type) setProblem("ea_no_view");
+        if (!type) setProblem({ text: "ea_no_view" });
         else setShown({ ...base, picture: URL.createObjectURL(new Blob([content as unknown as BlobPart], { type })) });
       }
     } catch (e) {
@@ -89,7 +92,25 @@ export function Eh3dAttachments() {
       )}
       {problem && (
         <p className="error" role="alert">
-          {t(problem)}
+          {t(problem.text)}
+          {problem.code !== undefined && ` (${packageCode(problem.code)})`}
+        </p>
+      )}
+      {project && project.findings.length > 0 && (
+        <section aria-label={t("ea_warnings")}>
+          <h4>{t("ea_warnings")}</h4>
+          <ul>
+            {project.findings.map((f) => (
+              <li key={`${f.code} ${f.branch}`}>
+                <strong>{f.branch ?? t("ea_whole")}</strong>: {t(FINDINGS[f.code])} <code>{packageCode(f.code)}</code>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {project && project.signed.length > 0 && (
+        <p className="hint">
+          {t("ea_signed")} {project.signed.map((b) => b ?? t("ea_whole")).join(", ")}
         </p>
       )}
       {project && project.attachments.length === 0 && <Empty>{t("ea_none")}</Empty>}

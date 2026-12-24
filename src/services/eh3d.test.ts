@@ -9,25 +9,25 @@ import { crc32, deflateRawSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { Eh3dError, LIMITS, openProject, pictureType, readAttachment, safeName, viewOf } from "./eh3d";
 
-/** A ZIP with these entries, each stored or deflated. `claim` makes an entry say another unpacked size. */
-function zip(files: { name: string; data: Uint8Array; stored?: boolean; claim?: number }[]): Blob {
+/** A ZIP with these entries, deflated. `claim` makes an entry say another unpacked size. */
+function zip(files: { name: string; data: Uint8Array; claim?: number }[]): Blob {
   const local: Buffer[] = [];
   const central: Buffer[] = [];
   let offset = 0;
   for (const f of files) {
     const name = Buffer.from(f.name);
-    const packed = f.stored ? Buffer.from(f.data) : deflateRawSync(f.data);
+    const packed = deflateRawSync(f.data);
     const size = f.claim ?? f.data.length;
     const head = Buffer.alloc(30);
     head.writeUInt32LE(0x04034b50, 0);
-    head.writeUInt16LE(f.stored ? 0 : 8, 8);
+    head.writeUInt16LE(8, 8);
     head.writeUInt32LE(crc32(f.data), 14);
     head.writeUInt32LE(packed.length, 18);
     head.writeUInt32LE(size, 22);
     head.writeUInt16LE(name.length, 26);
     const dir = Buffer.alloc(46);
     dir.writeUInt32LE(0x02014b50, 0);
-    dir.writeUInt16LE(f.stored ? 0 : 8, 10);
+    dir.writeUInt16LE(8, 10);
     dir.writeUInt32LE(crc32(f.data), 16);
     dir.writeUInt32LE(packed.length, 20);
     dir.writeUInt32LE(size, 24);
@@ -50,11 +50,11 @@ function zip(files: { name: string; data: Uint8Array; stored?: boolean; claim?: 
 const bytes = (s: string) => new TextEncoder().encode(s);
 const sha = (b: Uint8Array) => createHash("sha256").update(b).digest("hex");
 
-const PROJECT = bytes('{"schema":1,"format_version":"1.0.0","container_version":"1.0"}');
+const PROJECT = bytes('{"schema":1,"format_version":"1.0.0","container_version":"1.0","id":"a","name":"A","units":"millimetres","branches":[]}');
 
 /** A project with these entries and an integrity record that matches them (of the bytes given, whatever `claim` says). */
 function sealed(files: { name: string; data: Uint8Array; claim?: number }[]): Blob {
-  const all = [{ name: "project.json", data: PROJECT, stored: true }, ...files];
+  const all = [{ name: "project.json", data: PROJECT }, ...files];
   const record = { algorithm: "sha256", files: Object.fromEntries(all.map((f) => [f.name, { sha256: sha(f.data), size: ("claim" in f ? f.claim : undefined) ?? f.data.length }])) };
   return zip([...all, { name: "integrity.json", data: bytes(JSON.stringify(record)) }]);
 }
@@ -86,14 +86,15 @@ describe("the attachments of an .eh3d project", () => {
     const swapped = await openProject(project({ schema: 1, attachments: [record] }, [{ name: `attachments/blobs/${id}/00000`, data: other }]));
     await expect(readAttachment(swapped, swapped.attachments[0], LIMITS.text)).rejects.toEqual(new Eh3dError("damaged"));
     const bomb = project({ schema: 1, attachments: [{ ...record, size: 10 }] }, [{ name: `attachments/blobs/${id}/00000`, data: note, claim: 10 }]);
-    await expect(openProject(bomb)).rejects.toEqual(new Eh3dError("damaged"));
+    await expect(openProject(bomb)).rejects.toMatchObject({ problem: "damaged", code: 7 });
     await expect(readAttachment(swapped, swapped.attachments[0], 5)).rejects.toEqual(new Eh3dError("too_large"));
   });
 
-  it("refuses what is not a project and a newer index", async () => {
+  it("refuses what is not a project and warns about a newer index", async () => {
     await expect(openProject(new Blob(["not a zip at all"]))).rejects.toEqual(new Eh3dError("not_zip"));
-    await expect(openProject(zip([{ name: "a.txt", data: note }]))).rejects.toEqual(new Eh3dError("not_zip"));
-    await expect(openProject(project({ schema: 2, attachments: [] }))).rejects.toEqual(new Eh3dError("unsupported"));
+    await expect(openProject(zip([{ name: "a.txt", data: note }]))).rejects.toMatchObject({ problem: "integrity", code: 10 });
+    const newer = await openProject(project({ schema: 2, attachments: [record] }));
+    expect([newer.attachments, newer.findings]).toEqual([[], [{ code: 15, branch: "attachments" }]]);
     expect((await openProject(sealed([]))).attachments).toEqual([]);
   });
 

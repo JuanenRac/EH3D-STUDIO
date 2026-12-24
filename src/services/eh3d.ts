@@ -5,33 +5,45 @@
 // =============================================================================
 /*
  * The attachments of an `.eh3d` project, read in the browser from the file a person chooses (docs/FORMAT_EH3D.md of EH3D-COMMON): a ZIP with `attachments/index.json` and the bytes under
- * `attachments/blobs/<sha256>/00000, 00001...`. Before anything of it is used, the whole file is checked against its `integrity.json` (the `.eh3d` specification, EH3D-SPEC): a file that
- * does not match is refused. Nothing is sent anywhere and nothing is run: text and pictures are shown, any other kind can only be saved as a copy. GPL-3.0-or-later.
+ * `attachments/blobs/<sha256>/00000, 00001...`. The file is read as the `.eh3d` specification says (EH3D-SPEC): one that breaks the rules of its container or does not match its
+ * `integrity.json` is refused as a whole, and what is wrong in one branch is a warning (`eh3dfindings.ts`). Nothing is sent anywhere and nothing is run: text and pictures are shown, any
+ * other kind can only be saved as a copy. GPL-3.0-or-later.
  */
+import { diagnose } from "./eh3dfindings";
+import type { Finding, Listed, ProjectRecord } from "./eh3dfindings";
 import { Sha256, crc32 } from "./sha256";
 
-export type Eh3dProblem = "not_zip" | "unsupported" | "damaged" | "integrity" | "too_large";
+export type Eh3dProblem = "not_zip" | "unsupported" | "damaged" | "integrity" | "too_large" | "entry";
 
 export class Eh3dError extends Error {
-  constructor(public problem: Eh3dProblem) {
+  /** `code` is the number of the diagnostic of the specification (`EH3D-PKG-NNN`), where it has one. */
+  constructor(
+    public problem: Eh3dProblem,
+    public code?: number,
+  ) {
     super(problem);
   }
 }
 
+export const packageCode = (code: number) => `EH3D-PKG-${String(code).padStart(3, "0")}`;
+
 interface Entry {
-  method: number;
   crc: number;
   packed: number;
   size: number;
   offset: number;
 }
 
-/** The most the viewer takes into memory: the index, a text or a picture it shows, a copy it saves. */
-export const LIMITS = { index: 8 * 1024 * 1024, text: 1024 * 1024, image: 32 * 1024 * 1024, save: 256 * 1024 * 1024 };
+/** The most the viewer takes into memory: a text or a picture it shows, a copy it saves. */
+export const LIMITS = { text: 1024 * 1024, image: 32 * 1024 * 1024, save: 256 * 1024 * 1024 };
 // the limits of the specification for a whole file (chapter 5)
 const MOST_ENTRIES = 50000;
 const MOST_RECORD = 16 * 1024 * 1024;
 const MOST_INTEGRITY = 64 * 1024 * 1024;
+const MOST_AUDIT = 64 * 1024 * 1024;
+const MOST_NAME = 240;
+const RESERVED = /^(con|prn|aux|nul|conin\$|conout\$|(com|lpt)[1-9\u00b9\u00b2\u00b3])$/;
+const BRANCH_ENTRY = /^(docs\/[a-z0-9]([a-z0-9-]{0,30}[a-z0-9])?|[a-z0-9]([a-z0-9-]{0,30}[a-z0-9])?)\/./;
 const MOST_ENTRY = 256 * 1024 * 1024;
 const MOST_DATA_ENTRY = 1024 * 1024 * 1024;
 const DATA_ROOTS = /^(cad|3dp|cnc|pnp|laser|manufacturing)\//;
@@ -45,7 +57,23 @@ async function bytesOf(file: Blob, from: number, to: number): Promise<Uint8Array
 const u16 = (b: Uint8Array, at: number) => b[at] | (b[at + 1] << 8);
 const u32 = (b: Uint8Array, at: number) => (u16(b, at) | (u16(b, at + 2) << 16)) >>> 0;
 
-/** The entries of the central directory of a ZIP. A ZIP that is cut, has bytes after its end or names an entry twice is refused. */
+/** The name rules of the specification (1.2); `bytes` is the name as the archive holds it. */
+function badName(name: string, bytes: number): boolean {
+  // eslint-disable-next-line no-control-regex
+  if (name === "" || bytes > MOST_NAME || name.normalize("NFC") !== name || /[\\:\u0000-\u001f\u007f-\u009f]/.test(name)) return true;
+  // an empty part is also what a leading or a trailing slash gives
+  return name.split("/").some((part) => part === "" || part === "." || part === ".." || /[. ]$/.test(part) || RESERVED.test(part.split(".")[0].replace(/ +$/, "").toLowerCase()));
+}
+
+/** Whether an extra field of the central directory holds a ZIP64 record. */
+function zip64Extra(extra: Uint8Array): boolean {
+  for (let at = 0; at + 4 <= extra.length; at += 4 + u16(extra, at + 2)) {
+    if (u16(extra, at) === 1) return true;
+  }
+  return false;
+}
+
+/** The entries of the central directory of a ZIP. An archive that breaks a rule of the container (chapter 1 of the specification) is refused as a whole. */
 export async function entriesOf(file: Blob): Promise<Map<string, Entry>> {
   const tailStart = Math.max(0, file.size - 65557);
   const tail = await bytesOf(file, tailStart, file.size);
@@ -63,15 +91,18 @@ export async function entriesOf(file: Blob): Promise<Map<string, Entry>> {
   if (end < 0) {
     const head = await bytesOf(file, 0, 4);
     // bytes after the end, or a file that starts as a ZIP and has no end: damaged, not another kind of file
-    throw new Eh3dError(trailing || (head.length === 4 && u32(head, 0) === 0x04034b50) ? "damaged" : "not_zip");
+    if (trailing || (head.length === 4 && u32(head, 0) === 0x04034b50)) throw new Eh3dError("damaged", 7);
+    throw new Eh3dError("not_zip");
   }
-  if (u16(tail, end + 4) !== 0 || u16(tail, end + 6) !== 0) throw new Eh3dError("damaged");
+  if (u16(tail, end + 4) !== 0 || u16(tail, end + 6) !== 0 || u16(tail, end + 8) !== u16(tail, end + 10)) throw new Eh3dError("damaged", 7);
   const count = u16(tail, end + 10);
   const length = u32(tail, end + 12);
   const start = u32(tail, end + 16);
-  if (count === 0xffff || start === 0xffffffff || length === 0xffffffff) throw new Eh3dError("unsupported");
-  if (count > MOST_ENTRIES) throw new Eh3dError("too_large");
-  if (start + length > tailStart + end) throw new Eh3dError("damaged");
+  const endAt = tailStart + end;
+  const locator = endAt >= 20 ? await bytesOf(file, endAt - 20, endAt - 16) : null;
+  if (count === 0xffff || start === 0xffffffff || length === 0xffffffff || (locator !== null && u32(locator, 0) === 0x07064b50)) throw new Eh3dError("entry", 5);
+  if (start + length !== endAt) throw new Eh3dError("damaged", 7);
+  if (count > MOST_ENTRIES) throw new Eh3dError("too_large", 11);
   const dir = await bytesOf(file, start, start + length);
   const out = new Map<string, Entry>();
   const seen = new Set<string>();
@@ -79,35 +110,58 @@ export async function entriesOf(file: Blob): Promise<Map<string, Entry>> {
   let at = 0;
   let total = 0;
   for (let n = 0; n < count; n++) {
-    if (at + 46 > dir.length || u32(dir, at) !== 0x02014b50) throw new Eh3dError("damaged");
+    if (at + 46 > dir.length || u32(dir, at) !== 0x02014b50) throw new Eh3dError("damaged", 7);
+    const flags = u16(dir, at + 8);
+    const method = u16(dir, at + 10);
     const nameLength = u16(dir, at + 28);
+    const extraLength = u16(dir, at + 30);
+    const raw = dir.subarray(at + 46, at + 46 + nameLength);
     let name: string;
     try {
-      name = names.decode(dir.subarray(at + 46, at + 46 + nameLength));
+      name = names.decode(raw);
     } catch {
-      throw new Eh3dError("damaged");
+      throw new Eh3dError("entry", 1);
     }
+    if (!(flags & 0x0800) && raw.some((b) => b > 0x7f)) throw new Eh3dError("entry", 1);
+    if (zip64Extra(dir.subarray(at + 46 + nameLength, at + 46 + nameLength + extraLength))) throw new Eh3dError("entry", 5);
+    if (flags & 0x0041 || method !== 8) throw new Eh3dError("entry", 6);
+    if (flags & ~0x0808) throw new Eh3dError("entry", 8);
+    // the kind of file a Unix host wrote: a regular file, a folder or nothing
+    const external = u32(dir, at + 38);
+    const unix = u16(dir, at + 4) >> 8 === 3 ? (external >>> 16) & 0o170000 : 0;
+    if (unix !== 0 && unix !== 0o100000 && unix !== 0o040000) throw new Eh3dError("entry", 3);
+    if (name.endsWith("/") || external & 0x10 || unix === 0o040000) throw new Eh3dError("entry", 4);
+    if (badName(name, raw.length)) throw new Eh3dError("entry", 1);
     const key = name.normalize("NFC").toLowerCase();
-    if (seen.has(key)) throw new Eh3dError("damaged");
+    if (seen.has(key)) throw new Eh3dError("damaged", 2);
     seen.add(key);
-    const entry = { method: u16(dir, at + 10), crc: u32(dir, at + 16), packed: u32(dir, at + 20), size: u32(dir, at + 24), offset: u32(dir, at + 42) };
+    const entry = { crc: u32(dir, at + 16), packed: u32(dir, at + 20), size: u32(dir, at + 24), offset: u32(dir, at + 42) };
     total += entry.size;
-    if (entry.size > (DATA_ROOTS.test(name) ? MOST_DATA_ENTRY : MOST_ENTRY) || total > MOST_TOTAL) throw new Eh3dError("too_large");
-    if (entry.offset + 30 > start) throw new Eh3dError("damaged");
+    const most = name === "audit/log.jsonl" ? MOST_AUDIT : DATA_ROOTS.test(name) ? MOST_DATA_ENTRY : MOST_ENTRY;
+    if (entry.size > most || total > MOST_TOTAL) throw new Eh3dError("too_large", 11);
+    if (entry.offset >= start) throw new Eh3dError("damaged", 7);
     out.set(name, entry);
-    at += 46 + nameLength + u16(dir, at + 30) + u16(dir, at + 32);
+    at += 46 + nameLength + extraLength + u16(dir, at + 32);
   }
-  if (at !== dir.length) throw new Eh3dError("damaged");
+  if (at !== dir.length) throw new Eh3dError("damaged", 7);
   return out;
+}
+
+/** Every entry is one of the two records, or is inside the audit log or a branch (chapter 2). */
+function checkRoots(entries: Map<string, Entry>): void {
+  for (const name of entries.keys()) {
+    if (name === "project.json" || name === "integrity.json" || /^audit\/./.test(name)) continue;
+    // `docs` alone holds branches and is not one: a file directly under it is outside
+    if (!BRANCH_ENTRY.test(name) || /^docs\/[^/]*$/.test(name)) throw new Eh3dError("entry", 9);
+  }
 }
 
 /** Gives the content of an entry to `sink` in pieces. More or fewer bytes than announced, or another CRC-32, is refused. */
 async function streamEntry(file: Blob, entry: Entry, sink: (piece: Uint8Array) => void): Promise<void> {
   const head = await bytesOf(file, entry.offset, entry.offset + 30);
-  if (head.length < 30 || u32(head, 0) !== 0x04034b50) throw new Eh3dError("damaged");
+  if (head.length < 30 || u32(head, 0) !== 0x04034b50) throw new Eh3dError("damaged", 7);
   const from = entry.offset + 30 + u16(head, 26) + u16(head, 28);
-  if (from + entry.packed > file.size) throw new Eh3dError("damaged");
-  if (entry.method !== 0 && entry.method !== 8) throw new Eh3dError("unsupported");
+  if (from + entry.packed > file.size) throw new Eh3dError("damaged", 7);
   let next = from;
   const source = new ReadableStream<Uint8Array>({
     async pull(c) {
@@ -120,7 +174,7 @@ async function streamEntry(file: Blob, entry: Entry, sink: (piece: Uint8Array) =
   let size = 0;
   let crc = 0;
   try {
-    const stream = entry.method === 0 ? source : source.pipeThrough(new DecompressionStream("deflate-raw") as unknown as ReadableWritablePair<Uint8Array, Uint8Array>);
+    const stream = source.pipeThrough(new DecompressionStream("deflate-raw") as unknown as ReadableWritablePair<Uint8Array, Uint8Array>);
     const reader = stream.getReader();
     for (;;) {
       const { done, value } = await reader.read();
@@ -128,20 +182,20 @@ async function streamEntry(file: Blob, entry: Entry, sink: (piece: Uint8Array) =
       size += value.length;
       if (size > entry.size) {
         await reader.cancel();
-        throw new Eh3dError("damaged");
+        throw new Eh3dError("damaged", 7);
       }
       crc = crc32(value, crc);
       sink(value);
     }
   } catch (e) {
-    throw e instanceof Eh3dError ? e : new Eh3dError("damaged");
+    throw e instanceof Eh3dError ? e : new Eh3dError("damaged", 7);
   }
-  if (size !== entry.size || crc !== entry.crc) throw new Eh3dError("damaged");
+  if (size !== entry.size || crc !== entry.crc) throw new Eh3dError("damaged", 7);
 }
 
 /** The content of an entry, never more than it says it has (a file that unpacks to more is refused). */
 export async function readEntry(file: Blob, entry: Entry, most: number): Promise<Uint8Array> {
-  if (entry.size > most) throw new Eh3dError("too_large");
+  if (entry.size > most) throw new Eh3dError("too_large", 11);
   const out = new Uint8Array(entry.size);
   let at = 0;
   await streamEntry(file, entry, (piece) => {
@@ -151,48 +205,69 @@ export async function readEntry(file: Blob, entry: Entry, most: number): Promise
   return out;
 }
 
-async function record(file: Blob, entry: Entry, most: number, problem: Eh3dProblem): Promise<Record<string, unknown>> {
+/** The JSON of a record. A byte order mark is not JSON. */
+const parsed = (bytes: Uint8Array): unknown => JSON.parse(new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes));
+
+async function record(file: Blob, entry: Entry, most: number, problem: Eh3dProblem, code: number): Promise<Record<string, unknown>> {
   const bytes = await readEntry(file, entry, most);
   let value: unknown;
   try {
-    value = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+    value = parsed(bytes);
   } catch {
-    throw new Eh3dError(problem);
+    throw new Eh3dError(problem, code);
   }
-  if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Eh3dError(problem);
+  if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Eh3dError(problem, code);
   return value as Record<string, unknown>;
 }
 
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const strings = (v: unknown, ...keys: string[]) => isObject(v) && keys.every((k) => typeof v[k] === "string");
+
 /** Any 1.x is read, whatever it adds; another major, or a newer shape of `project.json`, is not. */
-function checkVersions(project: Record<string, unknown>): void {
-  if (typeof project.schema === "number" && project.schema > 1) throw new Eh3dError("unsupported");
+function checkProject(project: Record<string, unknown>): ProjectRecord {
   const format = project.format_version;
-  if (typeof format !== "string" || !/^\d+\.\d+\.\d+$/.test(format)) throw new Eh3dError("damaged");
-  const container = project.container_version;
-  if (!format.startsWith("1.") || typeof container !== "string" || !/^1\.\d+$/.test(container)) throw new Eh3dError("unsupported");
+  const version = typeof format === "string" ? /^(\d{1,9})\.\d{1,9}\.\d{1,9}$/.exec(format) : null;
+  if (!version) throw new Eh3dError("damaged", 15);
+  if (Number(version[1]) !== 1) throw new Eh3dError("unsupported", 13);
+  const schema = project.schema ?? 1;
+  const { id, name, branches, seal, signature } = project;
+  const shaped =
+    strings(project, "container_version", "id", "name", "units") &&
+    Number.isInteger(schema) &&
+    (id as string).length >= 1 &&
+    (id as string).length <= 128 &&
+    name !== "" &&
+    Array.isArray(branches) &&
+    branches.every((b) => strings(b, "id", "app", "format", "app_version", "content_hash")) &&
+    (seal === undefined || seal === null || strings(seal, "by", "at")) &&
+    (signature === undefined || signature === null || strings(signature, "algorithm", "key_id", "value"));
+  if (!shaped) throw new Eh3dError("damaged", 15);
+  if ((schema as number) > 1) throw new Eh3dError("unsupported", 13);
+  if (!/^1\.\d+$/.test(project.container_version as string)) throw new Eh3dError("unsupported", 13);
+  return project as unknown as ProjectRecord;
 }
 
-/** Checks `integrity.json` against every entry of the file: each one but itself is listed, is there, and has that size and SHA-256. */
-export async function verifyIntegrity(file: Blob, entries: Map<string, Entry>): Promise<void> {
+/** Checks `integrity.json` against every entry of the file: each one but itself is listed, is there, and has that size and SHA-256. Gives what was checked. */
+export async function verifyIntegrity(file: Blob, entries: Map<string, Entry>): Promise<Map<string, Listed>> {
   const own = entries.get("integrity.json");
-  if (!own) throw new Eh3dError("integrity");
-  const kept = await record(file, own, MOST_INTEGRITY, "integrity");
+  if (!own) throw new Eh3dError("integrity", 10);
+  const kept = await record(file, own, MOST_INTEGRITY, "integrity", 10);
   const files = kept.files;
-  if (kept.algorithm !== "sha256" || typeof files !== "object" || files === null || Array.isArray(files)) throw new Eh3dError("integrity");
+  if (kept.algorithm !== "sha256" || typeof files !== "object" || files === null || Array.isArray(files)) throw new Eh3dError("integrity", 10);
   const listed = new Map(Object.entries(files as Record<string, unknown>));
   // the names first: a file with an entry too many or too few is refused without unpacking it
-  if (listed.size !== entries.size - 1) throw new Eh3dError("integrity");
+  if (listed.size !== entries.size - 1) throw new Eh3dError("integrity", 10);
   for (const [name, entry] of entries) {
     if (name === "integrity.json") continue;
     const want = listed.get(name) as { sha256?: unknown; size?: unknown } | null | undefined;
-    if (!want || want.size !== entry.size || typeof want.sha256 !== "string") throw new Eh3dError("integrity");
+    if (!want || want.size !== entry.size || typeof want.sha256 !== "string") throw new Eh3dError("integrity", 10);
   }
   let since = 0;
   for (const [name, entry] of entries) {
     if (name === "integrity.json") continue;
     const hash = new Sha256();
     await streamEntry(file, entry, (piece) => hash.update(piece));
-    if (hash.hex() !== (listed.get(name) as { sha256: string }).sha256) throw new Eh3dError("integrity");
+    if (hash.hex() !== (listed.get(name) as Listed).sha256) throw new Eh3dError("integrity", 10);
     since += entry.size;
     if (since >= 16 * CHUNK) {
       since = 0;
@@ -200,6 +275,7 @@ export async function verifyIntegrity(file: Blob, entries: Map<string, Entry>): 
       await new Promise((done) => setTimeout(done, 0));
     }
   }
+  return listed as Map<string, Listed>;
 }
 
 export interface Attachment {
@@ -218,6 +294,10 @@ export interface Project {
   file: Blob;
   entries: Map<string, Entry>;
   attachments: Attachment[];
+  /** What is wrong in a branch or in the project; the file opens all the same. */
+  findings: Finding[];
+  /** The branches (null is the project) that carry a signature nothing here can verify. */
+  signed: (string | null)[];
 }
 
 const KINDS = ["pdf", "markdown", "text", "image", "report", "office", "project", "cad", "video", "audio", "archive"];
@@ -234,16 +314,16 @@ export function safeName(name: string): string {
   return clean;
 }
 
-function readIndex(text: string): Attachment[] {
+/** What of the index can be listed; whether it is right is told by the findings. */
+function readIndex(bytes: Uint8Array): Attachment[] {
   let index: unknown;
   try {
-    index = JSON.parse(text);
+    index = parsed(bytes);
   } catch {
-    throw new Eh3dError("damaged");
+    return [];
   }
   const o = index as { schema?: unknown; attachments?: unknown };
-  if (typeof o !== "object" || o === null || !Array.isArray(o.attachments)) throw new Eh3dError("damaged");
-  if (o.schema !== 1) throw new Eh3dError("unsupported");
+  if (typeof o !== "object" || o === null || !Array.isArray(o.attachments) || (o.schema ?? 1) !== 1) return [];
   const out: Attachment[] = [];
   for (const raw of o.attachments as Record<string, unknown>[]) {
     if (typeof raw !== "object" || raw === null || typeof raw.sha256 !== "string" || !/^[0-9a-f]{64}$/.test(raw.sha256)) continue;
@@ -263,17 +343,19 @@ function readIndex(text: string): Attachment[] {
   return out;
 }
 
-/** Opens a project only when the whole file matches its integrity record; branches and files nobody knows are accepted like any other. */
+/** Opens a project only when the whole file keeps the rules and matches its integrity record; branches and files nobody knows are accepted like any other. */
 export async function openProject(file: Blob): Promise<Project> {
   const entries = await entriesOf(file);
-  const project = entries.get("project.json");
-  if (!project) throw new Eh3dError("not_zip");
-  if (!entries.has("integrity.json")) throw new Eh3dError("integrity");
-  checkVersions(await record(file, project, MOST_RECORD, "damaged"));
-  await verifyIntegrity(file, entries);
-  const index = entries.get("attachments/index.json");
-  const attachments = index ? readIndex(new TextDecoder().decode(await readEntry(file, index, LIMITS.index))) : [];
-  return { file, entries, attachments };
+  if (!entries.has("integrity.json")) throw new Eh3dError("integrity", 10);
+  const own = entries.get("project.json");
+  if (!own) throw new Eh3dError("not_zip", 9);
+  const project = checkProject(await record(file, own, MOST_RECORD, "damaged", 15));
+  checkRoots(entries);
+  const checked = await verifyIntegrity(file, entries);
+  const read = async (name: string) => readEntry(file, entries.get(name)!, MOST_RECORD);
+  const { findings, signed, handled } = await diagnose(checked, project, async (name) => parsed(await read(name)));
+  const attachments = handled && entries.has("attachments/index.json") ? readIndex(await read("attachments/index.json")) : [];
+  return { file, entries, attachments, findings, signed };
 }
 
 /** The bytes of an attachment that is inside the file, checked against the SHA-256 that names it. */
