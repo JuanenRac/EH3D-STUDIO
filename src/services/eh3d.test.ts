@@ -5,7 +5,7 @@
 // =============================================================================
 // @vitest-environment node
 import { createHash } from "node:crypto";
-import { deflateRawSync } from "node:zlib";
+import { crc32, deflateRawSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { Eh3dError, LIMITS, openProject, pictureType, readAttachment, safeName, viewOf } from "./eh3d";
 
@@ -21,12 +21,14 @@ function zip(files: { name: string; data: Uint8Array; stored?: boolean; claim?: 
     const head = Buffer.alloc(30);
     head.writeUInt32LE(0x04034b50, 0);
     head.writeUInt16LE(f.stored ? 0 : 8, 8);
+    head.writeUInt32LE(crc32(f.data), 14);
     head.writeUInt32LE(packed.length, 18);
     head.writeUInt32LE(size, 22);
     head.writeUInt16LE(name.length, 26);
     const dir = Buffer.alloc(46);
     dir.writeUInt32LE(0x02014b50, 0);
     dir.writeUInt16LE(f.stored ? 0 : 8, 10);
+    dir.writeUInt32LE(crc32(f.data), 16);
     dir.writeUInt32LE(packed.length, 20);
     dir.writeUInt32LE(size, 24);
     dir.writeUInt16LE(name.length, 28);
@@ -48,8 +50,17 @@ function zip(files: { name: string; data: Uint8Array; stored?: boolean; claim?: 
 const bytes = (s: string) => new TextEncoder().encode(s);
 const sha = (b: Uint8Array) => createHash("sha256").update(b).digest("hex");
 
+const PROJECT = bytes('{"schema":1,"format_version":"1.0.0","container_version":"1.0"}');
+
+/** A project with these entries and an integrity record that matches them (of the bytes given, whatever `claim` says). */
+function sealed(files: { name: string; data: Uint8Array; claim?: number }[]): Blob {
+  const all = [{ name: "project.json", data: PROJECT, stored: true }, ...files];
+  const record = { algorithm: "sha256", files: Object.fromEntries(all.map((f) => [f.name, { sha256: sha(f.data), size: ("claim" in f ? f.claim : undefined) ?? f.data.length }])) };
+  return zip([...all, { name: "integrity.json", data: bytes(JSON.stringify(record)) }]);
+}
+
 function project(index: unknown, extra: { name: string; data: Uint8Array; claim?: number }[] = []) {
-  return zip([{ name: "project.json", data: bytes("{}"), stored: true }, { name: "attachments/index.json", data: bytes(JSON.stringify(index)) }, ...extra]);
+  return sealed([{ name: "attachments/index.json", data: bytes(JSON.stringify(index)) }, ...extra]);
 }
 
 describe("the attachments of an .eh3d project", () => {
@@ -67,16 +78,15 @@ describe("the attachments of an .eh3d project", () => {
     );
     expect(p.attachments).toEqual([{ sha256: id, name: "note.txt", size: note.length, kind: "text", url: null, components: ["U3"], asks: false }]);
     const content = await readAttachment(p, p.attachments[0], LIMITS.text);
-    expect(content.verified).toBe(true);
-    expect(new TextDecoder().decode(content.bytes)).toBe(new TextDecoder().decode(note));
+    expect(new TextDecoder().decode(content)).toBe(new TextDecoder().decode(note));
   });
 
   it("refuses bytes that are not the ones of the hash, a size that lies and one over the limit", async () => {
     const other = bytes("x".repeat(note.length));
     const swapped = await openProject(project({ schema: 1, attachments: [record] }, [{ name: `attachments/blobs/${id}/00000`, data: other }]));
     await expect(readAttachment(swapped, swapped.attachments[0], LIMITS.text)).rejects.toEqual(new Eh3dError("damaged"));
-    const bomb = await openProject(project({ schema: 1, attachments: [{ ...record, size: 10 }] }, [{ name: `attachments/blobs/${id}/00000`, data: note, claim: 10 }]));
-    await expect(readAttachment(bomb, bomb.attachments[0], LIMITS.text)).rejects.toEqual(new Eh3dError("damaged"));
+    const bomb = project({ schema: 1, attachments: [{ ...record, size: 10 }] }, [{ name: `attachments/blobs/${id}/00000`, data: note, claim: 10 }]);
+    await expect(openProject(bomb)).rejects.toEqual(new Eh3dError("damaged"));
     await expect(readAttachment(swapped, swapped.attachments[0], 5)).rejects.toEqual(new Eh3dError("too_large"));
   });
 
@@ -84,7 +94,7 @@ describe("the attachments of an .eh3d project", () => {
     await expect(openProject(new Blob(["not a zip at all"]))).rejects.toEqual(new Eh3dError("not_zip"));
     await expect(openProject(zip([{ name: "a.txt", data: note }]))).rejects.toEqual(new Eh3dError("not_zip"));
     await expect(openProject(project({ schema: 2, attachments: [] }))).rejects.toEqual(new Eh3dError("unsupported"));
-    expect((await openProject(zip([{ name: "project.json", data: bytes("{}") }]))).attachments).toEqual([]);
+    expect((await openProject(sealed([]))).attachments).toEqual([]);
   });
 
   it("asks before saving what can run, and never shows a page or an SVG", async () => {

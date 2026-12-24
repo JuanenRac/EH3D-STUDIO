@@ -10,6 +10,9 @@
 *.bat text eol=crlf
 *.cmd text eol=crlf
 
+# The test projects are compared byte for byte.
+*.eh3d binary
+
 # Two pull requests that add an entry to the CHANGELOG at the same place do not conflict: git keeps both entries when it merges or rebases.
 CHANGELOG.md merge=union
 CHANGELOG_*.md merge=union

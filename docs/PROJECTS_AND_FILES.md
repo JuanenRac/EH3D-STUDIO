@@ -19,6 +19,10 @@ A write over a file that exists carries the SHA-256 of the version in the list t
 
 Under the explorer, the card **Project files of the server folder** (`src/components/FolderProjects.tsx`, `src/services/folderprojects.ts`) lists, read only, the `.eh3d` files that the server finds in its own folder (`GET /api/v1/folder-projects`), with the branches of each one (`GET /api/v1/folder-projects/{id}/branches`, asked again with the button **Read again**). The folder is the setting `project_folder` of `server.cfg`, empty and so off by default: while it is off the card tells so with the sentence of `project_folder_off`, and a folder the server cannot read says `project_folder_unreadable`. A file that cannot be read is a row with its code `EH3D-PKG-0NN` and does not hide the others; the notes of a branch (`unknown`, `sealed`, `encrypted`, `signed`, `out_of_date`) are said in the language of the person and a code that Studio does not know is shown as it is. The server gives no path of the disk and Studio shows none; an answer of another `schema` than `eh3d.project-list/1` is refused. Nothing here writes.
 
+## Attachments of an `.eh3d` file
+
+The card below (`src/components/Eh3dAttachments.tsx`, `src/services/eh3d.ts`) reads a file the person chooses, in the browser. The whole file is checked first against its `integrity.json` (the `.eh3d` specification, EH3D-SPEC): one that does not match, is damaged or has another major of the format is refused with a warning, and nothing of it is shown or saved. Branches and files nobody knows are accepted.
+
 ## Roles
 
 A viewer reads, previews and downloads; an operator also writes, locks, imports and hides their own projects; an administrator also purges and takes locks away. The page hides what the role does not allow and the scopes of a token narrow it (`src/services/permissions.ts`); the server decides in the end.
