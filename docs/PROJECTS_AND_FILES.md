@@ -21,7 +21,7 @@ Under the explorer, the card **Project files of the server folder** (`src/compon
 
 ## Attachments of an `.eh3d` file
 
-The card below (`src/components/Eh3dAttachments.tsx`, `src/services/eh3d.ts`) reads a file the person chooses, in the browser. The whole file is checked first against its `integrity.json` (the `.eh3d` specification, EH3D-SPEC): one that does not match, is damaged or has another major of the format is refused with a warning, and nothing of it is shown or saved. Branches and files nobody knows are accepted.
+The card below (`src/components/Eh3dAttachments.tsx`, `src/services/eh3d.ts`) reads a file the person chooses, in the browser, as the `.eh3d` specification says (EH3D-SPEC). The whole file is refused, with its `EH3D-PKG` code, when it breaks a rule of the container (names, ZIP flags, compression or encryption, links, folder entries, ZIP64 records, entries outside the allowed places), is damaged, has a `project.json` that is not valid, is of another major of the format or does not match its `integrity.json`; nothing of a refused file is shown or saved. What is wrong in one branch (`src/services/eh3dfindings.ts`: records, hashes, references, optional records, signatures that cannot match) is listed as a warning and the file opens. The page holds no key, so a signature is reported as not checked. Branches and files nobody knows are accepted.
 
 ## Roles
 

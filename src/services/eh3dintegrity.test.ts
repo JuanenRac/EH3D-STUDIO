@@ -8,32 +8,83 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { crc32 as nodeCrc32 } from "node:zlib";
 import { describe, expect, it } from "vitest";
-import { Eh3dError, openProject } from "./eh3d";
+import { openProject } from "./eh3d";
 import { Sha256, crc32 } from "./sha256";
 
 /** Test files of the `.eh3d` specification (EH3D-SPEC, `vectors/`), copied byte for byte. */
 const vector = (name: string) => new Blob([new Uint8Array(readFileSync(new URL(`../fixtures/eh3d/${name}.eh3d`, import.meta.url)))]);
 
 describe("the integrity of an .eh3d file", () => {
-  it.each(["minimal", "attachments", "unknown-branch-and-extension", "newer-minor"])("opens %s", async (name) => {
-    await expect(openProject(vector(`valid-${name}`))).resolves.toHaveProperty("entries");
+  // what each file gives is what `vectors/vectors.json` of the specification says, without any key
+  it.each([
+    "minimal",
+    "attachments",
+    "unknown-branch-and-extension",
+    "newer-minor",
+    "two-branches",
+    "meta-and-documents",
+    "origin-report",
+    "encrypted-branch",
+    "unknown-members",
+  ])("opens %s without a warning", async (name) => {
+    await expect(openProject(vector(`valid-${name}`))).resolves.toMatchObject({ findings: [], signed: [] });
   });
 
   it.each([
-    ["no-integrity", "integrity"],
-    ["wrong-digest", "integrity"],
-    ["unlisted-entry", "integrity"],
-    ["crc-mismatch", "damaged"],
-    ["size-mismatch", "damaged"],
-    ["truncated", "damaged"],
-    ["data-after-end", "damaged"],
-    ["duplicate-name", "damaged"],
-    ["too-large", "too_large"],
-    ["newer-major", "unsupported"],
-    ["newer-schema", "unsupported"],
-    ["newer-container", "unsupported"],
-  ] as const)("refuses %s", async (name, problem) => {
-    await expect(openProject(vector(`invalid-${name}`))).rejects.toEqual(new Eh3dError(problem));
+    ["valid-stale-reference", 19, "cad"],
+    ["invalid-branch-record-missing", 15, "cnc"],
+    ["invalid-branch-hash", 16, "cnc"],
+    ["invalid-branch-folder", 15, "cnc"],
+    ["invalid-not-in-index", 15, "cnc"],
+    ["invalid-dangling-reference", 18, "cad"],
+    ["invalid-branch-schema", 24, "cnc"],
+    ["invalid-bad-meta", 15, "common"],
+    ["invalid-bad-document-index", 15, "docs/project"],
+    ["invalid-plain-text-title", 15, "docs/project"],
+    ["invalid-attachments-without-index", 15, "attachments"],
+    ["invalid-bad-origin-report", 15, "pcb"],
+  ] as const)("opens %s with its warning", async (name, code, branch) => {
+    await expect(openProject(vector(name))).resolves.toMatchObject({ findings: [{ code, branch }] });
+  });
+
+  it("tells the signatures it cannot check without judging them", async () => {
+    const p = await openProject(vector("valid-signed"));
+    expect(p.findings).toEqual([]);
+    expect(p.signed).toContain(null);
+    expect(p.signed.length).toBeGreaterThan(1);
+  });
+
+  it.each([
+    ["no-integrity", "integrity", 10],
+    ["wrong-digest", "integrity", 10],
+    ["unlisted-entry", "integrity", 10],
+    ["crc-mismatch", "damaged", 7],
+    ["size-mismatch", "damaged", 7],
+    ["truncated", "damaged", 7],
+    ["data-after-end", "damaged", 7],
+    ["duplicate-name", "damaged", 2],
+    ["too-large", "too_large", 11],
+    ["too-many-entries", "too_large", 11],
+    ["newer-major", "unsupported", 13],
+    ["newer-schema", "unsupported", 13],
+    ["newer-container", "unsupported", 13],
+    ["project-not-json", "damaged", 15],
+    ["bad-format-version", "damaged", 15],
+    ["no-project-json", "not_zip", 9],
+    ["outside-roots", "entry", 9],
+    ["backslash", "entry", 1],
+    ["parent-path", "entry", 1],
+    ["reserved-name", "entry", 1],
+    ["trailing-dot", "entry", 1],
+    ["name-without-utf8-flag", "entry", 1],
+    ["flags", "entry", 8],
+    ["stored-method", "entry", 6],
+    ["zip-encryption", "entry", 6],
+    ["symbolic-link", "entry", 3],
+    ["directory-entry", "entry", 4],
+    ["zip64-extra", "entry", 5],
+  ] as const)("refuses %s", async (name, problem, code) => {
+    await expect(openProject(vector(`invalid-${name}`))).rejects.toMatchObject({ problem, code });
   });
 
   it("hashes like the platform, in any cut of pieces", () => {
