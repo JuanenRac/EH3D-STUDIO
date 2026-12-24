@@ -256,9 +256,9 @@ describe("who may change a setting", () => {
     expect(canWrite({ role: "admin" }, make({ key: "a", write: { via: "policy", method: null, path: null } }))).toBe(false);
   });
 
-  it("is the administrator for the 72 keys the API writes in the real contract and nobody for the other keys", () => {
+  it("is the administrator for the 76 keys the API writes in the real contract and nobody for the other keys", () => {
     const writable = COPY.settings.filter((s) => canWrite({ role: "admin" }, s));
-    expect(writable.length).toBe(72);
+    expect(writable.length).toBe(76);
     // with the switch of the server off, only the 32 of the security page are left
     expect(COPY.settings.filter((s) => canWrite({ role: "admin" }, s, { settings_write: false })).length).toBe(32);
     expect(COPY.settings.filter((s) => canWrite({ role: "operator" }, s))).toEqual([]);
