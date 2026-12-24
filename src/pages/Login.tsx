@@ -5,6 +5,7 @@
 // =============================================================================
 /* The first screen: the sign-in, or, while the server has no user, the set-up with the code that the server prints on its console. */
 import { useEffect, useState } from "react";
+import { ApiError } from "../api";
 import type { Api } from "../api";
 import { Field } from "../components/ui";
 import { validName, validPassword } from "../model";
@@ -25,6 +26,9 @@ export function Login({ api, lang, onLang, onSignedIn }: { api: Api; lang: Lang;
   // off by default: the login lasts until the tab is closed; ticked, the browser keeps it for the next visit
   const [remember, setRemember] = useState(false);
   const [error, setError] = useState("");
+  // the server said this person signs in with a second step: the field of the code appears
+  const [asksCode, setAsksCode] = useState(false);
+  const [otp, setOtp] = useState("");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -39,15 +43,18 @@ export function Login({ api, lang, onLang, onSignedIn }: { api: Api; lang: Lang;
     setError("");
     try {
       if (needed) await api.setup(code.trim(), name.trim(), password);
-      await api.login(name.trim(), password, remember);
+      if (asksCode) await api.login(name.trim(), password, remember, otp.trim());
+      else await api.login(name.trim(), password, remember);
       onSignedIn(remember);
     } catch (e) {
-      setError(errorText(lang, e));
+      if (e instanceof ApiError && e.code === "totp_required") setAsksCode(true);
+      else setError(errorText(lang, e));
+      setOtp("");
     } finally {
       setBusy(false);
     }
   };
-  const ok = needed ? validName(name) && validPassword(password) && code.trim() !== "" : name.trim() !== "" && password !== "";
+  const ok = needed ? validName(name) && validPassword(password) && code.trim() !== "" : name.trim() !== "" && password !== "" && (!asksCode || otp.trim() !== "");
 
   return (
     <main className="login">
@@ -78,6 +85,11 @@ export function Login({ api, lang, onLang, onSignedIn }: { api: Api; lang: Lang;
         <Field label={t("acc_password")} hint={needed ? t("password_rule") : undefined}>
           <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete={needed ? "new-password" : "current-password"} />
         </Field>
+        {asksCode && (
+          <Field label={t("tf_code")} hint={t("tf_code_hint")}>
+            <input value={otp} onChange={(e) => setOtp(e.target.value)} autoComplete="one-time-code" autoFocus />
+          </Field>
+        )}
         <label className="check">
           <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
           {t("login_remember")}
