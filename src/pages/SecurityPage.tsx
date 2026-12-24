@@ -12,6 +12,7 @@ import type { AuthPolicySwitch } from "../services/types";
 import { useApp, usePolled } from "../context";
 import { Badge, Card, DangerButton, Empty } from "../components/ui";
 import { StationsCard } from "../components/StationsCard";
+import { PairingCode } from "../components/PairingCode";
 import { useServices } from "../services/context";
 import { auditDetail, closesCurrent, editableKind, orderSessions, policyRows, policyScore, secondsLeft, spanText, switchValue, wholeNumber } from "../services/authsvc";
 import { whenText, useNowS } from "../services/format";
@@ -348,6 +349,25 @@ export function SecurityPage() {
               <dl className="facts">
                 <dt>{t("sec_tls")}</dt>
                 <dd>{keys.data.tls.sha256 ? <code>{keys.data.tls.sha256}</code> : "-"}</dd>
+                {keys.data.tls.spki && (
+                  <>
+                    <dt>{t("sec_tls_spki")}</dt>
+                    <dd>
+                      <code>{keys.data.tls.spki}</code>
+                    </dd>
+                  </>
+                )}
+                {keys.data.tls.pin_code && (
+                  <>
+                    <dt>{t("sec_tls_code")}</dt>
+                    <dd>
+                      <PairingCode text={keys.data.tls.pin_code} label={t("sec_tls_code")} />
+                      <br />
+                      <code>{keys.data.tls.pin_code}</code>
+                      <p className="hint">{t("sec_tls_code_hint")}</p>
+                    </dd>
+                  </>
+                )}
               </dl>
               {!keys.data.tls.configured && <p className="hint">{t("sec_tls_none")}</p>}
               {keys.data.tokens.length === 0 ? (

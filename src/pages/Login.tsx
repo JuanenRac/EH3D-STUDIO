@@ -11,6 +11,11 @@ import { validName, validPassword } from "../model";
 import { LANGS, LANG_NAMES, errorText, text } from "../i18n";
 import type { Lang } from "../i18n";
 
+/** A page opened over plain HTTP from another computer sends the password in clear text; on the computer of the server nothing leaves it. */
+export function sendsInClear(protocol: string, hostname: string): boolean {
+  return protocol === "http:" && !["localhost", "127.0.0.1", "[::1]"].includes(hostname);
+}
+
 export function Login({ api, lang, onLang, onSignedIn }: { api: Api; lang: Lang; onLang: (l: Lang) => void; onSignedIn: (remember: boolean) => void }) {
   const t = (k: Parameters<typeof text>[1], v?: Record<string, string | number>) => text(lang, k, v);
   const [needed, setNeeded] = useState<boolean | null>(null);
@@ -57,6 +62,11 @@ export function Login({ api, lang, onLang, onSignedIn }: { api: Api; lang: Lang;
           EH3D <span>STUDIO</span>
         </h1>
         <p className="muted">{needed ? t("login_setup_help") : t("login_help")}</p>
+        {sendsInClear(window.location.protocol, window.location.hostname) && (
+          <p className="error" role="alert">
+            {t("login_plain_http")}
+          </p>
+        )}
         {needed && (
           <Field label={t("login_code")} hint={t("login_code_hint")}>
             <input value={code} onChange={(e) => setCode(e.target.value)} autoComplete="off" inputMode="numeric" />
