@@ -244,6 +244,21 @@ export function validAddress(s: string): boolean {
   return port >= 1 && port <= 65535;
 }
 
+/**
+ * The address of the web panel of a node, from the `host:port` of the machine: its Machine page over http, on the host alone (the port of the address is the one of the
+ * control link, and the panel redirects to HTTPS by itself when it is set so). Null when the address is not a plain host and port, so no other scheme, user name,
+ * password or path can reach the link.
+ */
+export function nodePanelUrl(address: string | undefined): string | null {
+  if (address === undefined || !validAddress(address)) return null;
+  try {
+    const u = new URL(`http://${address.trim().replace(/:\d+$/, "")}/#/machine`);
+    return u.protocol === "http:" && u.username === "" && u.password === "" && u.port === "" ? u.href : null;
+  } catch {
+    return null;
+  }
+}
+
 /** The serial port of a GRBL machine as the server accepts it: not empty, no space and no `@`. */
 export function validPort(s: string): boolean {
   return s.trim() !== "" && !/[@\s]/.test(s);
