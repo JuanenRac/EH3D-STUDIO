@@ -9,6 +9,7 @@ import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { useApp, usePolled } from "../context";
 import { Badge, Card, DangerButton, Empty, Field } from "../components/ui";
 import { ReleaseUpload } from "../components/ReleaseUpload";
+import { SystemCards } from "../components/SystemCards";
 import { cfgKeys, tokenDays, tokenState, connectionBody, dollarSwitchShown, dollarLocked, connectionKey, DEFAULT_BAUD, emptyMachine, machineProblems, parseReleaseNotes, reloadAfterUpdate, splitStep, studioReplaced, toInput, updatable, lastKnown, reloginReady, updatePhase, updatesBusy, UPDATE_LOST_AFTER_MS, validName, validPassword } from "../model";
 import type { MachineProblem, UpdatePhase } from "../model";
 import { copyId, isWebLink, machineExport, machineImport } from "../jobtools";
@@ -579,6 +580,7 @@ export function ServerPage() {
           </dl>
         </Card>
       )}
+      <SystemCards />
       <Suspense fallback={<p className="muted">{t("svc_loading")}</p>}>
         <ServerSettings />
       </Suspense>

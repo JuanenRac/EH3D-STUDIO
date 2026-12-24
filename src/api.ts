@@ -9,12 +9,23 @@
  * Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
  */
 import { readStationKey } from "./stationkey";
-import type { Fleet, HeadInspection, HeadLight, HeadMeasure, HeadStatus, Health, Job, JobView, JobSummary, Machine, MachineInput, NewToken, Role, SavedRequest, Session, SpindleGuard, SpindleId, SpindleView, TokenInfo, UpdatesView, UserInfo } from "./types";
+import type { Fleet, HeadInspection, HeadLight, HeadMeasure, HeadStatus, Health, Job, JobView, JobSummary, Machine, MachineInput, NewToken, RestoreState, Role, SavedRequest, Session, SpindleGuard, SpindleId, SpindleView, SystemHealth, TokenInfo, UpdatesView, UserInfo } from "./types";
 
 export class ApiError extends Error {
   constructor(public status: number, public code: string, public detail: string) {
     super(detail ? `${code}: ${detail}` : code);
   }
+}
+
+/** The refusal in the text of an answer; an answer that is not of the server (a proxy) is told by its status. */
+function refusalOf(status: number, text: string): ApiError {
+  let refused: { error?: string; detail?: string } = {};
+  try {
+    refused = JSON.parse(text) as typeof refused;
+  } catch {
+    // not of the server: the status says it
+  }
+  return new ApiError(status, refused.error ?? `http_${status}`, refused.detail ?? "");
 }
 
 type Fetcher = (input: string, init?: RequestInit) => Promise<Response>;
@@ -314,21 +325,59 @@ export class Api {
   uploader: Uploader = browserUpload;
   /** Sends one file of a release; the server only keeps it. */
   uploadReleaseFile = async (component: string, name: string, body: Blob, sent: (bytes: number) => void = () => undefined): Promise<void> => {
-    const headers: Record<string, string> = { "content-type": "application/octet-stream" };
-    if (this.token) headers.authorization = `Bearer ${this.token}`;
-    const answer = await this.uploader(`${BASE}/updates/upload/${encodeURIComponent(component)}/${encodeURIComponent(name)}`, headers, body, sent);
-    if (answer.status >= 200 && answer.status < 300) return;
-    let refused: { error?: string; detail?: string } = {};
-    try {
-      refused = JSON.parse(answer.text) as typeof refused;
-    } catch {
-      // an answer that is not of the server (a proxy): the status says it
-    }
-    throw new ApiError(answer.status, refused.error ?? `http_${answer.status}`, refused.detail ?? "");
+    await this.put(`/updates/upload/${encodeURIComponent(component)}/${encodeURIComponent(name)}`, body, sent);
   };
   discardUpload = (component: string) => this.request<unknown>("DELETE", `/updates/upload/${encodeURIComponent(component)}`);
   /** Asks the update helper to install what was uploaded; it checks the signature and the rest itself. */
   installUpload = (components: string[]) => this.request<unknown>("POST", "/updates/upload/apply", { components });
+
+  // ---- the computer of the server: health, support bundle, encrypted backup and restore (administrator)
+  systemHealth = async () => {
+    const h = await this.request<Partial<SystemHealth> | null>("GET", "/system/health");
+    if (!h || !h.cpu || !Array.isArray(h.warnings)) throw new ApiError(200, "bad_json", "the answer is not the health of the system");
+    return h as SystemHealth;
+  };
+  restoreState = async () => {
+    const r = await this.request<Partial<RestoreState> | null>("GET", "/system/restore");
+    if (!r || typeof r.enabled !== "boolean") throw new ApiError(200, "bad_json", "the answer is not the state of a restore");
+    return r as RestoreState;
+  };
+  supportBundle = () => this.file("GET", "/system/support-bundle");
+  /** The encrypted backup of the data folder; the password goes in the request and is kept nowhere. */
+  makeBackup = (password: string) => this.file("POST", "/system/backup", { password, confirm: "backup" });
+  uploadBackup = (body: Blob, sent: (bytes: number) => void = () => undefined) => this.put("/system/restore/upload", body, sent);
+  restoreBackup = (password: string) => this.request<unknown>("POST", "/system/restore", { password, confirm: "restore" }, true);
+  discardRestore = () => this.request<unknown>("DELETE", "/system/restore");
+
+  /** A request whose answer is a file. The time limit is until the server starts to answer (it derives a key first); a big file then takes what it takes. */
+  private async file(method: string, path: string, body?: unknown): Promise<Blob> {
+    const headers: Record<string, string> = {};
+    if (this.cookieMode) headers[CLIENT_HEADER] = LOGIN_APP;
+    if (this.token) headers.authorization = `Bearer ${this.token}`;
+    if (body !== undefined) headers["content-type"] = "application/json";
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), this.timeouts.long);
+    try {
+      const response = await this.fetcher(BASE + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: controller.signal });
+      clearTimeout(timer);
+      if (!response.ok) throw refusalOf(response.status, await response.text());
+      return await response.blob();
+    } catch (e) {
+      if (e instanceof ApiError) throw e;
+      throw new ApiError(0, controller.signal.aborted ? "timeout" : "unreachable", e instanceof Error ? e.message : String(e));
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /** Sends one file as the body of a request, saying how far it got. */
+  private async put(path: string, body: Blob, sent: (bytes: number) => void): Promise<void> {
+    const headers: Record<string, string> = { "content-type": "application/octet-stream" };
+    if (this.cookieMode) headers[CLIENT_HEADER] = LOGIN_APP;
+    if (this.token) headers.authorization = `Bearer ${this.token}`;
+    const answer = await this.uploader(BASE + path, headers, body, sent);
+    if (answer.status < 200 || answer.status >= 300) throw refusalOf(answer.status, answer.text);
+  }
 
   /** The address of the websocket of the events: a browser cannot set a header on a websocket, so the address carries a ticket. */
   eventsUrl(location: { protocol: string; host: string }, ticket: string): string {
