@@ -10,7 +10,7 @@ import { useApp, usePolled } from "../context";
 import { Badge, Card, DangerButton, Empty, Field } from "../components/ui";
 import { ReleaseUpload } from "../components/ReleaseUpload";
 import { SystemCards } from "../components/SystemCards";
-import { cfgKeys, tokenDays, tokenState, connectionBody, dollarSwitchShown, dollarLocked, connectionKey, DEFAULT_BAUD, emptyMachine, machineProblems, parseReleaseNotes, reloadAfterUpdate, splitStep, studioReplaced, toInput, updatable, lastKnown, reloginReady, updatePhase, updatesBusy, UPDATE_LOST_AFTER_MS, validName, validPassword } from "../model";
+import { cfgKeys, tokenDays, tokenState, connectionBody, dollarSwitchShown, dollarLocked, connectionKey, DEFAULT_BAUD, emptyMachine, machineProblems, parseReleaseNotes, reloadAfterUpdate, splitStep, studioReplaced, toInput, updatable, lastKnown, nodePanelUrl, reloginReady, updatePhase, updatesBusy, UPDATE_LOST_AFTER_MS, validName, validPassword } from "../model";
 import type { MachineProblem, UpdatePhase } from "../model";
 import { copyId, isWebLink, machineExport, machineImport } from "../jobtools";
 import { copyText } from "../clipboard";
@@ -25,6 +25,18 @@ import type { TextKey } from "../i18n";
 const ServerSettings = lazy(() => import("../components/ServerSettings"));
 
 const MODELS = ["ccd-mtc", "ccd-atc", "ccd2-mtc", "ccd2-atc", "ccd-premium-mtc", "ccd-premium-atc"];
+
+/** The link to the web panel of a node, in a new tab that gets nothing of this page; nothing when the address is not one. Studio only links: it sends the node nothing. */
+function NodePanelLink({ address }: { address: string | undefined }) {
+  const { t } = useApp();
+  const url = nodePanelUrl(address);
+  if (url === null) return null;
+  return (
+    <a href={url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">
+      {t("mach_panel_link")}
+    </a>
+  );
+}
 
 export function MachinesPage() {
   const { api, session, t, err, say } = useApp();
@@ -141,6 +153,11 @@ export function MachinesPage() {
                   <td>
                     <Badge tone={m.connection.kind === "demo" ? "dim" : "run"}>{t(connectionKey(m.connection.kind))}</Badge>
                     {m.connection.kind === "node" && <small>{m.connection.address}</small>}
+                    {m.connection.kind === "node" && nodePanelUrl(m.connection.address) !== null && (
+                      <small>
+                        <NodePanelLink address={m.connection.address} />
+                      </small>
+                    )}
                     {m.allow_dollar === true && <small className="warn">{t("mach_dollar_on")}</small>}
                     {m.connection.kind === "grbl" && (
                       <small>
@@ -209,6 +226,11 @@ export function MachinesPage() {
                 <Field label={t("mach_token")} hint={t("mach_token_hint")}>
                   <input type="password" autoComplete="off" value={form.m.connection.token ?? ""} onChange={(e) => setConn({ token: e.target.value })} />
                 </Field>
+                {nodePanelUrl(form.m.connection.address) !== null && (
+                  <p className="hint grid-note">
+                    <NodePanelLink address={form.m.connection.address} /> {t("mach_panel_hint")}
+                  </p>
+                )}
               </>
             )}
             {form.m.connection.kind !== "node" && (
