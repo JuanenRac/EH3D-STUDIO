@@ -27,6 +27,22 @@ MARKER = "Made by tools/third_party_notices.py from package-lock.json; do not ed
 # small run-time helpers that the bundler writes into the pages (module preload and CommonJS interoperability)
 BUILD_HELPERS = ("rolldown", "vite")
 NOTICE_FILE = re.compile(r"^(licen[cs]e|copying|copyright|notice)([-_.].*)?$", re.IGNORECASE)
+MIT_TERMS = (
+    "Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files\n"
+    "(the \"Software\"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge,\n"
+    "publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so,\n"
+    "subject to the following conditions:\n\n"
+    "The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.\n\n"
+    "THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF\n"
+    "MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR\n"
+    "ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH\n"
+    "THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE."
+)
+# packages whose archive carries no licence file: the notice written in their source files, with the terms of the licence they name
+WITHOUT_FILE = {
+    "qrcode-generator": "MIT License\n\nCopyright (c) 2009 Kazuhiko Arase\n\n" + MIT_TERMS
+    + "\n\nThe word 'QR Code' is a registered trademark of DENSO WAVE INCORPORATED.",
+}
 
 
 def clean(text: str) -> str:
@@ -65,6 +81,8 @@ def texts_of(root: Path, package: dict) -> list[str]:
                     texts.append(text)
         if texts:
             return texts
+    if package["name"] in WITHOUT_FILE:
+        return [WITHOUT_FILE[package["name"]]]
     raise SystemExit(f"{package['name']} {package['version']}: no licence text in node_modules (run `npm ci` first)")
 
 

@@ -273,7 +273,8 @@ export interface AuthKeyToken {
 
 export interface AuthKeys {
   tokens: AuthKeyToken[];
-  tls: { configured: boolean; sha256: string | null };
+  /** `spki` is the pin of the public key and `pin_code` the text of the pairing QR code; an older server sends neither. */
+  tls: { configured: boolean; sha256: string | null; spki?: string | null; pin_code?: string | null };
 }
 
 /** The limits of the store of an application and what it uses (`GET /apps/{app}/quota`). */
