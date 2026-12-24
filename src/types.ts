@@ -42,6 +42,20 @@ export interface UserInfo {
   name: string;
   role: Role;
   disabled: boolean;
+  /** Whether the person signs in with a second step; a server without it does not say. */
+  totp?: boolean;
+}
+
+/** What `GET /auth/totp` says about the second step of the person. */
+export interface TotpState {
+  enabled: boolean;
+  recovery_left: number;
+}
+
+/** The secret of the authenticator app, shown once while it waits for its first code. */
+export interface TotpSetup {
+  secret: string;
+  uri: string;
 }
 
 export interface TokenInfo {

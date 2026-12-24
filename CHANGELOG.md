@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Two-step sign-in and the switch of the encrypted backups (needs the server with them; tried against doubles of the server only):** the Account page turns on a code of an authenticator app for the own account (QR code, recovery codes shown once), the sign-in asks for it when the server says so, an administrator can take it off another person, and the card of the backups turns them on and off. Texts in the eight languages; the copy of the settings contract and of the error codes follows the server.
 - **The health of the server, its support bundle and encrypted backups, on the Server page (tried against a double of the server only):** an administrator sees processor, memory, disk and temperature with their warnings, downloads a support bundle without names or secrets, and, with `backup_enabled` on the server, makes a backup sealed with a password and restores one. The password is kept nowhere. The copy of the settings contract has the 153 settings of the server.
 - **Pairing code of the phones (needs the server with it):** the keys card of the Security page shows the pin of the server's key and the `eh3d-pin:` text with its QR code, drawn in the page (new dependency `qrcode-generator`, MIT). Tried against doubles of the server only.
 - **The sign-in warns on an unencrypted page:** opened over `http://` from another computer, it says that the password would cross the network in clear text. The copy of the settings contract has the new setting `mdns_https_port`.

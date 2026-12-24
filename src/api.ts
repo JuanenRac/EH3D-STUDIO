@@ -9,7 +9,7 @@
  * Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
  */
 import { readStationKey } from "./stationkey";
-import type { Fleet, HeadInspection, HeadLight, HeadMeasure, HeadStatus, Health, Job, JobView, JobSummary, Machine, MachineInput, NewToken, RestoreState, Role, SavedRequest, Session, SpindleGuard, SpindleId, SpindleView, SystemHealth, TokenInfo, UpdatesView, UserInfo } from "./types";
+import type { Fleet, HeadInspection, HeadLight, HeadMeasure, HeadStatus, Health, Job, JobView, JobSummary, Machine, MachineInput, NewToken, RestoreState, Role, SavedRequest, Session, SpindleGuard, SpindleId, SpindleView, SystemHealth, TokenInfo, TotpSetup, TotpState, UpdatesView, UserInfo } from "./types";
 
 export class ApiError extends Error {
   constructor(public status: number, public code: string, public detail: string) {
@@ -180,9 +180,10 @@ export class Api {
   setup = (code: string, name: string, password: string) => this.request<unknown>("POST", "/setup", { code, name, password });
   /** With `remember` (or when this browser already keeps its login in the cookie) the sign-in asks the server to keep the token in its HttpOnly cookie; a server that has the switch off, or that does not
    *  trust the origin, answers without `cookie` and the login stays in the page as before. */
-  login = async (name: string, password: string, remember = false) => {
+  /** `code` is the one of the authenticator app (or a recovery code) of a person with the second step on; the server asks for it with `totp_required`. */
+  login = async (name: string, password: string, remember = false, code?: string) => {
     const station = this.stationKey();
-    const body = station ? { name, password, app: LOGIN_APP, station_key: station } : { name, password, app: LOGIN_APP };
+    const body = { name, password, app: LOGIN_APP, ...(station ? { station_key: station } : {}), ...(code ? { code } : {}) };
     const ask = remember || this.cookieMode;
     const r = await this.request<{ token: string; name: string; role: Role; expires_s: number; app?: string; session_id?: string; station?: boolean; cookie?: boolean }>("POST", "/auth/login", body, false, ask ? { [CLIENT_HEADER]: LOGIN_APP, [REMEMBER_HEADER]: "1" } : undefined);
     this.token = r.token;
@@ -200,6 +201,15 @@ export class Api {
   };
   session = () => this.request<Session>("GET", "/session");
   changePassword = (oldPassword: string, newPassword: string) => this.request<unknown>("PUT", "/account", { old: oldPassword, new: newPassword });
+
+  // ---- the second step of the sign-in (an authenticator app)
+  totpStatus = () => this.request<TotpState>("GET", "/auth/totp");
+  totpSetup = (password: string) => this.request<TotpSetup>("POST", "/auth/totp/setup", { password });
+  totpEnable = (code: string) => this.request<{ recovery_codes: string[] }>("POST", "/auth/totp/enable", { code });
+  totpDisable = (password: string, code: string) => this.request<unknown>("POST", "/auth/totp/disable", { password, code });
+  totpRecoveryCodes = (password: string, code: string) => this.request<{ recovery_codes: string[] }>("POST", "/auth/totp/recovery-codes", { password, code });
+  /** An administrator takes the second step off another person who lost their phone. */
+  resetTotp = (name: string) => this.request<unknown>("DELETE", `/users/${encodeURIComponent(name)}/totp`);
 
   // ---- users and tokens
   users = () => this.request<UserInfo[]>("GET", "/users");
@@ -344,6 +354,8 @@ export class Api {
   };
   supportBundle = () => this.file("GET", "/system/support-bundle");
   /** The encrypted backup of the data folder; the password goes in the request and is kept nowhere. */
+  /** Switches the encrypted backup on or off (administrator); on is looser than recommended, so it is sent confirmed after the person confirmed it. */
+  setBackupEnabled = (on: boolean) => this.request<unknown>("PUT", "/auth/policy", { key: "backup_enabled", value: on, ...(on ? { confirm_weak: true } : {}) });
   makeBackup = (password: string) => this.file("POST", "/system/backup", { password, confirm: "backup" });
   uploadBackup = (body: Blob, sent: (bytes: number) => void = () => undefined) => this.put("/system/restore/upload", body, sent);
   restoreBackup = (password: string) => this.request<unknown>("POST", "/system/restore", { password, confirm: "restore" }, true);

@@ -121,7 +121,14 @@ function BackupCard() {
     });
   return (
     <Card title={t("bk_title")} wide>
-      {!data.enabled && <p className="hint">{t("bk_off")}</p>}
+      {!data.enabled && (
+        <>
+          <p className="hint">{t("bk_off")}</p>
+          <p>
+            <DangerButton label={t("bk_turn_on")} disabled={busy !== null} onConfirm={() => void run(t("bk_turn_on"), async () => void (await api.setBackupEnabled(true)))} />
+          </p>
+        </>
+      )}
       {data.pending && (
         <p>
           <Badge tone="wait">{t("bk_pending", { v: data.pending.server_version, d: new Date(data.pending.created * 1000).toLocaleString() })}</Badge>{" "}
@@ -130,6 +137,11 @@ function BackupCard() {
       )}
       {data.enabled && (
         <>
+          <p>
+            <button disabled={busy !== null} onClick={() => void run(t("bk_turn_off"), async () => void (await api.setBackupEnabled(false)))}>
+              {t("bk_turn_off")}
+            </button>
+          </p>
           <h4>{t("bk_make_title")}</h4>
           <p className="hint">{t("bk_make_help", { n: BACKUP_PASSWORD_MIN })}</p>
           <Field label={t("bk_password")}>

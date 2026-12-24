@@ -346,9 +346,11 @@ export function AccessPage() {
                 </td>
                 <td>
                   <Badge tone={u.disabled ? "bad" : "ok"}>{t(u.disabled ? "acc_disabled" : "acc_active")}</Badge>
+                  {u.totp && <small> {t("tf_user_on")}</small>}
                 </td>
                 <td className="row-actions">
                   <button onClick={() => void guard(() => api.updateUser(u.name, { disabled: !u.disabled }), users.reload)}>{t(u.disabled ? "acc_enable" : "acc_disable")}</button>
+                  {u.totp && u.name !== session.name && <DangerButton label={t("tf_reset")} onConfirm={() => void guard(() => api.resetTotp(u.name), users.reload)} />}
                   <DangerButton label={t("act_delete")} onConfirm={() => void guard(() => api.deleteUser(u.name), users.reload)} />
                 </td>
               </tr>

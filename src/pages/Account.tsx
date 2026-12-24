@@ -7,6 +7,7 @@
 import { useEffect, useState } from "react";
 import { useApp } from "../context";
 import { THEMES } from "../context";
+import { TwoStepCard } from "../components/TwoStepCard";
 import { Card, Field } from "../components/ui";
 import { CONFIRM_KEY, confirmStartOn, validPassword } from "../model";
 import { LANGS, LANG_NAMES } from "../i18n";
@@ -31,37 +32,40 @@ export function AccountPage() {
     }
   };
   return (
-    <Card title={t("nav_account")}>
-      <dl className="facts">
-        <dt>{t("acc_name")}</dt>
-        <dd>{session.name}</dd>
-        <dt>{t("acc_role")}</dt>
-        <dd>{t(`role_${session.role}` as TextKey)}</dd>
-      </dl>
-      {session.is_token ? (
-        <p className="hint">{t("myacc_token_session")}</p>
-      ) : (
-        <>
-          <h4>{t("myacc_change")}</h4>
-          <div className="form-grid">
-            <Field label={t("myacc_old")}>
-              <input type="password" autoComplete="current-password" value={old} onChange={(e) => setOld(e.target.value)} />
-            </Field>
-            <Field label={t("myacc_new")} hint={t("password_rule")}>
-              <input type="password" autoComplete="new-password" value={fresh} onChange={(e) => setFresh(e.target.value)} />
-            </Field>
-            <Field label={t("myacc_again")}>
-              <input type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} aria-invalid={again !== "" && again !== fresh} />
-            </Field>
-          </div>
-          <div className="form-actions">
-            <button className="primary" disabled={!ok} onClick={() => void change()}>
-              {t("myacc_change")}
-            </button>
-          </div>
-        </>
-      )}
-    </Card>
+    <div className="stack">
+      <Card title={t("nav_account")}>
+        <dl className="facts">
+          <dt>{t("acc_name")}</dt>
+          <dd>{session.name}</dd>
+          <dt>{t("acc_role")}</dt>
+          <dd>{t(`role_${session.role}` as TextKey)}</dd>
+        </dl>
+        {session.is_token ? (
+          <p className="hint">{t("myacc_token_session")}</p>
+        ) : (
+          <>
+            <h4>{t("myacc_change")}</h4>
+            <div className="form-grid">
+              <Field label={t("myacc_old")}>
+                <input type="password" autoComplete="current-password" value={old} onChange={(e) => setOld(e.target.value)} />
+              </Field>
+              <Field label={t("myacc_new")} hint={t("password_rule")}>
+                <input type="password" autoComplete="new-password" value={fresh} onChange={(e) => setFresh(e.target.value)} />
+              </Field>
+              <Field label={t("myacc_again")}>
+                <input type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} aria-invalid={again !== "" && again !== fresh} />
+              </Field>
+            </div>
+            <div className="form-actions">
+              <button className="primary" disabled={!ok} onClick={() => void change()}>
+                {t("myacc_change")}
+              </button>
+            </div>
+          </>
+        )}
+      </Card>
+      {!session.is_token && <TwoStepCard />}
+    </div>
   );
 }
 

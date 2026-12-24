@@ -126,14 +126,14 @@ describe("the copy of the contract kept in Studio", () => {
     for (const s of COPY.settings) expect(ids, s.key).toContain(s.group);
   });
 
-  it("marks 32 keys as written by the policy, 44 as written through the settings route (33 of them only to a stricter value) and the rest as set in server.cfg", () => {
+  it("marks 33 keys as written by the policy, 44 as written through the settings route (33 of them only to a stricter value) and the rest as set in server.cfg", () => {
     const policy = COPY.settings.filter((s) => s.write.via === "policy");
-    expect(policy.length).toBe(32);
+    expect(policy.length).toBe(33);
     const api = COPY.settings.filter((s) => s.write.via === "api");
     expect(api).toHaveLength(44);
     expect(api.filter((s) => s.write.mode !== "tighten_only").map((s) => s.key).sort()).toEqual(["bambu_read_min_interval_s", "events_ping_s", "health_disk_warn_pct", "health_temp_warn_c", "keep_jobs", "keep_tasks", "notifications_keep", "printer_poll_s", "support_bundle_log_lines", "tasks_enabled", "work_keep"]);
     for (const s of api) expect(writePath(s), s.key).toBe("/settings/values");
-    expect(COPY.settings.filter((s) => s.write.via === "file").length).toBe(COPY.settings.length - 76);
+    expect(COPY.settings.filter((s) => s.write.via === "file").length).toBe(COPY.settings.length - 77);
     // none of the keys written through the API is a secret
     for (const s of policy) expect(s.secret, s.key).toBe(false);
   });
@@ -256,11 +256,11 @@ describe("who may change a setting", () => {
     expect(canWrite({ role: "admin" }, make({ key: "a", write: { via: "policy", method: null, path: null } }))).toBe(false);
   });
 
-  it("is the administrator for the 76 keys the API writes in the real contract and nobody for the other keys", () => {
+  it("is the administrator for the 77 keys the API writes in the real contract and nobody for the other keys", () => {
     const writable = COPY.settings.filter((s) => canWrite({ role: "admin" }, s));
-    expect(writable.length).toBe(76);
-    // with the switch of the server off, only the 32 of the security page are left
-    expect(COPY.settings.filter((s) => canWrite({ role: "admin" }, s, { settings_write: false })).length).toBe(32);
+    expect(writable.length).toBe(77);
+    // with the switch of the server off, only the 33 of the security page are left
+    expect(COPY.settings.filter((s) => canWrite({ role: "admin" }, s, { settings_write: false })).length).toBe(33);
     expect(COPY.settings.filter((s) => canWrite({ role: "operator" }, s))).toEqual([]);
   });
 });
