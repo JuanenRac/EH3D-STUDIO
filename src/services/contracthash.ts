@@ -1,3 +1,3 @@
 /* The SHA-256 of the copy of the settings contract kept in Studio (src/data/settings-contract.json, line ends as LF): the `contract_hash` that the server gives when its contract is
  * this document. Written by tools/sync_settings_contract.py --write and checked by --check and by the tests; do not edit by hand. GPL-3.0-or-later. */
-export const CONTRACT_COPY_HASH = "3022ac5b8b1635314c2af31526f6b64833c893569f9e0bb0c843b734da9c12b5";
+export const CONTRACT_COPY_HASH = "125543d607b203006b40a4bd340986a330a1e4c9bdfea6165d0ad8aebdff93f2";

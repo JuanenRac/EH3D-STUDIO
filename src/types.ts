@@ -8,6 +8,23 @@
 export type Role = "viewer" | "operator" | "admin";
 export const ROLES: Role[] = ["viewer", "operator", "admin"];
 
+/** What `GET /system/health` says of the computer of the server; a figure its system does not offer is null. */
+export interface SystemHealth {
+  cpu: { cores: number | null; usage_pct: number | null; load_1m: number | null };
+  memory: { total_mb: number; available_mb: number; used_pct: number } | null;
+  disk: { total_mb: number; free_mb: number; used_pct: number } | null;
+  temperature_c: number | null;
+  warnings: string[];
+}
+
+/** What `GET /system/restore` says: whether backups are on, and the restore that waits for the next start. */
+export interface RestoreState {
+  enabled: boolean;
+  max_mb: number;
+  uploaded_bytes: number | null;
+  pending: { server_version: string; created: number } | null;
+}
+
 export interface Health {
   name: string;
   version: string;
