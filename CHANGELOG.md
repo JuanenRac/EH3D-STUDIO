@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The workflows are checked by zizmor, as advice:** `.github/workflows/zizmor.yml` calls the shared reusable workflow, pinned by its full commit; only a finding of high severity fails the run, and everything from low severity up is listed in the summary of the run.
 - **Move by hand and test fire, holding a button (safety; tested against doubles of the server only, nothing was tried on a machine):** a card in the Machines tab, for operators, moves a CNC machine one step or gives a test fire of a laser only while the button is held. Letting go, losing the focus, another tab, a closed page, a lost network and leaving the panel release it. Every activation asks for the password again; the server checks it and lets it run out after a time without use, so it needs the server with that route. Latched machines have no buttons. Texts in the eight languages; the copy of the settings contract has the new setting `motion_unlock_s`.
 - **Studio says which application it is in every request made with the cookie of the login**, so the server can tell it apart from other clients.
 
