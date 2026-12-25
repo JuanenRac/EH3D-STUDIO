@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.3.7] - Scheduled jobs, node firmware versions, MQTT settings and a switch for moving by hand
+
 - **The state of the server over MQTT (needs the server with it, off there by default; tried against a broker in memory only):** the settings page shows the nine new keys of the copy of the settings contract, in the eight languages: an administrator turns `mqtt_publish_enabled` on or off, with the confirmation of a looser value, and the broker is set in `server.cfg`.
 
 - **Change of behaviour: moving by hand and the test fire need the server's switch and a confirmation (safety; tested against doubles of the server only, nothing was tried on a machine):** with a server that has `hand_motion_enabled` (off by default) the card only says that it is off until an administrator switches it on in the security settings; arming the card asks every time to confirm that the machine is in view and nobody is in its work area, besides the password. The copies of the settings contract and of the error codes follow the server, with texts in the eight languages.
