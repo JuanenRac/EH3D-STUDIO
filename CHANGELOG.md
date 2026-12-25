@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.3.6] - Idle heater switch-off, stricter .eh3d checks and a link to the node panel (tried against copies and doubles only)
+
 - **The switch-off of the heaters of an idle 3D printer is on the settings page (tried against the copy of the contract only, not on a printer):** the copy of the settings contract has the 156 settings of the server, with `printer_idle_heat_off` and `printer_idle_heat_off_min` (minutes, 1 to 1440). An administrator changes both under the machines group, in the eight languages; turning the first off or raising the second over 30 asks again.
 - **The attachments card refuses or reports record members of the wrong type:** `created`, `modified` or the seal reason that is not a text, a negative schema or version number, a wrong type in the records of `common/meta`, documents, attachments and origin reports, an empty kind of document and a link that is not a web address now give the same `EH3D-PKG` code as the reference reader, instead of being accepted. Tested with test files of the `.eh3d` specification, not on a real installation.
 - **Two vulnerable development dependencies updated:** `parse5` (denial of service, high; with it `entities` 9) and `semver` (denial of service in range parsing, moderate) move to fixed versions in the lock file. Both are used only to test and build; the built pages do not carry them.
