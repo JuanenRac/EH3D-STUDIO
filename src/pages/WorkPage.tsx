@@ -11,6 +11,7 @@ import { Badge, Card, DangerButton, Empty, Field, Progress, StartButton } from "
 import { AtcEditor, problemText } from "../components/AtcEditor";
 import { useFeed, useServices } from "../services/context";
 import { PnpNodesCard } from "../components/PnpNodes";
+import { NodeVersionsCard } from "../components/NodeVersions";
 import { PluginStations } from "../components/PluginStations";
 import { STATION_PLUGINS, keepRequest } from "../services/stations";
 import { PrintersCard } from "../components/Printers";
@@ -185,6 +186,7 @@ export function WorkPage({ route }: { route: string }) {
           <>
             <PnpNodesCard machines={(machines.data ?? []).filter((m) => m.plugin === "pnp")} />
             <PnpFeedersCard machines={machines.data ?? []} />
+            <NodeVersionsCard />
           </>
         )}
         {tab === "printers" && (
