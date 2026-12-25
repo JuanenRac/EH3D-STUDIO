@@ -38,6 +38,11 @@ const machinePath = (machine: string) => `/work/machines/${encodeURIComponent(ma
 export class HandClient {
   constructor(private http: ServiceHttp) {}
 
+  /** Whether the server takes a jog or a test fire at all (its switch `hand_motion_enabled`). A server that does not say has no such switch. */
+  enabled = async (): Promise<boolean> => {
+    const r = await this.http.json<{ enabled?: unknown } | null>("GET", "/auth/motion-unlock");
+    return r?.enabled !== false;
+  };
   unlock = async (password: string): Promise<Unlocked> => {
     const r = await this.http.json<{ timeout_s?: unknown } | null>("POST", "/auth/motion-unlock", { json: { password } });
     return { timeoutS: clamp(r?.timeout_s, 30, 1800, 300) };

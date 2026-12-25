@@ -4,7 +4,8 @@
 // GPL-3.0-or-later - see LICENSE
 // =============================================================================
 /*
- * Moving a CNC machine by hand and the test fire of a laser. The panel is closed until the person opens it and types the password again; each move or pulse then goes only
+ * Moving a CNC machine by hand and the test fire of a laser. The server has a switch for both, off by default: while it is off the panel only says so. The panel is closed until
+ * the person opens it, confirms that the machine is in view and types the password again, every time; each move or pulse then goes only
  * while its button is held (mouse, finger, or Space and Enter). Letting it go, leaving the button, the window losing the focus, another tab, a page being closed, the
  * network going and leaving the panel all stop it; the server does the same when the beats stop. Operators only, and nothing for a latched machine. GPL-3.0-or-later.
  */
@@ -40,6 +41,8 @@ function Panel({ machines }: { machines: WorkMachineInfo[] }) {
   const [unlocked, setUnlocked] = useState<{ timeoutS: number } | null>(null);
   const [password, setPassword] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
+  const [seen, setSeen] = useState(false);
+  const [off, setOff] = useState(false);
   const [busy, setBusy] = useState(false);
   const [held, setHeld] = useState<string | null>(null);
   const [settings, setSettings] = useState<HandSettings>(readHand);
@@ -74,7 +77,8 @@ function Panel({ machines }: { machines: WorkMachineInfo[] }) {
         failed: (why, e) => {
           const h = heard.current;
           h.say(why === "too_long" ? h.t("hm_too_long") : h.err(e), "error");
-          if (e instanceof ApiError && e.code === "motion_locked") h.forget();
+          if (e instanceof ApiError && (e.code === "motion_locked" || e.code === "hand_motion_off")) h.forget();
+          if (e instanceof ApiError && e.code === "hand_motion_off") setOff(true);
         },
       }),
   );
@@ -91,6 +95,16 @@ function Panel({ machines }: { machines: WorkMachineInfo[] }) {
       if (wasUnlocked.current) void client.lock(true).catch(() => undefined);
     };
   }, [client, order]);
+
+  // the server says whether moving by hand is switched on; when it cannot be asked, the server still refuses by itself
+  useEffect(() => {
+    void client.enabled().then(
+      (on) => {
+        if (alive.current && !on) setOff(true);
+      },
+      () => undefined,
+    );
+  }, [client]);
 
   // whatever takes the finger off the page takes it off the button
   useEffect(() => {
@@ -124,7 +138,7 @@ function Panel({ machines }: { machines: WorkMachineInfo[] }) {
 
   const unlock = async (e: FormEvent) => {
     e.preventDefault();
-    if (password === "" || busy) return;
+    if (password === "" || busy || !seen) return;
     setBusy(true);
     setProblem(null);
     try {
@@ -141,10 +155,20 @@ function Panel({ machines }: { machines: WorkMachineInfo[] }) {
     } finally {
       if (alive.current) {
         setPassword("");
+        // the confirmation counts once: the next time the panel is armed it is asked again
+        setSeen(false);
         setBusy(false);
       }
     }
   };
+
+  if (off) {
+    return (
+      <p role="note">
+        <strong>{t("hm_off")}</strong>
+      </p>
+    );
+  }
 
   if (!unlocked) {
     return (
@@ -155,13 +179,16 @@ function Panel({ machines }: { machines: WorkMachineInfo[] }) {
         <Field label={t("hm_password")}>
           <input type="password" name="motion-password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
         </Field>
+        <label>
+          <input type="checkbox" name="motion-confirm" checked={seen} onChange={(e) => setSeen(e.target.checked)} /> {t("hm_confirm")}
+        </label>
         {problem && (
           <p className="error" role="alert">
             {problem}
           </p>
         )}
         <div className="form-actions">
-          <button type="submit" className="primary" disabled={busy || password === ""}>
+          <button type="submit" className="primary" disabled={busy || password === "" || !seen}>
             {t("hm_unlock")}
           </button>
         </div>
