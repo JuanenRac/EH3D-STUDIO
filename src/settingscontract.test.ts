@@ -84,7 +84,7 @@ describe("the copy of the contract kept in Studio", () => {
     expect(isContract(COPY)).toBe(true);
     expect(COPY.schema).toBe(CONTRACT_SCHEMA);
     expect(COPY.languages).toEqual([...CONTRACT_LANGS]);
-    expect(COPY.settings.length).toBe(154);
+    expect(COPY.settings.length).toBe(156);
     expect(COPY.groups.length).toBe(18);
     expect(new Set(COPY.settings.map((s) => s.key)).size).toBe(COPY.settings.length);
   });
@@ -126,16 +126,32 @@ describe("the copy of the contract kept in Studio", () => {
     for (const s of COPY.settings) expect(ids, s.key).toContain(s.group);
   });
 
-  it("marks 33 keys as written by the policy, 44 as written through the settings route (33 of them only to a stricter value) and the rest as set in server.cfg", () => {
+  it("marks 35 keys as written by the policy, 44 as written through the settings route (33 of them only to a stricter value) and the rest as set in server.cfg", () => {
     const policy = COPY.settings.filter((s) => s.write.via === "policy");
-    expect(policy.length).toBe(33);
+    expect(policy.length).toBe(35);
     const api = COPY.settings.filter((s) => s.write.via === "api");
     expect(api).toHaveLength(44);
     expect(api.filter((s) => s.write.mode !== "tighten_only").map((s) => s.key).sort()).toEqual(["bambu_read_min_interval_s", "events_ping_s", "health_disk_warn_pct", "health_temp_warn_c", "keep_jobs", "keep_tasks", "notifications_keep", "printer_poll_s", "support_bundle_log_lines", "tasks_enabled", "work_keep"]);
     for (const s of api) expect(writePath(s), s.key).toBe("/settings/values");
-    expect(COPY.settings.filter((s) => s.write.via === "file").length).toBe(COPY.settings.length - 77);
+    expect(COPY.settings.filter((s) => s.write.via === "file").length).toBe(COPY.settings.length - 79);
     // none of the keys written through the API is a secret
     for (const s of policy) expect(s.secret, s.key).toBe(false);
+  });
+
+  it("draws the switch-off of the heaters of an idle printer as a switch and a number of minutes of the security page", () => {
+    const off = COPY.settings.find((s) => s.key === "printer_idle_heat_off")!;
+    const minutes = COPY.settings.find((s) => s.key === "printer_idle_heat_off_min")!;
+    expect(controlKind(off)).toBe("switch");
+    expect(controlKind(minutes)).toBe("number");
+    expect([off.default, minutes.default, minutes.min, minutes.max, minutes.unit]).toEqual([true, 30, 1, 1440, "minutes"]);
+    for (const s of [off, minutes]) {
+      expect(s.group).toBe("machines");
+      expect(writePath(s)).toBe("/auth/policy");
+      expect(canWrite({ role: "admin" }, s)).toBe(true);
+      expect(canWrite({ role: "operator" }, s)).toBe(false);
+    }
+    expect(parseTyped(minutes, "45")).toEqual({ ok: true, value: 45 });
+    expect(parseTyped(minutes, "1441")).toEqual({ ok: false, problem: "number" });
   });
 
   it("has the folder of the project files off and the list of trusted addresses empty, both set only in server.cfg, with a label in the eight languages", () => {
@@ -256,11 +272,11 @@ describe("who may change a setting", () => {
     expect(canWrite({ role: "admin" }, make({ key: "a", write: { via: "policy", method: null, path: null } }))).toBe(false);
   });
 
-  it("is the administrator for the 77 keys the API writes in the real contract and nobody for the other keys", () => {
+  it("is the administrator for the 79 keys the API writes in the real contract and nobody for the other keys", () => {
     const writable = COPY.settings.filter((s) => canWrite({ role: "admin" }, s));
-    expect(writable.length).toBe(77);
-    // with the switch of the server off, only the 33 of the security page are left
-    expect(COPY.settings.filter((s) => canWrite({ role: "admin" }, s, { settings_write: false })).length).toBe(33);
+    expect(writable.length).toBe(79);
+    // with the switch of the server off, only the 35 of the security page are left
+    expect(COPY.settings.filter((s) => canWrite({ role: "admin" }, s, { settings_write: false })).length).toBe(35);
     expect(COPY.settings.filter((s) => canWrite({ role: "operator" }, s))).toEqual([]);
   });
 });

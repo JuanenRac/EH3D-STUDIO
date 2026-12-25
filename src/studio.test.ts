@@ -649,7 +649,7 @@ describe("going on after a stop, as the server does it", () => {
   });
 
   it("knows how to write every unit of the contract", () => {
-    const written = ["", "days", "gigabytes", "hours", "kilobytes", "lines", "megabytes", "mm", "µm", "mm/min", "places", "seconds"];
+    const written = ["", "days", "gigabytes", "hours", "kilobytes", "lines", "megabytes", "minutes", "mm", "µm", "mm/min", "places", "seconds"];
     for (const s of copy.settings) expect(written, `${s.key}: ${s.unit}`).toContain(unitText(s.unit));
     expect(unitText("millimetres")).toBe("mm");
     expect(unitText("micrometres")).toBe("µm");
