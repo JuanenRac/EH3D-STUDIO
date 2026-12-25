@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The firmware versions of the nodes (needs the server with them; tried against doubles only, no real node):** the Nodes tab of the Machines page lists each feeder, head and drill head node with its version, the version the server expects and how they compare, with a notice for the ones in use that are old or cannot be read. It offers no update: a node is updated at its own panel. The copy of the settings contract has the 160 settings of the server, with `node_versions_enabled` and the three expected versions (set in `server.cfg`), and every code of the error catalog, `node_versions_off` included, has its sentence in the eight languages (translations not reviewed by a native speaker).
+
 ## [0.3.6] - Idle heater switch-off, stricter .eh3d checks and a link to the node panel (tried against copies and doubles only)
 
 - **The switch-off of the heaters of an idle 3D printer is on the settings page (tried against the copy of the contract only, not on a printer):** the copy of the settings contract has the 156 settings of the server, with `printer_idle_heat_off` and `printer_idle_heat_off_min` (minutes, 1 to 1440). An administrator changes both under the machines group, in the eight languages; turning the first off or raising the second over 30 asks again.
