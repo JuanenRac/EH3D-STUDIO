@@ -189,6 +189,7 @@ const MACHINES: WorkMachineInfo[] = [
 ];
 
 const ROUTES: Record<string, Handler> = {
+  "GET /auth/motion-unlock": () => ({ enabled: true, required: true, unlocked: false, expires_in_s: 0, timeout_s: 300 }),
   "POST /auth/motion-unlock": (c) => ((c.body as { password: string }).password === "right" ? { required: true, unlocked: true, expires_in_s: 300, timeout_s: 300 } : refusal(403, "wrong_password")),
   "DELETE /auth/motion-unlock": () => ({ required: true, unlocked: false, expires_in_s: 0, timeout_s: 300 }),
   "POST /work/machines/c1/hold": () => ({ hold: "h-c1", beat_ms: 2000, max_s: 60 }),
@@ -228,7 +229,10 @@ async function click(el: Element | undefined | null) {
   await settle();
 }
 
+const confirmation = () => box!.querySelector("input[name=motion-confirm]") as HTMLInputElement | null;
+
 async function typePassword(value: string) {
+  if (!confirmation()!.checked) await click(confirmation());
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(password(), value);
     password()!.dispatchEvent(new Event("input", { bubbles: true }));
@@ -328,6 +332,40 @@ describe("the panel of moving by hand", () => {
       }
     });
   }
+
+  it("asks for the confirmation each time it is armed", async () => {
+    const p = await show();
+    await click(button("Activate"));
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(password(), "right");
+      password()!.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(button("Unlock movement")!.disabled).toBe(true);
+    await click(confirmation());
+    await click(button("Unlock movement"));
+    expect(button("+X")).toBeTruthy();
+    await click(button("Lock again"));
+    expect(confirmation()!.checked).toBe(false);
+    expect(p.sent("POST", "/auth/motion-unlock")).toHaveLength(1);
+  });
+
+  it("only says that it is off when the server has it switched off", async () => {
+    const p = await show("operator", { ...ROUTES, "GET /auth/motion-unlock": () => ({ enabled: false, required: true, unlocked: false, expires_in_s: 0, timeout_s: 300 }) });
+    await click(button("Activate"));
+    expect(p.text()).toContain("hand_motion_enabled");
+    expect(password()).toBeNull();
+    expect(button("+X")).toBeUndefined();
+  });
+
+  it("takes everything away when the server switches it off while a button is held", async () => {
+    const p = await show("operator", { ...ROUTES, "POST /work/machines/c1/jog": () => refusal(409, "hand_motion_off") });
+    await click(button("Activate"));
+    await typePassword("right");
+    await fire(button("+X")!, pointer("pointerdown"));
+    expect(button("+X")).toBeUndefined();
+    expect(password()).toBeNull();
+    expect(p.sent("DELETE", "/work/machines/c1/hold/h-c1")).toHaveLength(1);
+  });
 
   it("locks again when the page is closed", async () => {
     const p = await open();
