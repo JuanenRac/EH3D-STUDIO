@@ -20,6 +20,8 @@ import { PrinterMachinesCard } from "../components/PrinterMachines";
 import { CncPositionCard } from "../components/CncPosition";
 import { HandMoveCard } from "../components/HandMove";
 import { GerberReport } from "../components/GerberReport";
+import { ScheduleField, ScheduledJobsCard } from "../components/ScheduledJobs";
+import { readSchedules } from "../services/schedules";
 import { ArtifactsCard, SharedProjectsCard, TasksCard } from "../components/SharedWork";
 import { FarmCard, SliceCard } from "../components/SliceFarm";
 import { PnpFeedersCard } from "../components/PnpFeeders";
@@ -74,6 +76,8 @@ export function WorkPage({ route }: { route: string }) {
   const machines = usePolled(() => sv.work.machines(), refreshS);
   const plugins = usePolled(() => sv.work.plugins(), 0);
   const jobs = usePolled(() => sv.work.jobs({ limit: 200 }), refreshS);
+  // a server without the route (or a login without the right) has no scheduled jobs to show
+  const schedules = usePolled(() => readSchedules(sv.http).catch(() => null), refreshS);
   const canView = sv.allowed("machines.view");
 
   // the stream: a change of a job or a machine asks for the lists again (a moment later, once for a burst), a notification joins the list at once
@@ -82,7 +86,8 @@ export function WorkPage({ route }: { route: string }) {
   const reloadAll = useCallback(() => {
     machines.reload();
     jobs.reload();
-  }, [machines, jobs]);
+    schedules.reload();
+  }, [machines, jobs, schedules]);
   const reloadRef = useRef(reloadAll);
   reloadRef.current = reloadAll;
   const feedState = useFeed({
@@ -156,7 +161,8 @@ export function WorkPage({ route }: { route: string }) {
         {tab === "queue" && (
           <>
             <QueueCard jobs={jobs.data?.items ?? null} machines={machines.data ?? []} reload={reloadAll} />
-            {sv.allowed("jobs.prepare") && <NewJob machines={machines.data ?? []} plugins={plugins.data ?? []} picked={picked} request={request} setRequest={setRequest} reload={reloadAll} />}
+            {sv.allowed("jobs.prepare") && <NewJob machines={machines.data ?? []} plugins={plugins.data ?? []} picked={picked} request={request} setRequest={setRequest} reload={reloadAll} canSchedule={schedules.data?.enabled === true} />}
+            {schedules.data && (schedules.data.enabled || schedules.data.items.length > 0) && <ScheduledJobsCard items={schedules.data.items} reload={schedules.reload} />}
           </>
         )}
         {tab === "machines" && (
@@ -413,6 +419,7 @@ function NewJob({
   request,
   setRequest,
   reload,
+  canSchedule,
 }: {
   machines: { id: string; name: string; plugin: string; capabilities?: Record<string, unknown> }[];
   plugins: { kind: string; title: string }[];
@@ -420,6 +427,7 @@ function NewJob({
   request: string;
   setRequest: (s: string) => void;
   reload: () => void;
+  canSchedule: boolean;
 }) {
   const { t, err, say } = useApp();
   const sv = useServices();
@@ -496,6 +504,7 @@ function NewJob({
               {t("wk_prepare")}
             </button>
           </div>
+          {canSchedule && <ScheduleField machine={machine} name={name} request={parsed.ok ? parsed.value : null} scheduled={reload} />}
         </>
       )}
     </Card>
@@ -793,7 +802,7 @@ function NoticesCard({ notes, setNotes }: { notes: WorkNotification[] | null; se
   };
   const label = (n: WorkNotification): string => {
     const key = `wk_note_${n.kind.replace(/\./g, "_")}`;
-    return n.kind === "job.waiting" || n.kind === "job.done" || n.kind === "job.failed" ? t(key as TextKey) : n.title;
+    return n.kind === "job.waiting" || n.kind === "job.done" || n.kind === "job.failed" || n.kind.startsWith("schedule.") ? t(key as TextKey) : n.title;
   };
   return (
     <Card title={t("wk_tab_notices")} actions={<button disabled={!notes || unreadCount(notes) === 0} onClick={() => void mark("all")}>{t("wk_mark_all")}</button>}>

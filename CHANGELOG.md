@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Jobs scheduled for a time of day (needs the server with them, off there by default; tried against doubles only, nothing on a machine):** the queue schedules the request of its form for a date and time of this browser, lists what waits and what became of it (queued, missed, not queued) and removes it. At its time the server only queues the job, held: nothing starts.
+
 - **The firmware versions of the nodes (needs the server with them; tried against doubles only, no real node):** the Nodes tab of the Machines page lists each feeder, head and drill head node with its version, the version the server expects and how they compare, with a notice for the ones in use that are old or cannot be read. It offers no update: a node is updated at its own panel. The copy of the settings contract has the 160 settings of the server, with `node_versions_enabled` and the three expected versions (set in `server.cfg`), and every code of the error catalog, `node_versions_off` included, has its sentence in the eight languages (translations not reviewed by a native speaker).
 
 ## [0.3.6] - Idle heater switch-off, stricter .eh3d checks and a link to the node panel (tried against copies and doubles only)

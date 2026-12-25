@@ -16,6 +16,10 @@ A red button on every page (two clicks) sends `POST /stop-all` and lists how eac
 * **Tool places:** the table tool to place of the `rack` of the second version of the request (`docs/ATC_CHAIN.md` of the server). It warns, as BUNGARD-GUI does, of a tool without a place, a place shared by two tools and a place the machine does not define, and finds before sending the other refusals of the server (the test pin, the tool in the chuck, `first`, the number of places). The result goes into the request of the job.
 * **Notifications:** from `/notifications` and from the stream; mark one or all as read.
 
+## Scheduled jobs
+
+With `job_schedule_enabled` on (the security page; off by default), the form of the queue also takes a date and time and **Schedule** keeps the request for it (`/work/schedules`). The time is that of the browser, which is named under the field; it is sent as an instant, so the zone of the server does not move it, and a time the change of the clocks skips is refused. **At its time the server only puts the job in the queue, held, and notifies who scheduled it: nothing starts and no machine moves.** A schedule that is too late is shown as missed and nothing is queued. The card lists each one's own (an administrator sees all) and removes them. A server without the route, or with the switch off and nothing kept, shows no card. Code: `src/components/ScheduledJobs.tsx`, `src/services/schedules.ts`.
+
 ## The stream
 
 `EventSource` cannot set a header, so each connection asks for a one-use ticket (`POST /tickets`). When it ends, the feed waits 1, 2, 4... up to 30 seconds, asks for a new ticket and connects again with `last_event_id`; a `hello` that says `resync`, or an event `resync`, makes the page read the lists again. After eight failures in a row it stops and offers a button. There is one stream per tab, opened while a page that follows it is shown, so the limit of clients of the server (`429 too_many_clients`) is respected. The filters are applied in the page.
