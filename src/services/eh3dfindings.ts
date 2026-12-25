@@ -68,6 +68,11 @@ function list(value: unknown): unknown[] {
 }
 
 const whole = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 0;
+
+// the types of the schemas of the specification: a member that may be unset is a text or null, a list is never null
+const optionalText = (value: unknown) => need(value === undefined || value === null || typeof value === "string");
+const member = (o: Json, key: string): unknown[] => (key in o ? list(o[key]) : []);
+const version = (o: Json) => need(!("schema" in o) || whole(o.schema));
 const bytesIn = (value: string) => new TextEncoder().encode(value).length;
 
 function localized(value: unknown): void {
@@ -87,10 +92,17 @@ function webAddress(value: unknown): string {
 
 async function checkMeta(_files: Files, read: ReadJson): Promise<void> {
   const meta = object(await read("meta/meta.json"));
+  version(meta);
+  optionalText(meta.revision);
+  optionalText(meta.customer);
+  for (const key of ["tags", "standards", "materials"]) need(member(meta, key).every((item) => typeof item === "string"));
   for (const key of ["title", "description"]) if (key in meta) localized(meta[key]);
-  for (const author of list(meta.authors ?? [])) need(strings(author, "name").name.trim() !== "");
+  for (const author of member(meta, "authors")) {
+    need(strings(author, "name").name.trim() !== "");
+    optionalText((author as Json).contact);
+  }
   need(meta.license === undefined || meta.license === null || (typeof meta.license === "string" && /^[A-Za-z0-9 .+()-]{1,128}$/.test(meta.license)));
-  for (const link of list(meta.links ?? [])) {
+  for (const link of member(meta, "links")) {
     const { url } = strings(link, "url");
     localized((link as Json).title);
     webAddress(url);
@@ -99,8 +111,12 @@ async function checkMeta(_files: Files, read: ReadJson): Promise<void> {
 
 async function checkDocuments(files: Files, read: ReadJson): Promise<void> {
   const documents = new Map<string, Json>();
-  for (const item of list(object(await read("index.json")).documents)) {
+  const index = object(await read("index.json"));
+  version(index);
+  for (const item of list(index.documents)) {
     const { path, kind } = strings(item, "path", "kind");
+    need(kind !== "");
+    optionalText((item as Json).translation_of);
     const d = item as Json;
     need(files.has(path) && !documents.has(path));
     localized(d.title);
@@ -128,19 +144,20 @@ async function checkAttachments(files: Files, read: ReadJson): Promise<void> {
     const item = raw as Json;
     need(HEX64.test(sha256) && !seen.has(sha256));
     seen.add(sha256);
-    localized(item.title ?? {});
+    if ("title" in item) localized(item.title);
     for (const key of ["danger", "added"]) need(item[key] === undefined || item[key] === null || typeof item[key] === "string");
     need(!/[/\\]/.test(name) && !["", ".", ".."].includes(name) && bytesIn(name) <= 150);
     if (storage === "link") {
       need(!webAddress(item.url).split("//")[1].split("/")[0].includes("@"));
     } else {
       need(storage === "inside" && whole(item.size));
+      if (item.url !== undefined && item.url !== null) webAddress(item.url);
       const parts = [...files.keys()].filter((n) => n.startsWith(`blobs/${sha256}/`)).sort();
       need(parts.length > 0 && parts.every((n, i) => n === `blobs/${sha256}/${String(i).padStart(5, "0")}`));
       need(parts.reduce((sum, n) => sum + files.get(n)!.size, 0) === item.size);
       need(parts.length > 1 || files.get(parts[0])!.sha256 === sha256);
     }
-    const links = list(item.components ?? []);
+    const links = member(item, "components");
     need(links.length <= 10000);
     for (const value of links) {
       const link = object(value);
@@ -157,11 +174,14 @@ async function checkReport(files: Files, read: ReadJson): Promise<void> {
   const report = object(await read("origin/report.json"));
   const source = strings(report.source, "format", "name", "sha256");
   const converter = strings(report.converter, "name", "version");
+  version(report);
+  optionalText(report.original);
   const size = (report.source as Json).size;
   need(whole(size) && source.name !== "" && converter.name !== "" && HEX64.test(source.sha256));
   for (const key of ["read", "not_read", "export_losses"]) {
-    for (const item of list(report[key] ?? [])) {
+    for (const item of member(report, key)) {
       strings(item, "item");
+      optionalText((item as Json).reason);
       need(whole((item as Json).count));
     }
   }
@@ -188,14 +208,15 @@ function branchRecord(value: unknown): BranchRecord {
   const o = object(value);
   const text = strings(o, "branch", "app", "format", "app_version", "content_hash");
   const schema = o.schema ?? 1;
-  need(Number.isInteger(schema));
-  const depends = list(o.depends ?? []).map((item) => {
+  need(whole(schema));
+  const depends = member(o, "depends").map((item) => {
     strings(item, "branch", "hash", "format", "artifact");
-    need(Number.isInteger((item as Json).artifact_version));
+    need(whole((item as Json).artifact_version));
+    need(member(item as Json, "uses").every((name) => typeof name === "string"));
     return item as BranchRecord["depends"][number];
   });
   // optional members that are unset may be written as null
-  if (o.seal !== undefined && o.seal !== null) strings(o.seal, "by", "at");
+  if (o.seal !== undefined && o.seal !== null) optionalText(strings(o.seal, "by", "at").reason);
   const signed = o.signature !== undefined && o.signature !== null;
   if (signed) strings(o.signature, "algorithm", "key_id", "value");
   const encrypted = o.encryption !== undefined && o.encryption !== null;

@@ -29,6 +29,8 @@ describe("the integrity of an .eh3d file", () => {
     "newer-document-kind-and-language",
     "translation-without-lang",
     "attachments-without-schema",
+    "sealed",
+    "comment-with-a-second-directory",
   ])("opens %s without a warning", async (name) => {
     await expect(openProject(vector(`valid-${name}`))).resolves.toMatchObject({ findings: [], signed: [] });
   });
@@ -50,6 +52,19 @@ describe("the integrity of an .eh3d file", () => {
     ["invalid-translation-of-itself", 15, "docs/project"],
     ["invalid-attachments-newer-schema", 15, "attachments"],
     ["invalid-danger-not-a-text", 15, "attachments"],
+    ["invalid-branch-schema-not-integer", 15, "cnc"],
+    ["invalid-reference-negative-version", 15, "cnc"],
+    ["invalid-meta-tags-not-a-list", 15, "common"],
+    ["invalid-meta-revision-not-text", 15, "common"],
+    ["invalid-meta-schema-not-integer", 15, "common"],
+    ["invalid-meta-bad-license", 15, "common"],
+    ["invalid-meta-bad-url", 15, "common"],
+    ["invalid-document-kind-empty", 15, "docs/project"],
+    ["invalid-component-not-an-object", 15, "attachments"],
+    ["invalid-component-two-names", 15, "attachments"],
+    ["invalid-attachment-inside-bad-url", 15, "attachments"],
+    ["invalid-attachment-url-with-user", 15, "attachments"],
+    ["invalid-report-reason-not-text", 15, "pcb"],
   ] as const)("opens %s with its warning", async (name, code, branch) => {
     await expect(openProject(vector(name))).resolves.toMatchObject({ findings: [{ code, branch }] });
   });
@@ -104,6 +119,9 @@ describe("the integrity of an .eh3d file", () => {
     ["symbolic-link", "entry", 3],
     ["directory-entry", "entry", 4],
     ["zip64-extra", "entry", 5],
+    ["integrity-size-not-integer", "integrity", 10],
+    ["schema-not-integer", "damaged", 15],
+    ["created-not-text", "damaged", 15],
   ] as const)("refuses %s", async (name, problem, code) => {
     await expect(openProject(vector(`invalid-${name}`))).rejects.toMatchObject({ problem, code });
   });

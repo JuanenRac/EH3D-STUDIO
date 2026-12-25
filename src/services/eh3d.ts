@@ -237,6 +237,8 @@ async function record(file: Blob, entry: Entry, most: number, problem: Eh3dProbl
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const strings = (v: unknown, ...keys: string[]) => isObject(v) && keys.every((k) => typeof v[k] === "string");
 
+const optionalText = (v: unknown) => v === undefined || v === null || typeof v === "string";
+
 /** Any 1.x is read, whatever it adds; another major, or a newer shape of `project.json`, is not. */
 function checkProject(project: Record<string, unknown>): ProjectRecord {
   const format = project.format_version;
@@ -248,12 +250,15 @@ function checkProject(project: Record<string, unknown>): ProjectRecord {
   const shaped =
     strings(project, "container_version", "id", "name", "units") &&
     Number.isInteger(schema) &&
+    (schema as number) >= 0 &&
+    optionalText(project.created) &&
+    optionalText(project.modified) &&
     [...(id as string)].length >= 1 &&
     [...(id as string)].length <= 128 &&
     name !== "" &&
     Array.isArray(branches) &&
     branches.every((b) => strings(b, "id", "app", "format", "app_version", "content_hash")) &&
-    (seal === undefined || seal === null || strings(seal, "by", "at")) &&
+    (seal === undefined || seal === null || (strings(seal, "by", "at") && optionalText((seal as Record<string, unknown>).reason))) &&
     (signature === undefined || signature === null || strings(signature, "algorithm", "key_id", "value"));
   if (!shaped) throw new Eh3dError("damaged", 15);
   if ((schema as number) > 1) throw new Eh3dError("unsupported", 13);
