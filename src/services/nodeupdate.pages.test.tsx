@@ -13,6 +13,7 @@ import { BACK_EVERY_MS, BACK_TRIES, NodeUpdateCard } from "../components/NodeUpd
 import { LANGS, errorText } from "../i18n";
 import { ApiError } from "../api";
 import type { Role } from "../types";
+import type { Api } from "../api";
 import { base64 } from "./nodeupdate";
 import { Sha256 } from "./sha256";
 import { Providers, fakeServer, makeApp, makeServices, refusal } from "./testkit";
@@ -54,7 +55,6 @@ const info = (version: string, enabled = true) => ({ node, version, board: "s3-e
 function routes(more: Record<string, Handler> = {}): Record<string, Handler> {
   return {
     "GET /node-updates": () => list(true),
-    "GET /auth/totp": () => ({ enabled: false, pending: false, recovery_codes_left: 0, recommended: false }),
     "GET /machines": () => [{ id: "cnc-1", name: "Bungard" }],
     "POST /node-updates/bungard-1/image": () => checked(),
     "POST /node-updates/bungard-1/send": () => ({ ok: true, node: node.id, from_version: "0.1.0", version: "0.2.0", state: "restarting" }),
@@ -75,6 +75,7 @@ async function settle() {
 async function show(table: Record<string, Handler>, role: Role = "admin", isToken = false) {
   const server = fakeServer(table);
   const app = makeApp(role);
+  app.api = { totpStatus: async () => ({ enabled: false }) } as unknown as Api;
   app.session = { ...app.session, is_token: isToken };
   root = createRoot(box!);
   await act(async () =>

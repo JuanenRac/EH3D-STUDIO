@@ -124,8 +124,7 @@ export function ServerSettings({ embedded = EMBEDDED_CONTRACT }: { embedded?: Se
       } else if (asksForPerson(e) && !session.is_token) {
         // the change lowers the security: the person proves who they are and the same change is sent again
         setPending({ setting: s, value, why: "account" });
-      } else if (proof && e instanceof ApiError && ["wrong_password", "totp_invalid", "totp_used", "throttled"].includes(e.code)) {
-        say(err(e), "error");
+      } else {
         setPending(null);
         note(s.key, { kind: "error", text: err(e) });
         say(err(e), "error");
