@@ -27,14 +27,14 @@ import {
 } from "../services/fabrication";
 import type { CodeProject, FabRecord, Image, Step, Target } from "../services/fabrication";
 
-const replaced = <T,>(list: readonly T[], at: number, value: T) => list.map((v, i) => (i === at ? value : v));
-const without = <T,>(list: readonly T[], at: number) => list.filter((_, i) => i !== at);
+export const replaced = <T,>(list: readonly T[], at: number, value: T) => list.map((v, i) => (i === at ? value : v));
+export const without = <T,>(list: readonly T[], at: number) => list.filter((_, i) => i !== at);
 
 /** The bytes of a chosen file. */
 export const bytesOf = async (file: Blob) => new Uint8Array(await file.arrayBuffer());
 
 /** A field whose text stands for a value: what is being typed stays while it reads as the value; another value (a record read again) is written anew. */
-function Parsed<T>({ label, hint, value, parse, format, onChange, area }: { label: string; hint?: string; value: T; parse: (s: string) => T; format: (v: T) => string; onChange: (v: T) => void; area?: boolean }) {
+export function Parsed<T>({ label, hint, value, parse, format, onChange, area }: { label: string; hint?: string; value: T; parse: (s: string) => T; format: (v: T) => string; onChange: (v: T) => void; area?: boolean }) {
   const [text, setText] = useState(() => format(value));
   const shown = JSON.stringify(parse(text)) === JSON.stringify(value) ? text : format(value);
   const change = (s: string) => {
@@ -48,7 +48,7 @@ function Parsed<T>({ label, hint, value, parse, format, onChange, area }: { labe
   );
 }
 
-function Text({ label, value, onChange, hint }: { label: string; value: string; onChange: (v: string) => void; hint?: string }) {
+export function Text({ label, value, onChange, hint }: { label: string; value: string; onChange: (v: string) => void; hint?: string }) {
   return (
     <Field label={label} hint={hint}>
       <input aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} />
@@ -142,7 +142,7 @@ export function FirmwareEditor({ record, onChange, onFile }: EditorProps) {
             <Text label={t("fab_id")} hint={t("fab_id_hint")} value={target.id} onChange={(v) => set(at, { ...target, id: v })} />
             <Text label={t("fab_chip")} value={target.component.chip} onChange={(v) => set(at, { ...target, component: { ...target.component, chip: v } })} />
             <Text label={t("fab_reference")} hint={t("fab_reference_hint")} value={target.component.reference ?? ""} onChange={(v) => component("reference", v)} />
-            <Text label={t("fx_mpn")} value={target.component.part_number ?? ""} onChange={(v) => component("part_number", v)} />
+            <Text label={t("fab_part_number")} value={target.component.part_number ?? ""} onChange={(v) => component("part_number", v)} />
             <Text label={t("fab_interface")} hint={t("fab_interface_hint")} value={target.interface} onChange={(v) => set(at, { ...target, interface: v })} />
             <h5>{t("fab_images")}</h5>
             {target.images.map((image, n) => (

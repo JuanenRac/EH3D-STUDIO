@@ -4,7 +4,7 @@
 // GPL-3.0-or-later - see LICENSE
 // =============================================================================
 /*
- * The branches of manufacture `code` and `firmware` of an `.eh3d` file of the project store (`/api/v1/apps/{app}/projects/{id}/fabrication`, docs/FABRICATION.md of EH3D-SERVER):
+ * The branches of manufacture `code`, `firmware`, `assembly`, `test` and `product` of an `.eh3d` file of the project store (`/api/v1/apps/{app}/projects/{id}/fabrication`, docs/FABRICATION.md of EH3D-SERVER):
  * the client, and what the editor decides with. The server applies the rules of the format and refuses what breaks them; `recordProblems` says the same things before anything is sent,
  * so a person is not told one refusal at a time. A record is edited in place: a member that Studio does not know is kept as it is. Studio builds, runs, programs and moves nothing.
  * GPL-3.0-or-later.
@@ -15,7 +15,9 @@ import { Sha256 } from "./sha256";
 import { validFileName } from "./store";
 import type { TextKey } from "../i18n";
 
-export type FabBranch = "code" | "firmware";
+export type FabBranch = "code" | "firmware" | "assembly" | "test" | "product";
+/** The branches whose software has a licence inventory. */
+export const INVENTORY_BRANCHES: readonly FabBranch[] = ["code", "firmware"];
 export const INVENTORY_FILE = "inventory.cdx.json";
 
 export interface Tool {
@@ -77,10 +79,95 @@ export interface Target {
   steps: Step[];
   [more: string]: unknown;
 }
+/** A text in several languages, by the code the format uses (`en`... `pt-PT`); English is there when any is. */
+export type LocalText = Record<string, string>;
+/** The languages of a text of a record, English first. */
+export const TEXT_LANGS = ["en", "es", "it", "de", "fr", "pt-PT", "zh", "ja"] as const;
+
+export interface Part {
+  id: string;
+  name: string;
+  quantity: number;
+  manufacturer?: string;
+  part_number?: string;
+  file?: string;
+  [more: string]: unknown;
+}
+export interface PartUse {
+  id: string;
+  quantity: number;
+  [more: string]: unknown;
+}
+/** A step of `assembly` (title, text, parts, media, torque, adhesive) or of `test` (title, kind, instrument, limits, firmware). */
+export interface WorkStep {
+  id: string;
+  title: LocalText;
+  text?: LocalText;
+  parts?: PartUse[];
+  media?: string[];
+  torque_nm?: number;
+  adhesive?: string;
+  kind?: string;
+  instrument?: string;
+  unit?: string;
+  min?: number;
+  max?: number;
+  expected?: string;
+  required?: boolean;
+  firmware?: { target: string; image: string; [more: string]: unknown };
+  [more: string]: unknown;
+}
+export interface Instrument {
+  id: string;
+  name: string;
+  [more: string]: unknown;
+}
+export interface Variant {
+  id: string;
+  name: LocalText;
+  sku?: string;
+  [more: string]: unknown;
+}
+/** A label or a packaging: a file of the branch, for one variant or for all. */
+export interface Printed {
+  id: string;
+  file: string;
+  variant?: string;
+  [more: string]: unknown;
+}
+export interface Manual {
+  lang?: string;
+  path?: string;
+  url?: string;
+  [more: string]: unknown;
+}
+export interface Declaration {
+  kind: string;
+  file: string;
+  standard?: string;
+  [more: string]: unknown;
+}
+export interface Spare {
+  part_number: string;
+  name: string;
+  [more: string]: unknown;
+}
+
 export interface FabRecord {
   schema: number;
   projects?: CodeProject[];
   targets?: Target[];
+  parts?: Part[];
+  steps?: WorkStep[];
+  plan?: { id: string; version: number; [more: string]: unknown };
+  instruments?: Instrument[];
+  variants?: Variant[];
+  labels?: Printed[];
+  packaging?: Printed[];
+  manuals?: Manual[];
+  declarations?: Declaration[];
+  spares?: Spare[];
+  support?: { url: string; [more: string]: unknown };
   [more: string]: unknown;
 }
 
@@ -158,7 +245,11 @@ export class FabricationClient {
 // ---- the record
 
 export function emptyRecord(branch: FabBranch): FabRecord {
-  return branch === "code" ? { schema: 1, projects: [] } : { schema: 1, targets: [] };
+  if (branch === "code") return { schema: 1, projects: [] };
+  if (branch === "firmware") return { schema: 1, targets: [] };
+  if (branch === "assembly") return { schema: 1, parts: [], steps: [] };
+  if (branch === "test") return { schema: 1, plan: { id: "", version: 1 }, steps: [] };
+  return { schema: 1, variants: [] };
 }
 
 export function newProject(): CodeProject {
@@ -219,6 +310,32 @@ export function parseNumber(text: string): number | null {
   return Number.isSafeInteger(n) ? n : null;
 }
 
+/** A number with a point or a comma; absent when empty and `NaN` when it is not a number, which `recordProblems` then says (a limit is never dropped in silence). */
+export function parseDecimal(text: string): number | undefined {
+  const t = text.trim();
+  if (t === "") return undefined;
+  return /^-?(\d+([.,]\d*)?|[.,]\d+)$/.test(t) ? Number(t.replace(",", ".")) : NaN;
+}
+
+/** A whole number; absent when empty and `NaN` when it is not one. */
+export function parseCount(text: string): number | undefined {
+  const t = text.trim();
+  if (t === "") return undefined;
+  return /^\d+$/.test(t) && Number.isSafeInteger(Number(t)) ? Number(t) : NaN;
+}
+
+export function numberText(n: number | undefined): string {
+  return n === undefined ? "" : String(n);
+}
+
+/** The text of one language set, or taken out when it is empty; the languages Studio does not list stay. */
+export function withLanguage(map: LocalText | undefined, lang: string, value: string): LocalText {
+  const next = { ...map };
+  if (value === "") delete next[lang];
+  else next[lang] = value;
+  return next;
+}
+
 export function hexText(n: number | undefined): string {
   return n === undefined ? "" : `0x${n.toString(16)}`;
 }
@@ -251,6 +368,13 @@ export interface Problem {
 
 const ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 
+/** Whether the text holds a control character (the ranges U+0000 to U+001F and U+007F to U+009F). */
+const hasControl = (text: string) =>
+  [...text].some((c) => {
+    const code = c.charCodeAt(0);
+    return code < 32 || (code >= 127 && code < 160);
+  });
+
 /** What the server would refuse in this record with these files. */
 export function recordProblems(branch: FabBranch, record: FabRecord, files: ReadonlyMap<string, FabFile>): Problem[] {
   const out: Problem[] = [];
@@ -269,7 +393,84 @@ export function recordProblems(branch: FabBranch, record: FabRecord, files: Read
   const tools = (list: readonly Tool[] | undefined, at: string) =>
     (list ?? []).forEach((t) => need(!!t.name && !!t.version, "fab_tool_line", `${at} "${t.name}"`));
 
-  if (branch === "code") {
+  const held = (name: unknown) => typeof name === "string" && files.has(name);
+  const localized = (map: LocalText | undefined, at: string) => {
+    const all = Object.entries(map ?? {});
+    need(all.length === 0 || map!.en !== undefined, "fab_needs_english", at);
+    // a line feed is the only control character a text may hold
+    need(!all.some(([lang, s]) => (TEXT_LANGS as readonly string[]).includes(lang) && hasControl(s.replaceAll("\n", ""))), "fab_control_char", at);
+  };
+  const address = (url: unknown, at: string) => need(typeof url === "string" && /^https?:\/\//.test(url) && url.length <= 2048 && !/\s/.test(url) && !hasControl(url), "fab_web_address", at);
+  const count = (n: unknown, at: string) => need(Number.isSafeInteger(n) && (n as number) >= 1, "fab_count", at);
+  const named = (list: readonly { id: string }[] | undefined) => new Set((list ?? []).map((x) => x.id));
+
+  if (branch === "assembly") {
+    const parts = record.parts ?? [];
+    identifiers(parts, "parts");
+    for (const p of parts) {
+      filled(p.name, `${p.id}.name`);
+      count(p.quantity, `${p.id}.quantity`);
+      if (p.file !== undefined) need(held(p.file), "fab_missing_file", `${p.id}.file`);
+    }
+    const known = named(parts);
+    const steps = record.steps ?? [];
+    identifiers(steps, "steps");
+    for (const s of steps) {
+      localized(s.title, `${s.id}.title`);
+      localized(s.text, `${s.id}.text`);
+      for (const used of s.parts ?? []) {
+        need(known.has(used.id), "fab_unknown_part", `${s.id}.parts "${used.id}"`);
+        count(used.quantity, `${s.id}.parts "${used.id}"`);
+      }
+      for (const m of s.media ?? []) need(m.startsWith("media/") && held(m), "fab_missing_file", `${s.id}.media "${m}"`);
+      if (s.torque_nm !== undefined) need(Number.isFinite(s.torque_nm) && s.torque_nm >= 0, "fab_not_number", `${s.id}.torque_nm`);
+    }
+  } else if (branch === "test") {
+    need(ID.test(record.plan?.id ?? ""), "fab_bad_id", `plan "${record.plan?.id ?? ""}"`);
+    count(record.plan?.version, "plan.version");
+    const instruments = record.instruments ?? [];
+    identifiers(instruments, "instruments");
+    for (const i of instruments) filled(i.name, `${i.id}.name`);
+    const known = named(instruments);
+    const steps = record.steps ?? [];
+    identifiers(steps, "steps");
+    for (const s of steps) {
+      localized(s.title, `${s.id}.title`);
+      filled(s.kind, `${s.id}.kind`);
+      if (s.instrument !== undefined) need(known.has(s.instrument), "fab_unknown_instrument", `${s.id}.instrument`);
+      for (const limit of ["min", "max"] as const) if (s[limit] !== undefined) need(Number.isFinite(s[limit]), "fab_not_number", `${s.id}.${limit}`);
+      need(!(s.min! > s.max!), "fab_min_max", `${s.id}.min`);
+      if (s.firmware) need(ID.test(s.firmware.target) && ID.test(s.firmware.image), "fab_bad_id", `${s.id}.firmware`);
+    }
+  } else if (branch === "product") {
+    const variants = record.variants ?? [];
+    identifiers(variants, "variants");
+    for (const v of variants) localized(v.name, `${v.id}.name`);
+    const known = named(variants);
+    for (const member of ["labels", "packaging"] as const) {
+      const list = record[member] ?? [];
+      identifiers(list, member);
+      for (const item of list) {
+        need(held(item.file), "fab_missing_file", `${member}.${item.id}.file`);
+        if (item.variant !== undefined) need(known.has(item.variant), "fab_unknown_variant", `${member}.${item.id}.variant`);
+      }
+    }
+    (record.declarations ?? []).forEach((d, n) => {
+      filled(d.kind, `declarations[${n + 1}].kind`);
+      need(held(d.file), "fab_missing_file", `declarations[${n + 1}].file`);
+    });
+    (record.manuals ?? []).forEach((m, n) => {
+      const at = `manuals[${n + 1}]`;
+      need((m.path === undefined) !== (m.url === undefined), "fab_manual_one", at);
+      if (m.path !== undefined) need(m.path.startsWith("docs/"), "fab_manual_path", `${at}.path`);
+      if (m.url !== undefined) address(m.url, `${at}.url`);
+    });
+    (record.spares ?? []).forEach((s, n) => {
+      filled(s.part_number, `spares[${n + 1}].part_number`);
+      filled(s.name, `spares[${n + 1}].name`);
+    });
+    if (record.support) address(record.support.url, "support.url");
+  } else if (branch === "code") {
     const projects = record.projects ?? [];
     identifiers(projects, "projects");
     for (const p of projects) {
@@ -292,8 +493,8 @@ export function recordProblems(branch: FabBranch, record: FabRecord, files: Read
         const at = `${t.id}.images.${i.id}`;
         filled(i.kind, `${at}.kind`);
         filled(i.version, `${at}.version`);
-        const held = files.get(i.file);
-        need(i.file.startsWith("images/") && !!held && held.size === i.size && held.sha256 === i.sha256, "fab_image_file", `${at}.file`);
+        const image = files.get(i.file);
+        need(i.file.startsWith("images/") && !!image && image.size === i.size && image.sha256 === i.sha256, "fab_image_file", `${at}.file`);
         need(i.kind !== "bin" || i.address !== undefined, "fab_bin_address", `${at}.address`);
       }
       const images = new Set(t.images.map((i) => i.id));

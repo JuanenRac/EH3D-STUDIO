@@ -117,6 +117,63 @@ describe("the card of fabrication", () => {
     expect(box.querySelector<HTMLInputElement>('input[aria-label="Identifier"]')!.value).toBe("fw");
   });
 
+  it("edits the branches of assembly, test and product and sends their records", async () => {
+    const none = (branch: string) => () => ({ ...VIEW, branch, exists: false, record: null, warnings: [] });
+    const put = () => ({ ...VIEW, branch: "assembly", warnings: [], record: null });
+    const server = await show(
+      <Fabrication app="pcb" project="p-1" />,
+      "operator",
+      routes({
+        [`GET ${BASE}/fabrication/branches/assembly`]: none("assembly"),
+        [`GET ${BASE}/fabrication/branches/test`]: none("test"),
+        [`GET ${BASE}/fabrication/branches/product`]: none("product"),
+        [`PUT ${BASE}/fabrication/branches/assembly`]: put,
+        [`PUT ${BASE}/fabrication/branches/test`]: put,
+        [`PUT ${BASE}/fabrication/branches/product`]: put,
+      }),
+    );
+    const set = async (label: string, value: string) => {
+      const input = box.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)!;
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+      await act(async () => {
+        setter.call(input, value);
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    };
+    const sent = () => server.calls.filter((c) => c.method === "PUT").at(-1)!.body;
+
+    await click(button("Assembly"));
+    expect(box.textContent).not.toContain("Licence inventory");
+    await click(button("Add a part"));
+    await set("Identifier", "lid");
+    await set("Name", "Lid");
+    await set("Quantity", "4");
+    await click(button("Save the branch"));
+    expect(sent()).toEqual({ record: { schema: 1, parts: [{ id: "lid", name: "Lid", quantity: 4 }], steps: [] }, files: {}, remove: [] });
+
+    await click(button("Test plan"));
+    await set("Identifier of the plan", "final");
+    await click(button("Add a step"));
+    await set("Identifier", "rail");
+    await set("Title (en)", "Rail");
+    await set("Minimum", "3,2");
+    await set("Maximum", "3.3V");
+    expect(button("Save the branch").disabled).toBe(true);
+    await set("Maximum", "3.4");
+    await click(button("Save the branch"));
+    expect(sent()).toEqual({ record: { schema: 1, plan: { id: "final", version: 1 }, steps: [{ id: "rail", title: { en: "Rail" }, kind: "measure", min: 3.2, max: 3.4 }] }, files: {}, remove: [] });
+
+    await click(button("Product"));
+    await click(button("Add a variant"));
+    await set("Identifier", "eu");
+    await set("Name (es)", "Europa");
+    expect(button("Save the branch").disabled).toBe(true);
+    await set("Name (en)", "Europe");
+    await set("Web address of the support", "https://example.invalid");
+    await click(button("Save the branch"));
+    expect(sent()).toEqual({ record: { schema: 1, variants: [{ id: "eu", name: { es: "Europa", en: "Europe" } }], support: { url: "https://example.invalid" } }, files: {}, remove: [] });
+  });
+
   it("is read only for a viewer and says when the switch of the server is off", async () => {
     await show(<Fabrication app="pcb" project="p-1" />, "viewer", routes());
     expect(box.textContent).toContain("Your role can read this but not change it.");
