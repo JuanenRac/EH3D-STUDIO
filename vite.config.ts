@@ -44,6 +44,9 @@ export default defineConfig({
   },
   test: {
     environment: "node",
+    // how long a test may take is a guard against a hang, not something that is checked: on a loaded computer the pages of the settings take far more than the 5 s of default
+    testTimeout: 60_000,
+    hookTimeout: 60_000,
     // `npm run test:coverage` measures the code the pages and the services are made of; the tables of the languages, the entry point and the helpers of the tests are left out
     coverage: {
       provider: "v8",

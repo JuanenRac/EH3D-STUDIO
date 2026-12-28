@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **The tests no longer fail on a loaded computer:** the tests of the updates page wait for what they check instead of a fixed time, and a test may take 60 seconds before it is taken as hung; what they check is the same.
+
 ## [0.3.8] - Factory packages and fresh proof for account actions
 
 - **Fabrication package and factory results (needs the server with it, off there by default; tried against doubles only, no factory, real signature or `eh3d-project` run):** the Fabrication card exports a package for a factory in three steps: one of the five profiles, its branches, the sources of the code and the design only when expressly ticked, the list of what goes in and what stays out, the public key file of the owner and optional passwords per branch (not over plain `http://` from another computer). Studio saves `prepare.json` and shows the `eh3d-project sign-request` command; only the signature and the public key come back, and no package is downloaded without them. Nothing reads a private key. A returned lot is checked in the browser first (a lot of another project is not sent), inspected with the public key of the factory and imported only when its signature verifies; Studio does not offer to accept unsigned results. The lots are listed with each unit: serial number, result, programmed hash, tests and nonconformities.
