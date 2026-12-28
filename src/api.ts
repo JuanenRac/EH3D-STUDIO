@@ -9,7 +9,7 @@
  * Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
  */
 import { readStationKey } from "./stationkey";
-import type { Fleet, HeadInspection, HeadLight, HeadMeasure, HeadStatus, Health, Job, JobView, JobSummary, Machine, MachineInput, NewToken, RestoreState, Role, SavedRequest, Session, SpindleGuard, SpindleId, SpindleView, SystemHealth, TokenInfo, TotpSetup, TotpState, UpdatesView, UserInfo } from "./types";
+import type { AccountProof, Fleet, HeadInspection, HeadLight, HeadMeasure, HeadStatus, Health, Job, JobView, JobSummary, Machine, MachineInput, NewToken, RestoreState, Role, SavedRequest, Session, SpindleGuard, SpindleId, SpindleView, SystemHealth, TokenInfo, TotpSetup, TotpState, UpdatesView, UserInfo } from "./types";
 
 export class ApiError extends Error {
   constructor(public status: number, public code: string, public detail: string) {
@@ -86,6 +86,13 @@ export interface StopAllReport {
 
 /** How long after a taken order of a job the same order is not sent again: the second click of a double click must not answer the next question of the machine. */
 export const ORDER_HOLD_MS = 1000;
+
+/** The members of a request that asks again for the person of the login: `account_password`, and `code` when one was typed. */
+export function accountMembers(proof?: AccountProof): { account_password?: string; code?: string } {
+  if (!proof) return {};
+  const code = proof.code.trim();
+  return { account_password: proof.password, ...(code ? { code } : {}) };
+}
 
 export class Api {
   private orders = new Map<string, { answer: Promise<unknown>; until: number | null }>();
@@ -355,10 +362,12 @@ export class Api {
   supportBundle = () => this.file("GET", "/system/support-bundle");
   /** The encrypted backup of the data folder; the password goes in the request and is kept nowhere. */
   /** Switches the encrypted backup on or off (administrator); on is looser than recommended, so it is sent confirmed after the person confirmed it. */
-  setBackupEnabled = (on: boolean) => this.request<unknown>("PUT", "/auth/policy", { key: "backup_enabled", value: on, ...(on ? { confirm_weak: true } : {}) });
-  makeBackup = (password: string) => this.file("POST", "/system/backup", { password, confirm: "backup" });
+  setBackupEnabled = (on: boolean, proof?: AccountProof) =>
+    this.request<unknown>("PUT", "/auth/policy", { key: "backup_enabled", value: on, ...(on ? { confirm_weak: true, ...accountMembers(proof) } : {}) });
+  /** `proof` is the password of the login asked again (and the code of the second step): the server refuses a backup or a restore without it. It is kept nowhere. */
+  makeBackup = (password: string, proof?: AccountProof) => this.file("POST", "/system/backup", { password, confirm: "backup", ...accountMembers(proof) });
   uploadBackup = (body: Blob, sent: (bytes: number) => void = () => undefined) => this.put("/system/restore/upload", body, sent);
-  restoreBackup = (password: string) => this.request<unknown>("POST", "/system/restore", { password, confirm: "restore" }, true);
+  restoreBackup = (password: string, proof?: AccountProof) => this.request<unknown>("POST", "/system/restore", { password, confirm: "restore", ...accountMembers(proof) }, true);
   discardRestore = () => this.request<unknown>("DELETE", "/system/restore");
 
   /** A request whose answer is a file. The time limit is until the server starts to answer (it derives a key first); a big file then takes what it takes. */

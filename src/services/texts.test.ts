@@ -11,7 +11,7 @@ import { PAGES, pagesFor, parseRoute } from "../model";
 import { ROWS } from "../texts";
 import { ApiError } from "../api";
 
-const FILES = ["pages/ProjectsPage.tsx", "pages/WorkPage.tsx", "pages/SecurityPage.tsx", "pages/FactoryPage.tsx", "components/FilePreview.tsx", "components/AtcEditor.tsx", "App.tsx"];
+const FILES = ["pages/ProjectsPage.tsx", "pages/WorkPage.tsx", "pages/SecurityPage.tsx", "pages/FactoryPage.tsx", "components/FilePreview.tsx", "components/Fabrication.tsx", "components/FabricationRecords.tsx", "components/AtcEditor.tsx", "App.tsx"];
 const source = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 
 /** The keys of the texts that the pages of the services name: `t("key")` and the keys written as a string next to the families (`"pj_..."`). */
@@ -47,6 +47,20 @@ describe("the texts of the pages of the common services", () => {
     }
     for (const [prefix, words] of FAMILIES) for (const w of words) expect(ROWS, prefix + w).toHaveProperty(prefix + w);
     for (const g of ["group_services", "nav_projects", "nav_work", "nav_factory", "nav_security"]) expect(ROWS).toHaveProperty(g);
+  });
+
+  it("of fabrication, of the person asked again and of the stations exist in the eight languages with the same markers", () => {
+    const own = Object.keys(ROWS).filter((k) => /^(fab|ap|pst)_/.test(k));
+    expect(own.length).toBeGreaterThan(60);
+    const marks = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join();
+    for (const k of own) {
+      const row = ROWS[k as TextKey] as readonly string[];
+      expect(row, k).toHaveLength(8);
+      for (const s of row) {
+        expect(s.trim().length, k).toBeGreaterThan(0);
+        expect(marks(s), k).toBe(marks(row[0]));
+      }
+    }
   });
 
   it("exist in the eight languages with the same markers", () => {

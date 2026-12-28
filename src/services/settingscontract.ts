@@ -14,6 +14,8 @@ import type { Lang } from "../i18n";
 import { atLeast } from "../model";
 import type { Role } from "../types";
 import type { Who } from "./permissions";
+import { accountMembers } from "../api";
+import type { AccountProof } from "../types";
 import type { ServiceHttp } from "./http";
 import { API_BASE } from "./http";
 import { CONTRACT_COPY_HASH } from "./contracthash";
@@ -361,10 +363,11 @@ export function pendingOf(x: unknown): Record<string, unknown> {
 }
 
 /** Writes a setting by the method and the route its entry of the contract names. A looser value than recommended is sent with `confirm_weak`. */
-export async function writeSetting(http: ServiceHttp, s: Setting, value: unknown, confirmWeak = false): Promise<WriteAnswer> {
+export async function writeSetting(http: ServiceHttp, s: Setting, value: unknown, confirmWeak = false, proof?: AccountProof): Promise<WriteAnswer> {
   if (!canWrite({ role: "admin", scopes: null }, s)) throw new Error(`${s.key} is not written through the API`);
   const json: Record<string, unknown> = { key: s.key, value };
   if (confirmWeak && s.write.via === "policy") json.confirm_weak = true;
+  Object.assign(json, accountMembers(proof));
   return http.json<WriteAnswer>((s.write.method ?? "PUT").toUpperCase(), writePath(s), { json });
 }
 

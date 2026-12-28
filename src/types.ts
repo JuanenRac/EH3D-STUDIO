@@ -18,6 +18,12 @@ export interface SystemHealth {
 }
 
 /** What `GET /system/restore` says: whether backups are on, and the restore that waits for the next start. */
+/** The password of the login asked again, with the code of the second step (empty when the person has none). */
+export interface AccountProof {
+  password: string;
+  code: string;
+}
+
 export interface RestoreState {
   enabled: boolean;
   max_mb: number;

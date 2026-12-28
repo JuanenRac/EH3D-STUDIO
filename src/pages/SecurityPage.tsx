@@ -12,6 +12,8 @@ import type { AuthPolicySwitch } from "../services/types";
 import { useApp, usePolled } from "../context";
 import { Badge, Card, DangerButton, Empty } from "../components/ui";
 import { StationsCard } from "../components/StationsCard";
+import { AccountProofAsk } from "../components/AccountProofAsk";
+import type { AccountProof } from "../types";
 import { PairingCode } from "../components/PairingCode";
 import { useServices } from "../services/context";
 import { auditDetail, closesCurrent, editableKind, orderSessions, policyRows, policyScore, secondsLeft, spanText, switchValue, wholeNumber } from "../services/authsvc";
@@ -40,6 +42,7 @@ export function SecurityPage() {
   const keys = usePolled(() => (admin ? sv.auth.keys() : Promise.resolve(null)), 0, [admin]);
   const [typed, setTyped] = useState<Record<string, string>>({});
   const [weak, setWeak] = useState<{ key: string; value: boolean | number } | null>(null);
+  const [asking, setAsking] = useState(false);
   const now = useNowS(true);
   const claims = sv.claims;
   const person = !(claims?.is_token ?? session.is_token);
@@ -76,9 +79,15 @@ export function SecurityPage() {
   };
 
   /** Changes one switch; the server says when the value is looser than recommended, and the person then confirms it. */
-  const change = async (key: string, value: boolean | number, confirmWeak = false) => {
+  const change = async (key: string, value: boolean | number, confirmWeak = false, proof?: AccountProof) => {
+    // switching the backups on asks again for the person of the login
+    if (key === "backup_enabled" && value === true && !proof) {
+      setAsking(true);
+      return;
+    }
     try {
-      await sv.auth.changePolicy(key, value, confirmWeak);
+      await sv.auth.changePolicy(key, value, confirmWeak, proof);
+      setAsking(false);
       setWeak(null);
       say(t("up_state_done"), "ok");
       policy.reload();
@@ -277,6 +286,7 @@ export function SecurityPage() {
                   auth_extra_apps: {policy.data.extra_apps.join(", ")}
                 </p>
               )}
+              {asking && <AccountProofAsk what="backup_enabled = on" warning={t("sec_weak_confirm")} onSend={(proof) => void change("backup_enabled", true, true, proof)} onCancel={() => setAsking(false)} />}
               {weak && (
                 <p role="alert" className="warn">
                   {t("sec_weak_confirm")} <code>{`${weak.key} = ${switchValue(weak.value)}`}</code>{" "}
