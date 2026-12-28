@@ -11,7 +11,7 @@ import { PAGES, pagesFor, parseRoute } from "../model";
 import { ROWS } from "../texts";
 import { ApiError } from "../api";
 
-const FILES = ["pages/ProjectsPage.tsx", "pages/WorkPage.tsx", "pages/SecurityPage.tsx", "pages/FactoryPage.tsx", "components/FilePreview.tsx", "components/Fabrication.tsx", "components/FabricationRecords.tsx", "components/AtcEditor.tsx", "App.tsx"];
+const FILES = ["pages/ProjectsPage.tsx", "pages/WorkPage.tsx", "pages/SecurityPage.tsx", "pages/FactoryPage.tsx", "components/FilePreview.tsx", "components/Fabrication.tsx", "components/FabricationRecords.tsx", "components/FabricationFactory.tsx", "components/AtcEditor.tsx", "App.tsx"];
 const source = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 
 /** The keys of the texts that the pages of the services name: `t("key")` and the keys written as a string next to the families (`"pj_..."`). */
@@ -34,6 +34,8 @@ const FAMILIES: [string, string[]][] = [
   ["wk_note_", ["job_waiting", "job_done", "job_failed"]],
   ["wk_feed_", ["connecting", "live", "reconnecting", "failed"]],
   ["wk_st_", ["queued", "paused"]],
+  ["fab_tk_", ["measure", "check", "visual", "program"]],
+  ["fab_", ["code", "firmware", "assembly", "test", "product"]],
 ];
 
 describe("the texts of the pages of the common services", () => {

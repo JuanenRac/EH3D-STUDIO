@@ -3,17 +3,21 @@
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
 // GPL-3.0-or-later - see LICENSE
 // =============================================================================
-/* Fabrication, in Design and factory: the branches `code` and `firmware` of an `.eh3d` file of the chosen project (docs/FABRICATION.md of EH3D-SERVER). A person chooses or makes the
+/* Fabrication, in Design and factory: the branches `code`, `firmware`, `assembly`, `test` and `product` of an `.eh3d` file of the chosen project (docs/FABRICATION.md of EH3D-SERVER). A person chooses or makes the
  * file, edits the record and its files, and saves; an irreversible step is listed and confirmed by a person before it is written into the file. Nothing is built, programmed or run from
  * here, and no key is ever asked for: signing a package is done outside the browser. GPL-3.0-or-later. */
 import { useEffect, useMemo, useState } from "react";
+import type { JSX } from "react";
 import { useApp } from "../context";
 import { useServices } from "../services/context";
 import { ApiError } from "../api";
 import { Badge, Card, Empty } from "./ui";
 import { CodeEditor, FirmwareEditor, bytesOf } from "./FabricationRecords";
+import type { EditorProps } from "./FabricationRecords";
+import { AssemblyEditor, ProductEditor, TestEditor } from "./FabricationFactory";
 import {
   FabricationClient,
+  INVENTORY_BRANCHES,
   INVENTORY_FILE,
   emptyRecord,
   filesAfter,
@@ -24,8 +28,10 @@ import {
 } from "../services/fabrication";
 import type { FabBranch, FabBranchView, FabOverview, FabRecord } from "../services/fabrication";
 import { bytesText, validFileName, writeProblem } from "../services/store";
+import type { TextKey } from "../i18n";
 
-const BRANCHES: FabBranch[] = ["code", "firmware"];
+const BRANCHES: FabBranch[] = ["code", "firmware", "assembly", "test", "product"];
+const EDITORS: Record<FabBranch, (props: EditorProps) => JSX.Element> = { code: CodeEditor, firmware: FirmwareEditor, assembly: AssemblyEditor, test: TestEditor, product: ProductEditor };
 
 export function Fabrication({ app, project }: { app: string; project: string }) {
   const { t, err, say } = useApp();
@@ -134,7 +140,7 @@ export function Fabrication({ app, project }: { app: string; project: string }) 
           <div className="chips" role="group" aria-label={t("fab_branch")}>
             {BRANCHES.map((b) => (
               <button key={b} type="button" className={b === branch ? "chip on" : "chip"} aria-pressed={b === branch} onClick={() => setBranch(b)}>
-                {t(b === "code" ? "fab_code" : "fab_firmware")}
+                {t(`fab_${b}` as TextKey)}
               </button>
             ))}
           </div>
@@ -217,7 +223,7 @@ function BranchEditor({ client, file, branch, canWrite }: { client: FabricationC
     }
   };
 
-  const Editor = branch === "code" ? CodeEditor : FirmwareEditor;
+  const Editor = EDITORS[branch];
   const listed = [...new Set([...view.files.map((f) => f.name), ...Object.keys(added)])].filter((n) => n !== `${branch}.json`).sort();
 
   return (
@@ -227,6 +233,8 @@ function BranchEditor({ client, file, branch, canWrite }: { client: FabricationC
       <fieldset disabled={!canWrite || busy} className="stack">
         <Editor record={record} onChange={setRecord} onFile={addFile} />
 
+        {INVENTORY_BRANCHES.includes(branch) && (
+          <>
         <h4>{t("fab_inventory")}</h4>
         <p className="hint">{t("fab_inventory_hint")}</p>
         <input
@@ -243,6 +251,8 @@ function BranchEditor({ client, file, branch, canWrite }: { client: FabricationC
             });
           }}
         />
+          </>
+        )}
         {view.warnings.some(isCopyleftWarning) && (
           <p className="warn" role="alert">
             {t("fab_copyleft")}
