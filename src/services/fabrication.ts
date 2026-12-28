@@ -368,6 +368,13 @@ export interface Problem {
 
 const ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 
+/** Whether the text holds a control character (the ranges U+0000 to U+001F and U+007F to U+009F). */
+const hasControl = (text: string) =>
+  [...text].some((c) => {
+    const code = c.charCodeAt(0);
+    return code < 32 || (code >= 127 && code < 160);
+  });
+
 /** What the server would refuse in this record with these files. */
 export function recordProblems(branch: FabBranch, record: FabRecord, files: ReadonlyMap<string, FabFile>): Problem[] {
   const out: Problem[] = [];
@@ -391,9 +398,9 @@ export function recordProblems(branch: FabBranch, record: FabRecord, files: Read
     const all = Object.entries(map ?? {});
     need(all.length === 0 || map!.en !== undefined, "fab_needs_english", at);
     // a line feed is the only control character a text may hold
-    need(!all.some(([lang, s]) => (TEXT_LANGS as readonly string[]).includes(lang) && /[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/.test(s)), "fab_control_char", at);
+    need(!all.some(([lang, s]) => (TEXT_LANGS as readonly string[]).includes(lang) && hasControl(s.replaceAll("\n", ""))), "fab_control_char", at);
   };
-  const address = (url: unknown, at: string) => need(typeof url === "string" && /^https?:\/\//.test(url) && url.length <= 2048 && !/[\s\u0000-\u001f\u007f-\u009f]/.test(url), "fab_web_address", at);
+  const address = (url: unknown, at: string) => need(typeof url === "string" && /^https?:\/\//.test(url) && url.length <= 2048 && !/\s/.test(url) && !hasControl(url), "fab_web_address", at);
   const count = (n: unknown, at: string) => need(Number.isSafeInteger(n) && (n as number) >= 1, "fab_count", at);
   const named = (list: readonly { id: string }[] | undefined) => new Set((list ?? []).map((x) => x.id));
 
