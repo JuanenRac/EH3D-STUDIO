@@ -8,6 +8,8 @@
  * login, the open sessions, the switches of the policy with the ones that deserve a look, and the audit that this server does not give yet. Nothing here ever holds a secret:
  * the policy has no token, hash or key, and the id of a session is not the token. GPL-3.0-or-later.
  */
+import { accountMembers } from "../api";
+import type { AccountProof } from "../types";
 import type { ServiceHttp } from "./http";
 import type { AuthApps, AuthClaims, AuthKeys, AuthPolicy, AuthPolicySwitch, AuthSession, AuthStation, NewAuthStation } from "./types";
 
@@ -21,8 +23,8 @@ export class AuthClient {
   refresh = () => this.http.json<{ expires_s: number }>("POST", "/auth/refresh", { json: {} });
   policy = () => this.http.json<AuthPolicy>("GET", "/auth/policy");
   /** Changes one switch while the server runs; a looser value than recommended is applied only with `confirmWeak`. The answer is the new policy. */
-  changePolicy = (key: string, value: boolean | number, confirmWeak = false) =>
-    this.http.json<AuthPolicy>("PUT", "/auth/policy", { json: confirmWeak ? { key, value, confirm_weak: true } : { key, value } });
+  changePolicy = (key: string, value: boolean | number, confirmWeak = false, proof?: AccountProof) =>
+    this.http.json<AuthPolicy>("PUT", "/auth/policy", { json: { key, value, ...(confirmWeak ? { confirm_weak: true } : {}), ...accountMembers(proof) } });
   keys = () => this.http.json<AuthKeys>("GET", "/auth/keys");
   /** The lines of the audit, the newest first (an administrator). */
   audit = async (f: Partial<AuditFilter> & { limit?: number } = {}): Promise<AuditResult> =>
@@ -31,7 +33,10 @@ export class AuthClient {
   /** The stations registered with the server (an administrator); never their keys. */
   stations = async (): Promise<AuthStation[]> => (await this.http.json<{ stations: AuthStation[] }>("GET", "/auth/stations")).stations;
   /** Registers a station: the answer carries its key, this once. */
-  addStation = (name: string, app: string) => this.http.json<NewAuthStation>("POST", "/auth/stations", { json: { name, app } });
+  addStation = (name: string, app: string, loginWithoutCode = false) =>
+    this.http.json<NewAuthStation>("POST", "/auth/stations", { json: { name, app, ...(loginWithoutCode ? { login_without_code: true } : {}) } });
+  /** Lets the logins of a station in without the code of the second step, or asks for it again; switching it off closes the logins made there (`closed`). */
+  setStationWithoutCode = (id: string, on: boolean) => this.http.json<{ closed?: number }>("PUT", `/auth/stations/${encodeURIComponent(id)}`, { json: { login_without_code: on } });
   /** Removes a station: its key no longer signs in and the logins made with it end. */
   deleteStation = (id: string) => this.http.json<{ closed: number }>("DELETE", `/auth/stations/${encodeURIComponent(id)}`);
 }

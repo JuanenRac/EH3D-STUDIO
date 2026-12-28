@@ -86,7 +86,8 @@ describe("the cards of the system", () => {
     expect(box.textContent).toContain("8.0 GB");
     expect(box.textContent).toContain("82 °C");
     expect(box.textContent).toContain("backup_enabled");
-    expect(box.querySelectorAll("input[type=password]")).toHaveLength(0);
+    // with backups off the only password field is the one of the login, asked again to switch them on
+    expect(box.querySelectorAll("input[type=password]")).toHaveLength(1);
   });
 
   it("send the password of a backup only when it is long enough and typed twice, and clear it", async () => {
@@ -99,9 +100,15 @@ describe("the cards of the system", () => {
     await act(async () => type(first, "a long password"));
     expect(button("Make the backup").disabled).toBe(true);
     await act(async () => type(again, "a long password"));
+    // without the password of the login asked again nothing is sent
+    expect(button("Make the backup").disabled).toBe(true);
+    const [mine, code] = [...box.querySelectorAll<HTMLInputElement>("[data-proof]")];
+    await act(async () => type(mine, "login password"));
+    await act(async () => type(code, " 123456 "));
     await twice(button("Make the backup"));
     const sent = page.calls.find((c) => c.method === "POST" && c.path === "/system/backup")!;
-    expect(sent.body).toEqual({ password: "a long password", confirm: "backup" });
+    expect(sent.body).toEqual({ password: "a long password", confirm: "backup", account_password: "login password", code: "123456" });
+    expect(box.querySelector<HTMLInputElement>("[data-proof=password]")!.value).toBe("");
     expect(create).toHaveBeenCalled();
     expect(first.value).toBe("");
     vi.restoreAllMocks();
@@ -111,9 +118,11 @@ describe("the cards of the system", () => {
     const page = await show({ "GET /system/restore": () => RESTORE, "POST /system/restore": () => refusal(422, "bad_backup") });
     const opening = box.querySelector<HTMLInputElement>("input[autocomplete=off]")!;
     await act(async () => type(opening, "another password"));
+    // the second proof of the card is the one of the restore
+    await act(async () => type([...box.querySelectorAll<HTMLInputElement>("[data-proof=password]")][1], "login password"));
     await twice(button("Restore"));
     const sent = page.calls.find((c) => c.method === "POST" && c.path === "/system/restore")!;
-    expect(sent.body).toEqual({ password: "another password", confirm: "restore" });
+    expect(sent.body).toEqual({ password: "another password", confirm: "restore", account_password: "login password" });
     expect(page.said.join(" ")).toContain("wrong password");
   });
 });

@@ -8,6 +8,7 @@
 import { useState } from "react";
 import { useApp, usePolled } from "../context";
 import { Badge, Card, DangerButton, Field } from "./ui";
+import { AccountProofFields, NO_PROOF, proofReady, useSecondStep } from "./AccountProof";
 import type { TextKey } from "../i18n";
 import type { SystemHealth } from "../types";
 
@@ -89,6 +90,11 @@ function BackupCard() {
   const [shown, setShown] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  // the person of the login asked again, one set of fields per action: a code works once
+  const [turnProof, setTurnProof] = useState(NO_PROOF);
+  const [makeProof, setMakeProof] = useState(NO_PROOF);
+  const [openProof, setOpenProof] = useState(NO_PROOF);
+  const secondStep = useSecondStep();
   if (!data) return null;
   const type = shown ? "text" : "password";
   const tooShort = [...password].length < BACKUP_PASSWORD_MIN;
@@ -105,7 +111,9 @@ function BackupCard() {
   };
   const make = () =>
     run(t("bk_making"), async () => {
-      const made = await api.makeBackup(password);
+      const proof = makeProof;
+      setMakeProof(NO_PROOF);
+      const made = await api.makeBackup(password, proof);
       setPassword("");
       setAgain("");
       saveFile(made, `eh3d-server-backup-${stamp()}.eh3dbackup`);
@@ -115,7 +123,9 @@ function BackupCard() {
     run(t("bk_restoring"), async () => {
       if (file) await api.uploadBackup(file, (sent) => setBusy(t("bk_uploading", { n: Math.min(100, Math.round((100 * sent) / (file.size || 1))) })));
       setBusy(t("bk_restoring"));
-      await api.restoreBackup(opening);
+      const proof = openProof;
+      setOpenProof(NO_PROOF);
+      await api.restoreBackup(opening, proof);
       setOpening("");
       setFile(null);
     });
@@ -124,8 +134,19 @@ function BackupCard() {
       {!data.enabled && (
         <>
           <p className="hint">{t("bk_off")}</p>
+          <AccountProofFields value={turnProof} onChange={setTurnProof} secondStep={secondStep} />
           <p>
-            <DangerButton label={t("bk_turn_on")} disabled={busy !== null} onConfirm={() => void run(t("bk_turn_on"), async () => void (await api.setBackupEnabled(true)))} />
+            <DangerButton
+              label={t("bk_turn_on")}
+              disabled={busy !== null || !proofReady(turnProof, secondStep)}
+              onConfirm={() =>
+                void run(t("bk_turn_on"), async () => {
+                  const proof = turnProof;
+                  setTurnProof(NO_PROOF);
+                  await api.setBackupEnabled(true, proof);
+                })
+              }
+            />
           </p>
         </>
       )}
@@ -153,8 +174,9 @@ function BackupCard() {
           <label className="check">
             <input type="checkbox" checked={shown} onChange={(e) => setShown(e.target.checked)} /> {t("bk_show")}
           </label>
+          <AccountProofFields value={makeProof} onChange={setMakeProof} secondStep={secondStep} />
           <p>
-            <DangerButton label={t("bk_make")} disabled={busy !== null || tooShort || again !== password} onConfirm={() => void make()} />
+            <DangerButton label={t("bk_make")} disabled={busy !== null || tooShort || again !== password || !proofReady(makeProof, secondStep)} onConfirm={() => void make()} />
           </p>
           <h4>{t("bk_restore_title")}</h4>
           <p className="hint">{t("bk_restore_help", { n: data.max_mb })}</p>
@@ -164,8 +186,9 @@ function BackupCard() {
           <Field label={t("bk_password")}>
             <input type={type} autoComplete="off" value={opening} onChange={(e) => setOpening(e.target.value)} />
           </Field>
+          <AccountProofFields value={openProof} onChange={setOpenProof} secondStep={secondStep} />
           <p>
-            <DangerButton deliberate label={t("bk_restore")} disabled={busy !== null || opening === "" || (!file && data.uploaded_bytes === null)} onConfirm={() => void restore()} />
+            <DangerButton deliberate label={t("bk_restore")} disabled={busy !== null || opening === "" || !proofReady(openProof, secondStep) || (!file && data.uploaded_bytes === null)} onConfirm={() => void restore()} />
           </p>
         </>
       )}

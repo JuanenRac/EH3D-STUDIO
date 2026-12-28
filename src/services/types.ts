@@ -252,6 +252,8 @@ export interface AuthStation {
   name: string;
   app: string;
   created: number;
+  /** A login at this station of a person with the second step on is not asked for a code. Off unless an administrator switched it on; a server without it does not say. */
+  login_without_code?: boolean;
 }
 
 /** A new station: its key (`eh3dst_...`) comes this once. */

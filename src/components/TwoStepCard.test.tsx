@@ -154,10 +154,17 @@ describe("the switch of the backups", () => {
       <SystemCards />,
     );
     const turnOn = button("Turn backups on");
+    expect(turnOn.disabled).toBe(true);
+    const mine = document.querySelector<HTMLInputElement>("[data-proof=password]")!;
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+    await act(async () => {
+      setter.call(mine, "login password");
+      mine.dispatchEvent(new Event("input", { bubbles: true }));
+    });
     await act(async () => turnOn.click());
     await act(async () => turnOn.click());
     await settle();
     const sent = page.calls.find((c) => c.method === "PUT" && c.path === "/auth/policy")!;
-    expect(sent.body).toEqual({ key: "backup_enabled", value: true, confirm_weak: true });
+    expect(sent.body).toEqual({ key: "backup_enabled", value: true, confirm_weak: true, account_password: "login password" });
   });
 });

@@ -10,6 +10,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useApp } from "../context";
 import { Badge, Card, Empty } from "../components/ui";
+import { Fabrication } from "../components/Fabrication";
 import { copyText } from "../clipboard";
 import { useServices } from "../services/context";
 import {
@@ -200,6 +201,8 @@ export function FactoryPage() {
       </Card>
 
       {shown && <ReportView key={shown.file} found={shown} />}
+
+      {project && <Fabrication key={`${app}/${project}`} app={app} project={project} />}
     </div>
   );
 }

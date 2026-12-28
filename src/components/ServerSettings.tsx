@@ -43,6 +43,8 @@ import {
 import type { LoadedContract, Setting, SettingsContract } from "../services/settingscontract";
 import { Badge, Card } from "./ui";
 import { MachineSettings } from "./MachineSettings";
+import { AccountProofAsk } from "./AccountProofAsk";
+import type { AccountProof } from "../types";
 
 interface Notice {
   kind: "ok" | "error";
@@ -53,8 +55,8 @@ interface Notice {
 interface Pending {
   setting: Setting;
   value: unknown;
-  /** `risk`: the warning of the setting; `weak`: the server asked for `confirm_weak`. */
-  why: "risk" | "weak";
+  /** `risk`: the warning of the setting; `weak`: the server asked for `confirm_weak`; `account`: the server asks again for the password of the login. */
+  why: "risk" | "weak" | "account";
 }
 
 export function ServerSettings({ embedded = EMBEDDED_CONTRACT }: { embedded?: SettingsContract }) {
@@ -102,10 +104,10 @@ export function ServerSettings({ embedded = EMBEDDED_CONTRACT }: { embedded?: Se
     });
 
   /** Sends one change by the route the contract names; a refusal is said with the text of its code. */
-  const send = async (s: Setting, value: unknown, confirmWeak: boolean) => {
+  const send = async (s: Setting, value: unknown, confirmWeak: boolean, proof?: AccountProof) => {
     setBusy(s.key);
     try {
-      const answer = await writeSetting(sv.http, s, value, confirmWeak);
+      const answer = await writeSetting(sv.http, s, value, confirmWeak, proof);
       setPending(null);
       setDrafts((d) => {
         const next = { ...d };
@@ -131,7 +133,8 @@ export function ServerSettings({ embedded = EMBEDDED_CONTRACT }: { embedded?: Se
   /** A change a person asked for: a risky setting is asked first (and then sent with the confirmation the server may want); the rest goes straight. */
   const ask = (s: Setting, value: unknown) => {
     note(s.key, null);
-    if (isHighRisk(s)) setPending({ setting: s, value, why: "risk" });
+    if (s.key === "backup_enabled" && value === true) setPending({ setting: s, value, why: "account" });
+    else if (isHighRisk(s)) setPending({ setting: s, value, why: "risk" });
     else void send(s, value, false);
   };
 
@@ -321,7 +324,16 @@ export function ServerSettings({ embedded = EMBEDDED_CONTRACT }: { embedded?: Se
           {t("ssc_restart_needed", { keys: Object.keys(data?.pending ?? {}).join(", ") })}
         </p>
       )}
-      {pending && (
+      {pending && pending.why === "account" && (
+        <AccountProofAsk
+          what={`${pending.setting.key} = ${shownValue(pending.value)}`}
+          warning={contractText(pending.setting.warning, lang)}
+          busy={busy !== null}
+          onSend={(proof) => void send(pending.setting, pending.value, true, proof)}
+          onCancel={() => setPending(null)}
+        />
+      )}
+      {pending && pending.why !== "account" && (
         <p role="alert" className="warn">
           {confirmText} <code>{`${pending.setting.key} = ${shownValue(pending.value) || "-"}`}</code>{" "}
           <button disabled={busy !== null} onClick={() => void send(pending.setting, pending.value, pending.why === "weak" || pending.setting.confirm_when_looser)}>

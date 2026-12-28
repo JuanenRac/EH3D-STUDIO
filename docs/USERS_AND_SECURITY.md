@@ -27,8 +27,12 @@ Off until a person turns it on. The card **Two-step sign-in** of the page **Acco
 
 ## Encrypted backups
 
-The card of the backups on the page **Server** turns them on and off for an administrator (the switch `backup_enabled`, also in the table of the switches); turning them on asks twice.
+The card of the backups on the page **Server** turns them on and off for an administrator (the switch `backup_enabled`, also in the table of the switches); turning them on asks twice. Turning them on, making a backup and restoring one also ask for the password of the login again and, with the second step on, for a code (each code works once); neither is kept.
 
 ## What has been tried
 
 Against a stand-in of the server.
+
+## Stations and the second step
+
+A person with the second step on is asked for a code at a station too. In the list of stations (page **Security**) an administrator can switch on, per station, the login without the code (`login_without_code`, off by default): whoever has the key of the station and knows a password then gets in without it, so it is for a station that cannot ask for a code, with an account of at most the operator role. Switching it off closes the logins of that station.

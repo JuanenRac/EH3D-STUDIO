@@ -19,18 +19,30 @@ export function StationsCard({ admin }: { admin: boolean }) {
   const [name, setName] = useState("");
   const [app, setApp] = useState("studio");
   const [here, setHere] = useState(true);
+  // off by default: it lets in whoever holds the key of the station and knows a password
+  const [noCode, setNoCode] = useState(false);
   const [shown, setShown] = useState<string | null>(null);
   const [pasted, setPasted] = useState("");
 
   const add = async () => {
     try {
-      const r = await sv.auth.addStation(name.trim(), app.trim());
+      const r = await sv.auth.addStation(name.trim(), app.trim(), noCode);
       setName("");
+      setNoCode(false);
       if (here && saveStationKey(r.key)) {
         setMine(true);
         setShown(null);
         say(t("pst_saved_here"), "ok");
       } else setShown(r.key);
+      list.reload();
+    } catch (e) {
+      say(err(e), "error");
+    }
+  };
+  const withoutCode = async (id: string, on: boolean) => {
+    try {
+      const r = await sv.auth.setStationWithoutCode(id, on);
+      say(!on && r?.closed ? t("pst_closed", { n: r.closed }) : t("up_state_done"), "ok");
       list.reload();
     } catch (e) {
       say(err(e), "error");
@@ -89,6 +101,7 @@ export function StationsCard({ admin }: { admin: boolean }) {
                   <th>{t("acc_name")}</th>
                   <th>{t("pj_app")}</th>
                   <th>{t("acc_created")}</th>
+                  <th>{t("pst_without_code")}</th>
                   <th />
                 </tr>
               </thead>
@@ -100,6 +113,15 @@ export function StationsCard({ admin }: { admin: boolean }) {
                       <code>{s.app}</code>
                     </td>
                     <td>{whenText(s.created)}</td>
+                    <td>
+                      {s.login_without_code === undefined ? (
+                        <span className="muted">-</span>
+                      ) : s.login_without_code ? (
+                        <button onClick={() => void withoutCode(s.id, false)}>{t("pst_ask_code")}</button>
+                      ) : (
+                        <DangerButton label={t("pst_skip_code")} onConfirm={() => void withoutCode(s.id, true)} />
+                      )}
+                    </td>
                     <td>
                       <DangerButton label={t("act_delete")} onConfirm={() => void remove(s.id)} />
                     </td>
@@ -114,10 +136,14 @@ export function StationsCard({ admin }: { admin: boolean }) {
             <label>
               <input type="checkbox" checked={here} onChange={(e) => setHere(e.target.checked)} /> {t("pst_here")}
             </label>
+            <label>
+              <input type="checkbox" checked={noCode} onChange={(e) => setNoCode(e.target.checked)} /> {t("pst_without_code")}
+            </label>
             <button disabled={!name.trim() || !app.trim()} onClick={() => void add()}>
               {t("pst_add")}
             </button>
           </div>
+          <p className="hint">{t("pst_code_warning")}</p>
           {shown && (
             <div className="notice">
               <p>{t("pst_key_once")}</p>
