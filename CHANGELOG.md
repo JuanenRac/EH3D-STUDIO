@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Update the firmware of the drill nodes from the Nodes tab (needs the server with it, off there by default; tried against a double of the server only, no real node or image):** an administrator who signed in registers a node (its key is shown once), checks a signed image, confirms it with two touches and follows the node until it says the new version. The card exists only while `node_update_enabled` is on. The copy of the settings contract has the 173 settings of the server, and the twelve new refusals have their sentence in the eight languages (translations not reviewed by a native speaker).
+
 ## [0.3.7] - Scheduled jobs, node firmware versions, MQTT settings and a switch for moving by hand
 
 - **The state of the server over MQTT (needs the server with it, off there by default; tried against a broker in memory only):** the settings page shows the nine new keys of the copy of the settings contract, in the eight languages: an administrator turns `mqtt_publish_enabled` on or off, with the confirmation of a looser value, and the broker is set in `server.cfg`.
