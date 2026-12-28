@@ -44,6 +44,7 @@ import type { LoadedContract, Setting, SettingsContract } from "../services/sett
 import { Badge, Card } from "./ui";
 import { MachineSettings } from "./MachineSettings";
 import { AccountProofAsk } from "./AccountProofAsk";
+import { asksForPerson } from "./ProofGate";
 import type { AccountProof } from "../types";
 
 interface Notice {
@@ -60,7 +61,7 @@ interface Pending {
 }
 
 export function ServerSettings({ embedded = EMBEDDED_CONTRACT }: { embedded?: SettingsContract }) {
-  const { t, err, say, lang } = useApp();
+  const { t, err, say, lang, session } = useApp();
   const sv = useServices();
   // the last light answer and its ETag, kept between the rounds; another login forgets it
   const cache = useRef(new LightCache());
@@ -120,6 +121,9 @@ export function ServerSettings({ embedded = EMBEDDED_CONTRACT }: { embedded?: Se
     } catch (e) {
       if (e instanceof ApiError && e.code === "weak_confirm_required") {
         setPending({ setting: s, value, why: "weak" });
+      } else if (asksForPerson(e) && !session.is_token) {
+        // the change lowers the security: the person proves who they are and the same change is sent again
+        setPending({ setting: s, value, why: "account" });
       } else {
         setPending(null);
         note(s.key, { kind: "error", text: err(e) });
@@ -133,7 +137,7 @@ export function ServerSettings({ embedded = EMBEDDED_CONTRACT }: { embedded?: Se
   /** A change a person asked for: a risky setting is asked first (and then sent with the confirmation the server may want); the rest goes straight. */
   const ask = (s: Setting, value: unknown) => {
     note(s.key, null);
-    if (s.key === "backup_enabled" && value === true) setPending({ setting: s, value, why: "account" });
+    if ((s.key === "backup_enabled" || s.key === "tokens_manage_accounts") && value === true && !session.is_token) setPending({ setting: s, value, why: "account" });
     else if (isHighRisk(s)) setPending({ setting: s, value, why: "risk" });
     else void send(s, value, false);
   };

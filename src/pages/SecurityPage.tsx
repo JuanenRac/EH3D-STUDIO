@@ -12,7 +12,7 @@ import type { AuthPolicySwitch } from "../services/types";
 import { useApp, usePolled } from "../context";
 import { Badge, Card, DangerButton, Empty } from "../components/ui";
 import { StationsCard } from "../components/StationsCard";
-import { AccountProofAsk } from "../components/AccountProofAsk";
+import { asksForPerson, useProofGate } from "../components/ProofGate";
 import type { AccountProof } from "../types";
 import { PairingCode } from "../components/PairingCode";
 import { useServices } from "../services/context";
@@ -42,7 +42,7 @@ export function SecurityPage() {
   const keys = usePolled(() => (admin ? sv.auth.keys() : Promise.resolve(null)), 0, [admin]);
   const [typed, setTyped] = useState<Record<string, string>>({});
   const [weak, setWeak] = useState<{ key: string; value: boolean | number } | null>(null);
-  const [asking, setAsking] = useState(false);
+  const gate = useProofGate();
   const now = useNowS(true);
   const claims = sv.claims;
   const person = !(claims?.is_token ?? session.is_token);
@@ -78,22 +78,30 @@ export function SecurityPage() {
     }
   };
 
-  /** Changes one switch; the server says when the value is looser than recommended, and the person then confirms it. */
-  const change = async (key: string, value: boolean | number, confirmWeak = false, proof?: AccountProof) => {
-    // switching the backups on asks again for the person of the login
-    if (key === "backup_enabled" && value === true && !proof) {
-      setAsking(true);
-      return;
-    }
-    try {
-      await sv.auth.changePolicy(key, value, confirmWeak, proof);
-      setAsking(false);
+  /** Changes one switch; the server says when the value is looser than recommended, and the person then confirms it, and when it lowers the security, and the person then proves who they are. */
+  const change = async (key: string, value: boolean | number, confirmWeak = false) => {
+    const send = (proof?: AccountProof) => sv.auth.changePolicy(key, value, confirmWeak, proof);
+    const done = () => {
       setWeak(null);
       say(t("up_state_done"), "ok");
       policy.reload();
       audit.reload();
+    };
+    const ask = (weakToo: boolean) => {
+      setWeak(null);
+      gate.ask({ what: `${key} = ${switchValue(value)}`, warning: t("sec_weak_confirm"), send: (proof) => sv.auth.changePolicy(key, value, weakToo, proof), done });
+    };
+    // switching the backups on, or letting programs manage the accounts, always asks again for the person of the login
+    if ((key === "backup_enabled" || key === "tokens_manage_accounts") && value === true && !session.is_token) {
+      ask(true);
+      return;
+    }
+    try {
+      await send();
+      done();
     } catch (e) {
       if (e instanceof ApiError && e.code === "weak_confirm_required") setWeak({ key, value });
+      else if (asksForPerson(e) && !session.is_token) ask(confirmWeak);
       else say(err(e), "error");
     }
   };
@@ -286,7 +294,7 @@ export function SecurityPage() {
                   auth_extra_apps: {policy.data.extra_apps.join(", ")}
                 </p>
               )}
-              {asking && <AccountProofAsk what="backup_enabled = on" warning={t("sec_weak_confirm")} onSend={(proof) => void change("backup_enabled", true, true, proof)} onCancel={() => setAsking(false)} />}
+              {gate.question}
               {weak && (
                 <p role="alert" className="warn">
                   {t("sec_weak_confirm")} <code>{`${weak.key} = ${switchValue(weak.value)}`}</code>{" "}

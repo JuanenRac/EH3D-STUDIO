@@ -207,7 +207,7 @@ export class Api {
     }
   };
   session = () => this.request<Session>("GET", "/session");
-  changePassword = (oldPassword: string, newPassword: string) => this.request<unknown>("PUT", "/account", { old: oldPassword, new: newPassword });
+  changePassword = (oldPassword: string, newPassword: string, code = "") => this.request<unknown>("PUT", "/account", { old: oldPassword, new: newPassword, ...(code.trim() ? { code: code.trim() } : {}) });
 
   // ---- the second step of the sign-in (an authenticator app)
   totpStatus = () => this.request<TotpState>("GET", "/auth/totp");
@@ -216,22 +216,22 @@ export class Api {
   totpDisable = (password: string, code: string) => this.request<unknown>("POST", "/auth/totp/disable", { password, code });
   totpRecoveryCodes = (password: string, code: string) => this.request<{ recovery_codes: string[] }>("POST", "/auth/totp/recovery-codes", { password, code });
   /** An administrator takes the second step off another person who lost their phone. */
-  resetTotp = (name: string) => this.request<unknown>("DELETE", `/users/${encodeURIComponent(name)}/totp`);
+  resetTotp = (name: string, proof?: AccountProof) => this.request<unknown>("DELETE", `/users/${encodeURIComponent(name)}/totp`, accountMembers(proof));
 
   // ---- users and tokens
   users = () => this.request<UserInfo[]>("GET", "/users");
-  addUser = (name: string, role: Role, password: string) => this.request<unknown>("POST", "/users", { name, role, password });
-  updateUser = (name: string, change: { role?: Role; password?: string; disabled?: boolean }) =>
-    this.request<unknown>("PUT", `/users/${encodeURIComponent(name)}`, change);
+  addUser = (name: string, role: Role, password: string, proof?: AccountProof) => this.request<unknown>("POST", "/users", { name, role, password, ...accountMembers(proof) });
+  updateUser = (name: string, change: { role?: Role; password?: string; disabled?: boolean }, proof?: AccountProof) =>
+    this.request<unknown>("PUT", `/users/${encodeURIComponent(name)}`, { ...change, ...accountMembers(proof) });
   deleteUser = (name: string) => this.request<unknown>("DELETE", `/users/${encodeURIComponent(name)}`);
   tokens = () => this.request<TokenInfo[]>("GET", "/tokens");
   /** With `days` the token stops working after them (1 to 3650); without, it takes the server's default (which is no expiry unless `token_default_days` says otherwise).
    *  With `scopes` it may do only what both its role and its scopes allow; without, all that its role allows. */
-  addToken = (name: string, role: Role, days?: number, scopes?: readonly string[]) =>
-    this.request<NewToken>("POST", "/tokens", { name, role, ...(days === undefined ? {} : { days }), ...(scopes === undefined ? {} : { scopes }) });
+  addToken = (name: string, role: Role, days?: number, scopes?: readonly string[], proof?: AccountProof) =>
+    this.request<NewToken>("POST", "/tokens", { name, role, ...(days === undefined ? {} : { days }), ...(scopes === undefined ? {} : { scopes }), ...accountMembers(proof) });
   deleteToken = (id: string) => this.request<unknown>("DELETE", `/tokens/${encodeURIComponent(id)}`);
   /** A new secret for a token: the present one stops working at once; the name, role, scopes and expiry stay. The answer is the only time the new one is seen. */
-  rotateToken = (id: string) => this.request<NewToken>("POST", `/tokens/${encodeURIComponent(id)}/rotate`, {});
+  rotateToken = (id: string, proof?: AccountProof) => this.request<NewToken>("POST", `/tokens/${encodeURIComponent(id)}/rotate`, accountMembers(proof));
 
   // ---- machines and the fleet
   machines = () => this.request<Machine[]>("GET", "/machines");

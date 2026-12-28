@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Providers, fakeServer, makeApp, makeServices, refusal } from "../services/testkit";
 import type { Handler } from "../services/testkit";
 import type { Role } from "../types";
+import type { Api } from "../api";
 import { Fabrication } from "./Fabrication";
 import { StationsCard } from "./StationsCard";
 
@@ -41,7 +42,7 @@ async function show(node: ReactNode, role: Role, routes: Record<string, Handler>
   root = createRoot(box);
   await act(async () => {
     root!.render(
-      <Providers app={makeApp(role)} services={makeServices(server.fetcher, role)}>
+      <Providers app={{ ...makeApp(role), api: { totpStatus: async () => ({ enabled: false }) } as unknown as Api }} services={makeServices(server.fetcher, role)}>
         {node}
       </Providers>,
     );
@@ -202,7 +203,15 @@ describe("the login of a station without the code", () => {
     await click(button("Stop asking for the code"));
     expect(server.calls.filter((c) => c.method === "PUT")).toHaveLength(0);
     await click(button("Sure?"));
+    // the server asks for the person again before a station may skip the code
+    expect(server.calls.filter((c) => c.method === "PUT")).toHaveLength(0);
+    const password = box.querySelector<HTMLInputElement>('input[data-proof="password"]')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(password, "login-password-1");
+      password.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await click(button("Confirm"));
     await click(button("Ask for the code again"));
-    expect(server.calls.filter((c) => c.method === "PUT").map((c) => c.body)).toEqual([{ login_without_code: true }, { login_without_code: false }]);
+    expect(server.calls.filter((c) => c.method === "PUT").map((c) => c.body)).toEqual([{ login_without_code: true, account_password: "login-password-1" }, { login_without_code: false }]);
   });
 });

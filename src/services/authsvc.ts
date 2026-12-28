@@ -33,10 +33,11 @@ export class AuthClient {
   /** The stations registered with the server (an administrator); never their keys. */
   stations = async (): Promise<AuthStation[]> => (await this.http.json<{ stations: AuthStation[] }>("GET", "/auth/stations")).stations;
   /** Registers a station: the answer carries its key, this once. */
-  addStation = (name: string, app: string, loginWithoutCode = false) =>
-    this.http.json<NewAuthStation>("POST", "/auth/stations", { json: { name, app, ...(loginWithoutCode ? { login_without_code: true } : {}) } });
+  addStation = (name: string, app: string, loginWithoutCode = false, proof?: AccountProof) =>
+    this.http.json<NewAuthStation>("POST", "/auth/stations", { json: { name, app, ...(loginWithoutCode ? { login_without_code: true, ...accountMembers(proof) } : {}) } });
   /** Lets the logins of a station in without the code of the second step, or asks for it again; switching it off closes the logins made there (`closed`). */
-  setStationWithoutCode = (id: string, on: boolean) => this.http.json<{ closed?: number }>("PUT", `/auth/stations/${encodeURIComponent(id)}`, { json: { login_without_code: on } });
+  setStationWithoutCode = (id: string, on: boolean, proof?: AccountProof) =>
+    this.http.json<{ closed?: number }>("PUT", `/auth/stations/${encodeURIComponent(id)}`, { json: { login_without_code: on, ...(on ? accountMembers(proof) : {}) } });
   /** Removes a station: its key no longer signs in and the logins made with it end. */
   deleteStation = (id: string) => this.http.json<{ closed: number }>("DELETE", `/auth/stations/${encodeURIComponent(id)}`);
 }

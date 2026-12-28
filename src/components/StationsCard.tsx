@@ -7,6 +7,8 @@ import { useState } from "react";
 import { useApp, usePolled } from "../context";
 import { Card, DangerButton, Empty } from "./ui";
 import { useServices } from "../services/context";
+import { useProofGate } from "./ProofGate";
+import type { AccountProof } from "../types";
 import { whenText } from "../services/format";
 import { copyText } from "../clipboard";
 import { clearStationKey, readStationKey, saveStationKey } from "../stationkey";
@@ -24,9 +26,10 @@ export function StationsCard({ admin }: { admin: boolean }) {
   const [shown, setShown] = useState<string | null>(null);
   const [pasted, setPasted] = useState("");
 
-  const add = async () => {
-    try {
-      const r = await sv.auth.addStation(name.trim(), app.trim(), noCode);
+  const gate = useProofGate();
+
+  const addNow = async (proof?: AccountProof) => {
+      const r = await sv.auth.addStation(name.trim(), app.trim(), noCode, proof);
       setName("");
       setNoCode(false);
       if (here && saveStationKey(r.key)) {
@@ -35,18 +38,23 @@ export function StationsCard({ admin }: { admin: boolean }) {
         say(t("pst_saved_here"), "ok");
       } else setShown(r.key);
       list.reload();
-    } catch (e) {
-      say(err(e), "error");
-    }
   };
-  const withoutCode = async (id: string, on: boolean) => {
-    try {
-      const r = await sv.auth.setStationWithoutCode(id, on);
-      say(!on && r?.closed ? t("pst_closed", { n: r.closed }) : t("up_state_done"), "ok");
+  const add = () => {
+    // a station that signs in without the code takes the second step off whoever uses it: the server asks for the person again
+    if (noCode) gate.ask({ what: `${t("pst_add")}: ${name.trim()}`, warning: t("acc_proof_warn"), send: addNow, done: () => undefined });
+    else void addNow().catch((e) => say(err(e), "error"));
+  };
+  const withoutCode = (id: string, on: boolean) => {
+    let closed = 0;
+    const send = async (proof?: AccountProof) => {
+      closed = (await sv.auth.setStationWithoutCode(id, on, proof))?.closed ?? 0;
+    };
+    const done = () => {
+      say(!on && closed ? t("pst_closed", { n: closed }) : t("up_state_done"), "ok");
       list.reload();
-    } catch (e) {
-      say(err(e), "error");
-    }
+    };
+    if (on) gate.ask({ what: `${t("pst_without_code")}: ${id}`, warning: t("acc_proof_warn"), send, done });
+    else void send().then(done, (e) => say(err(e), "error"));
   };
   const remove = async (id: string) => {
     try {
@@ -117,9 +125,9 @@ export function StationsCard({ admin }: { admin: boolean }) {
                       {s.login_without_code === undefined ? (
                         <span className="muted">-</span>
                       ) : s.login_without_code ? (
-                        <button onClick={() => void withoutCode(s.id, false)}>{t("pst_ask_code")}</button>
+                        <button onClick={() => withoutCode(s.id, false)}>{t("pst_ask_code")}</button>
                       ) : (
-                        <DangerButton label={t("pst_skip_code")} onConfirm={() => void withoutCode(s.id, true)} />
+                        <DangerButton label={t("pst_skip_code")} onConfirm={() => withoutCode(s.id, true)} />
                       )}
                     </td>
                     <td>
@@ -139,11 +147,12 @@ export function StationsCard({ admin }: { admin: boolean }) {
             <label>
               <input type="checkbox" checked={noCode} onChange={(e) => setNoCode(e.target.checked)} /> {t("pst_without_code")}
             </label>
-            <button disabled={!name.trim() || !app.trim()} onClick={() => void add()}>
+            <button disabled={!name.trim() || !app.trim() || gate.open} onClick={add}>
               {t("pst_add")}
             </button>
           </div>
           <p className="hint">{t("pst_code_warning")}</p>
+          {gate.question}
           {shown && (
             <div className="notice">
               <p>{t("pst_key_once")}</p>

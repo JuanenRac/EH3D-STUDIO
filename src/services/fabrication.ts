@@ -196,6 +196,8 @@ export interface FabOverview {
   signed: boolean;
   findings: { level: "error" | "warning"; code: string; detail: string; branch?: string | null }[];
   branches: { id: string; files: number; bytes: number; encrypted: boolean; sealed: boolean }[];
+  /** The profiles of a package, with the branches of each one. */
+  profiles?: { profile: string; branches: string[] }[];
 }
 
 export interface BranchWrite {

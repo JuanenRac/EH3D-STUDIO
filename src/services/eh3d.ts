@@ -12,6 +12,7 @@
 import { diagnose } from "./eh3dfindings";
 import type { Finding, Listed, ProjectRecord } from "./eh3dfindings";
 import { Sha256, crc32 } from "./sha256";
+import { strictJson } from "./strictjson";
 
 export type Eh3dProblem = "not_zip" | "unsupported" | "damaged" | "integrity" | "too_large" | "entry";
 
@@ -85,6 +86,26 @@ function mostFor(name: string): number {
   return DATA_ROOTS.test(name) ? MOST_DATA_ENTRY : MOST_ENTRY;
 }
 
+/** Checks that a local header says what the central directory says (method, flags, CRC-32 and sizes, or a data descriptor that says them) and gives where the record ends. */
+async function localEnd(file: Blob, local: Uint8Array, entry: Entry, flags: number, method: number, directory: number): Promise<number> {
+  const stated = [u32(local, 14), u32(local, 18), u32(local, 22)];
+  const central = [entry.crc, entry.packed, entry.size];
+  const descriptor = (flags & 0x0008) !== 0;
+  const same = stated.every((v, i) => v === central[i]);
+  if (u16(local, 6) !== flags || u16(local, 8) !== method || !(same || (descriptor && stated.every((v) => v === 0)))) throw new Eh3dError("damaged", 7);
+  let stop = entry.offset + 30 + u16(local, 26) + u16(local, 28) + entry.packed;
+  if (descriptor) {
+    const found = await bytesOf(file, stop, Math.min(stop + 16, directory));
+    // with or without the signature of a descriptor
+    const signed = found.length >= 4 && u32(found, 0) === 0x08074b50;
+    const from = signed ? 4 : 0;
+    if (found.length < from + 12 || central.some((v, i) => u32(found, from + 4 * i) !== v)) throw new Eh3dError("damaged", 7);
+    stop += from + 12;
+  }
+  if (stop > directory) throw new Eh3dError("damaged", 7);
+  return stop;
+}
+
 /** The entries of the central directory of a ZIP. An archive that breaks a rule of the container (chapter 1 of the specification) is refused as a whole. */
 export async function entriesOf(file: Blob): Promise<Map<string, Entry>> {
   const tailStart = Math.max(0, file.size - 65557);
@@ -121,6 +142,8 @@ export async function entriesOf(file: Blob): Promise<Map<string, Entry>> {
   const names = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
   let at = 0;
   let total = 0;
+  // where each local record starts and ends: no two may share a byte
+  const spans: [number, number][] = [];
   for (let n = 0; n < count; n++) {
     if (at + 46 > dir.length || u32(dir, at) !== 0x02014b50) throw new Eh3dError("damaged", 7);
     const flags = u16(dir, at + 8);
@@ -154,10 +177,13 @@ export async function entriesOf(file: Blob): Promise<Map<string, Entry>> {
     // another reader may take the name from the local header: both have to say the same
     const local = await bytesOf(file, entry.offset, entry.offset + 30 + raw.length);
     if (local.length < 30 + raw.length || u32(local, 0) !== 0x04034b50 || u16(local, 26) !== raw.length || raw.some((b, i) => local[30 + i] !== b)) throw new Eh3dError("damaged", 7);
+    spans.push([entry.offset, await localEnd(file, local, entry, flags, method, start)]);
     out.set(name, entry);
     at += 46 + nameLength + extraLength + u16(dir, at + 32);
   }
   if (at !== dir.length) throw new Eh3dError("damaged", 7);
+  spans.sort((a, b) => a[0] - b[0]);
+  if (spans.some((s, i) => i > 0 && s[0] < spans[i - 1][1])) throw new Eh3dError("damaged", 7);
   return out;
 }
 
@@ -220,7 +246,7 @@ export async function readEntry(file: Blob, entry: Entry, most: number): Promise
 }
 
 /** The JSON of a record. A byte order mark is not JSON. */
-const parsed = (bytes: Uint8Array): unknown => JSON.parse(new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes));
+const parsed = (bytes: Uint8Array): unknown => strictJson(new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes));
 
 async function record(file: Blob, entry: Entry, most: number, problem: Eh3dProblem, code: number): Promise<Record<string, unknown>> {
   const bytes = await readEntry(file, entry, most);
