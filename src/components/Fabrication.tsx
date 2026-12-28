@@ -5,7 +5,8 @@
 // =============================================================================
 /* Fabrication, in Design and factory: the branches `code`, `firmware`, `assembly`, `test` and `product` of an `.eh3d` file of the chosen project (docs/FABRICATION.md of EH3D-SERVER). A person chooses or makes the
  * file, edits the record and its files, and saves; an irreversible step is listed and confirmed by a person before it is written into the file. Nothing is built, programmed or run from
- * here, and no key is ever asked for: signing a package is done outside the browser. GPL-3.0-or-later. */
+ * here, and no secret key is ever asked for: the package for a factory (FabricationPackage) is signed outside the browser, and the return of a factory (FabricationReturn) is checked with its
+ * public key. GPL-3.0-or-later. */
 import { useEffect, useMemo, useState } from "react";
 import type { JSX } from "react";
 import { useApp } from "../context";
@@ -15,6 +16,9 @@ import { Badge, Card, Empty } from "./ui";
 import { CodeEditor, FirmwareEditor, bytesOf } from "./FabricationRecords";
 import type { EditorProps } from "./FabricationRecords";
 import { AssemblyEditor, ProductEditor, TestEditor } from "./FabricationFactory";
+import { FabricationPackage } from "./FabricationPackage";
+import { FabricationReturn } from "./FabricationReturn";
+import { PackageClient } from "../services/fabricationpackage";
 import {
   FabricationClient,
   INVENTORY_BRANCHES,
@@ -44,6 +48,9 @@ export function Fabrication({ app, project }: { app: string; project: string }) 
   const [failed, setFailed] = useState<unknown>(null);
   const [branch, setBranch] = useState<FabBranch>("code");
   const canWrite = sv.allowed("projects.write");
+  const packages = useMemo(() => new PackageClient(sv.http, app, project), [sv.http, app, project]);
+  // a new number reads the file again, after an import changed it
+  const [version, setVersion] = useState(0);
 
   useEffect(() => {
     let alive = true;
@@ -67,8 +74,10 @@ export function Fabrication({ app, project }: { app: string; project: string }) 
     };
   }, [sv, app, project]);
 
+  // another file: what was shown of the last one is dropped
+  useEffect(() => setOverview(null), [client, file]);
+
   useEffect(() => {
-    setOverview(null);
     setFailed(null);
     if (!file) return;
     let alive = true;
@@ -79,7 +88,7 @@ export function Fabrication({ app, project }: { app: string; project: string }) 
     return () => {
       alive = false;
     };
-  }, [client, file]);
+  }, [client, file, version]);
 
   const create = async () => {
     const typed = newFile.trim();
@@ -144,7 +153,9 @@ export function Fabrication({ app, project }: { app: string; project: string }) 
               </button>
             ))}
           </div>
-          <BranchEditor key={`${file}/${branch}`} client={client} file={file} branch={branch} canWrite={canWrite} />
+          <BranchEditor key={`${file}/${branch}/${version}`} client={client} file={file} branch={branch} canWrite={canWrite} />
+          <FabricationPackage key={`package/${file}/${version}`} client={packages} file={file} overview={overview} canWrite={canWrite} admin={sv.allowed("policy.read")} />
+          <FabricationReturn key={`return/${file}`} client={packages} file={file} overview={overview} canWrite={canWrite} onImported={() => setVersion((n) => n + 1)} />
         </>
       )}
     </Card>

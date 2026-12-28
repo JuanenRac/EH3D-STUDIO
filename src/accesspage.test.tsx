@@ -42,7 +42,7 @@ async function settle(times = 6) {
 
 async function show(over: Partial<Record<keyof Api, unknown>>) {
   const said: string[] = [];
-  const api = { users: async () => [], tokens: async () => [], ...over } as unknown as Api;
+  const api = { users: async () => [], tokens: async () => [], totpStatus: async () => ({ enabled: false }), ...over } as unknown as Api;
   const app = { ...makeApp("admin"), api, say: (m: string) => void said.push(m) };
   root = createRoot(box!);
   await act(async () => root!.render(<AppContext.Provider value={app}><AccessPage /></AppContext.Provider>));
@@ -68,6 +68,16 @@ async function type(el: Element, value: string) {
 const programName = () => [...box!.querySelectorAll("input:not([type=password]):not([type=checkbox]):not([inputmode])")].pop()!;
 const lastCreate = () => [...box!.querySelectorAll("button")].filter((b) => b.textContent?.trim() === "Create").pop()!;
 
+const LOGIN = "login-password-1";
+const PROOF = { password: LOGIN, code: "" };
+
+/** Answers the question of the person of the login and sends. */
+async function prove(password = LOGIN) {
+  await type(box!.querySelector('input[data-proof="password"]')!, password);
+  const gate = box!.querySelector("[data-proof-gate]")!;
+  await click([...gate.querySelectorAll("button")].find((b) => b.textContent === "Confirm")!);
+}
+
 describe("the scopes of a token", () => {
   it("mirror what each role can use and what a program that creates users needs", () => {
     expect(SCOPES).toHaveLength(19);
@@ -85,11 +95,14 @@ describe("the scopes of a token", () => {
     await show({ addToken: async (...a: unknown[]) => (calls.push(a), { id: "t1", token: "shown-once" }) });
     await type(programName(), "provisioner");
     await click(lastCreate());
-    expect(calls[0]).toEqual(["provisioner", "operator", undefined, undefined]);
+    expect(calls).toEqual([]);
+    await prove();
+    expect(calls[0]).toEqual(["provisioner", "operator", undefined, undefined, PROOF]);
     await type(programName(), "provisioner");
     await click(button("For a program that creates operators and viewers"));
     await click(lastCreate());
-    expect(calls[1]).toEqual(["provisioner", "admin", undefined, scopesForRole(provisioningScopes("operator"), "admin")]);
+    await prove();
+    expect(calls[1]).toEqual(["provisioner", "admin", undefined, scopesForRole(provisioningScopes("operator"), "admin"), PROOF]);
   });
 
   it("cannot be an empty list", async () => {
@@ -120,10 +133,12 @@ describe("the scopes of a token", () => {
     await type(fields[0], "marta");
     await type(box!.querySelector("input[type=password]")!, "una-clave-larga-1");
     await click(button("Create"));
+    await prove();
     expect(said[0]).toContain("admin:users and every scope the role of the user can use");
     expect(said[0]).toContain("(beyond the token)");
     await type(programName(), "other");
     await click(lastCreate());
+    await prove();
     expect(said[1]).toContain("It needs admin:tokens");
   });
 });
@@ -144,6 +159,8 @@ describe("a new secret for a token", () => {
     expect(calls).toEqual([]);
     await click(button("New secret"));
     await click(button("Confirm"));
+    expect(calls).toEqual([]);
+    await prove();
     expect(calls).toEqual(["tok 1"]);
     expect(text()).toContain("Token of drillpro: it is shown only now.");
     expect(box!.querySelector(".secret code")!.textContent).toBe(answer);
@@ -167,6 +184,7 @@ describe("a new secret for a token", () => {
     });
     await click(button("New secret"));
     await click(button("Confirm"));
+    await prove();
     expect(said).toHaveLength(1);
     expect(said[0]).toContain("The server refused the new secret");
     expect(said[0]).toContain("(beyond the token)");
@@ -181,6 +199,7 @@ describe("a new secret for a token", () => {
     });
     await click(button("New secret"));
     await click(button("Confirm"));
+    await prove();
     expect(said[0]).toContain("the token may already have a new secret that nobody saw");
     expect(said).toHaveLength(2);
     expect(button("New secret").disabled).toBe(false);
@@ -208,5 +227,95 @@ describe("a token that expires opens no account", () => {
     expect(text()).toContain(warning);
     await type(box!.querySelector("input[inputmode]")!, "");
     expect(text()).not.toContain(warning);
+  });
+});
+
+describe("the accounts ask for the person of the login again", () => {
+  const marta = { name: "marta", role: "operator", disabled: true, totp: true };
+  const select = () => box!.querySelector("tbody select") as HTMLSelectElement;
+  const choose = async (role: string) => {
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(select(), role);
+      select().dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await settle();
+  };
+
+  it("to raise a role, enable a person or take the second step off, and not to lower a role", async () => {
+    const calls: unknown[][] = [];
+    await show({
+      users: async () => [marta],
+      updateUser: async (...a: unknown[]) => void calls.push(a),
+      resetTotp: async (...a: unknown[]) => void calls.push(a),
+    });
+    await choose("viewer");
+    expect(calls).toEqual([["marta", { role: "viewer" }]]);
+    await choose("admin");
+    expect(calls).toHaveLength(1);
+    await prove();
+    expect(calls[1]).toEqual(["marta", { role: "admin" }, PROOF]);
+    await click(button("Enable"));
+    expect(calls).toHaveLength(2);
+    await prove();
+    expect(calls[2]).toEqual(["marta", { disabled: false }, PROOF]);
+  });
+
+  it("keeps the question open after a wrong password and sends what is asked with it", async () => {
+    const seen: unknown[] = [];
+    await show({
+      totpStatus: async () => ({ enabled: true }),
+      addUser: async (_n: string, _r: string, _p: string, proof: { password: string }) => {
+        seen.push(proof);
+        if (proof.password !== LOGIN) throw new ApiError(403, "wrong_password", "");
+      },
+    });
+    await type(box!.querySelectorAll("input")[0], "pepe");
+    await type(box!.querySelector("input[type=password]")!, "una-clave-larga-1");
+    await click(button("Create"));
+    await type(box!.querySelector('input[data-proof="code"]')!, "123456");
+    await prove("another-password");
+    expect(text()).toContain("That is not your password.");
+    expect((box!.querySelector('input[data-proof="password"]') as HTMLInputElement).value).toBe("");
+    await type(box!.querySelector('input[data-proof="code"]')!, "654321");
+    await prove();
+    expect(seen).toEqual([{ password: "another-password", code: "123456" }, { password: LOGIN, code: "654321" }]);
+    expect(box!.querySelector("[data-proof-gate]")).toBeNull();
+  });
+
+  it("goes as it is from a login made with a token, which has no password", async () => {
+    const calls: unknown[][] = [];
+    const api = { users: async () => [], tokens: async () => [], addUser: async (...a: unknown[]) => void calls.push(a) } as unknown as Api;
+    const app = { ...makeApp("admin"), api, session: { name: "bot", role: "admin" as const, is_token: true } };
+    root = createRoot(box!);
+    await act(async () => root!.render(<AppContext.Provider value={app}><AccessPage /></AppContext.Provider>));
+    await settle();
+    await type(box!.querySelectorAll("input")[0], "pepe");
+    await type(box!.querySelector("input[type=password]")!, "una-clave-larga-1");
+    await click(button("Create"));
+    expect(calls).toEqual([["pepe", "operator", "una-clave-larga-1", undefined]]);
+  });
+
+  it("sends the password and the code with the bodies of the server", async () => {
+    const seen: [string, string | undefined, unknown][] = [];
+    const client = new Api("t", async (input, init) => {
+      seen.push([input, init?.method, JSON.parse(String(init?.body))]);
+      return new Response("{}", { status: 200, headers: { "content-type": "application/json" } });
+    });
+    const proof = { password: LOGIN, code: " 123456 " };
+    const sent = { account_password: LOGIN, code: "123456" };
+    await client.addUser("a", "viewer", "p", proof);
+    await client.updateUser("a", { disabled: false }, proof);
+    await client.addToken("t", "viewer", undefined, undefined, proof);
+    await client.rotateToken("t1", proof);
+    await client.resetTotp("a", proof);
+    await client.changePassword("old", "new", "111111");
+    expect(seen).toEqual([
+      ["/api/v1/users", "POST", { name: "a", role: "viewer", password: "p", ...sent }],
+      ["/api/v1/users/a", "PUT", { disabled: false, ...sent }],
+      ["/api/v1/tokens", "POST", { name: "t", role: "viewer", ...sent }],
+      ["/api/v1/tokens/t1/rotate", "POST", sent],
+      ["/api/v1/users/a/totp", "DELETE", sent],
+      ["/api/v1/account", "PUT", { old: "old", new: "new", code: "111111" }],
+    ]);
   });
 });

@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { useApp } from "../context";
 import { THEMES } from "../context";
 import { TwoStepCard } from "../components/TwoStepCard";
+import { useSecondStep } from "../components/AccountProof";
 import { Card, Field } from "../components/ui";
 import { CONFIRM_KEY, confirmStartOn, validPassword } from "../model";
 import { LANGS, LANG_NAMES } from "../i18n";
@@ -19,10 +20,16 @@ export function AccountPage() {
   const [old, setOld] = useState("");
   const [fresh, setFresh] = useState("");
   const [again, setAgain] = useState("");
-  const ok = old !== "" && validPassword(fresh) && fresh === again && fresh !== old;
+  const [code, setCode] = useState("");
+  // the server asks a person with the second step on for a code too
+  const secondStep = useSecondStep();
+  const ok = old !== "" && validPassword(fresh) && fresh === again && fresh !== old && (secondStep !== true || code.trim() !== "");
   const change = async () => {
     try {
-      await api.changePassword(old, fresh);
+      const typed = code;
+      // a code works once
+      setCode("");
+      await api.changePassword(old, fresh, typed);
       setOld("");
       setFresh("");
       setAgain("");
@@ -55,6 +62,11 @@ export function AccountPage() {
               <Field label={t("myacc_again")}>
                 <input type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} aria-invalid={again !== "" && again !== fresh} />
               </Field>
+              {secondStep === true && (
+                <Field label={t("tf_code")} hint={t("ap_code_hint")}>
+                  <input autoComplete="one-time-code" data-proof="code" value={code} onChange={(e) => setCode(e.target.value)} />
+                </Field>
+              )}
             </div>
             <div className="form-actions">
               <button className="primary" disabled={!ok} onClick={() => void change()}>

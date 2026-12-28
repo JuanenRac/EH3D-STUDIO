@@ -54,6 +54,7 @@ const info = (version: string, enabled = true) => ({ node, version, board: "s3-e
 function routes(more: Record<string, Handler> = {}): Record<string, Handler> {
   return {
     "GET /node-updates": () => list(true),
+    "GET /auth/totp": () => ({ enabled: false, pending: false, recovery_codes_left: 0, recommended: false }),
     "GET /machines": () => [{ id: "cnc-1", name: "Bungard" }],
     "POST /node-updates/bungard-1/image": () => checked(),
     "POST /node-updates/bungard-1/send": () => ({ ok: true, node: node.id, from_version: "0.1.0", version: "0.2.0", state: "restarting" }),
@@ -121,8 +122,17 @@ async function toChecked(page: Awaited<ReturnType<typeof show>>) {
   await page.click("Check the image (nothing is written)");
 }
 
-/** The confirmation takes two separate touches. */
+async function typePassword(value = "the password") {
+  const input = box!.querySelector<HTMLInputElement>('input[type="password"]')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
+
+/** The confirmation takes the password and two separate touches. */
 async function confirm(page: Awaited<ReturnType<typeof show>>) {
+  await typePassword();
   await page.click("Update the node to 0.2.0");
   expect(page.posts("/node-updates/bungard-1/send")).toHaveLength(0);
   await page.click("Sure?");
@@ -174,7 +184,7 @@ describe("the registration of a node", () => {
     await fill("nu-machine", "cnc-1");
     await page.click("Register and make the key");
     await page.click("Sure?");
-    expect(page.posts("/node-updates")[0].body).toEqual({ name: "Drill one", kind: "bungard", board: "s3-eth", address: "192.0.2.10:80", machine: "cnc-1" });
+    expect(page.posts("/node-updates")[0].body).toEqual({ name: "Drill one", kind: "bungard", board: "s3-eth", address: "192.0.2.10:80", machine: "cnc-1", scheme: "http" });
     expect(box!.querySelector('[data-key="node"]')!.textContent).toBe(KEY);
     await page.click("I have pasted it: hide the key");
     expect(page.text()).not.toContain(KEY);
@@ -216,7 +226,7 @@ describe("the update of a node", () => {
     expect(page.posts("/node-updates/bungard-1/send")).toHaveLength(0);
     vi.useFakeTimers();
     await confirm(page);
-    expect(page.posts("/node-updates/bungard-1/send")[0].body).toEqual({ sha256: hash(), confirm: true });
+    expect(page.posts("/node-updates/bungard-1/send")[0].body).toEqual({ sha256: hash(), confirm: true, account_password: "the password" });
     expect(box!.querySelector('[data-step="restarting"]')).not.toBeNull();
     expect(page.button("Update the node to 0.2.0")).toBeUndefined();
     for (let i = 0; i < 4; i++) {
@@ -278,6 +288,16 @@ describe("the update of a node", () => {
     expect(page.button("Check the image (nothing is written)")).toBeDefined();
   });
 
+  it("keeps what was checked and asks again after a wrong password", async () => {
+    const page = await show(routes({ "POST /node-updates/bungard-1/send": () => refusal(403, "wrong_password") }));
+    await toChecked(page);
+    expect(page.button("Update the node to 0.2.0")!.disabled).toBe(true);
+    await confirm(page);
+    expect(box!.querySelector('[data-step="checked"]')).not.toBeNull();
+    expect(box!.querySelector<HTMLInputElement>('input[type="password"]')!.value).toBe("");
+    expect(page.button("Update the node to 0.2.0")!.disabled).toBe(true);
+  });
+
   it("says that the result is not known when the server does not answer the sending", async () => {
     const page = await show(
       routes({
@@ -325,8 +345,39 @@ describe("the update of a node", () => {
     expect(page.text()).toContain("Updates are off at the node");
   });
 
+  it("asks nothing of an HTTPS node until a person confirms its certificate with the password", async () => {
+    const fingerprint = "c".repeat(64);
+    let confirmed: string | null = null;
+    const page = await show(
+      routes({
+        "GET /node-updates": () => list(true, [{ ...node, scheme: "https", certificate_sha256: confirmed, certificate_changed: null }]),
+        "GET /node-updates/bungard-1/certificate": () => ({ node: node.id, shown_sha256: fingerprint, certificate_sha256: confirmed, matches: false }),
+        "POST /node-updates/bungard-1/certificate": () => {
+          confirmed = fingerprint;
+          return { ok: true };
+        },
+      }),
+    );
+    expect(page.button("Update firmware")!.disabled).toBe(true);
+    await page.click("Read the certificate of the node");
+    expect(page.text()).toContain(fingerprint);
+    await page.click("It is the same: confirm it");
+    expect(page.posts("/node-updates/bungard-1/certificate")).toHaveLength(0);
+    await typePassword();
+    await page.click("Confirm");
+    expect(page.posts("/node-updates/bungard-1/certificate")[0].body).toEqual({ sha256: fingerprint, confirm: true, account_password: "the password" });
+    expect(page.button("Update firmware")!.disabled).toBe(false);
+  });
+
+  it("sends nothing to a node that shows another certificate, and offers no new confirmation", async () => {
+    const page = await show(routes({ "GET /node-updates": () => list(true, [{ ...node, scheme: "https", certificate_sha256: "c".repeat(64), certificate_changed: "d".repeat(64) }]) }));
+    expect(page.button("Update firmware")!.disabled).toBe(true);
+    expect(page.button("Read the certificate of the node")).toBeUndefined();
+    expect(page.text()).toContain("d".repeat(64));
+  });
+
   it("has a sentence in every language for each refusal of these routes", () => {
-    const codes = ["node_update_off", "unknown_update_node", "bad_update_node", "update_node_exists", "bad_firmware_image", "firmware_unsigned", "firmware_wrong_node", "firmware_not_newer", "node_unreachable", "node_update_disabled", "node_update_refused", "nothing_staged"];
+    const codes = ["node_update_off", "unknown_update_node", "bad_update_node", "update_node_exists", "bad_firmware_image", "firmware_unsigned", "firmware_wrong_node", "firmware_not_newer", "node_unreachable", "node_update_disabled", "node_update_refused", "nothing_staged", "node_certificate_unconfirmed", "node_certificate_changed"];
     for (const lang of LANGS) for (const code of codes) expect(errorText(lang, new ApiError(409, code, "")), `${lang}.${code}`).not.toBe(code);
   });
 });

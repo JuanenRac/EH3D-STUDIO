@@ -16,7 +16,8 @@ import { copyId, isWebLink, machineExport, machineImport } from "../jobtools";
 import { copyText } from "../clipboard";
 import { provisioningScopes, roleScopes, scopesForRole } from "../services/scopes";
 import { ApiError } from "../api";
-import type { ConnectionKind, MachineInput, Role, TokenInfo } from "../types";
+import type { AccountProof, ConnectionKind, MachineInput, Role, TokenInfo, UserInfo } from "../types";
+import { useProofGate, widensAccount } from "../components/ProofGate";
 import { CONNECTION_KINDS, ROLES } from "../types";
 import { errorText } from "../i18n";
 import type { TextKey } from "../i18n";
@@ -294,38 +295,59 @@ export function AccessPage() {
   // the token that waits for the confirmation of a new secret, and whether one is being asked for now
   const [asked, setAsked] = useState<TokenInfo | null>(null);
   const [rotating, setRotating] = useState(false);
+  // what makes or widens a way into an account asks for the person of the login again
+  const gate = useProofGate();
+  const tokenGate = useProofGate();
 
   // a refusal for the scopes of a limited session says what the request needs, and then what the server said
+  const refused = (denied: TextKey) => (e: unknown) => {
+    if (e instanceof ApiError && e.code === "forbidden_scope") say(e.detail ? `${t(denied)} (${e.detail})` : t(denied), "error");
+    else say(err(e), "error");
+  };
   const guard = async (what: () => Promise<unknown>, done: () => void, denied: TextKey = "acc_scope_users_denied") => {
     try {
       await what();
       done();
     } catch (e) {
-      if (e instanceof ApiError && e.code === "forbidden_scope") say(e.detail ? `${t(denied)} (${e.detail})` : t(denied), "error");
-      else say(err(e), "error");
+      refused(denied)(e);
     }
   };
+  const proved = (what: string, send: (proof?: AccountProof) => Promise<unknown>, done: () => void, denied: TextKey = "acc_scope_users_denied") =>
+    (denied === "acc_scope_users_denied" ? gate : tokenGate).ask({ what, warning: t("acc_proof_warn"), send, done, failed: refused(denied) });
+  // lowering a role or disabling a person only takes away: it asks nothing
+  const changeUser = (u: UserInfo, change: { role?: Role; disabled?: boolean }, what: string) => {
+    if (widensAccount(u, change)) proved(`${what}: ${u.name}`, (proof) => api.updateUser(u.name, change, proof), users.reload);
+    else void guard(() => api.updateUser(u.name, change), users.reload);
+  };
   // the present secret stops working at once, so the new one is only asked for after a confirmation and while no other secret is on the screen
-  const rotate = async (k: TokenInfo) => {
+  const rotate = (k: TokenInfo) => {
     setAsked(null);
-    setRotating(true);
-    await guard(
-      async () => {
+    let fresh = "";
+    tokenGate.ask({
+      what: `${t("acc_tokens")}: ${k.name}`,
+      warning: t("acc_proof_warn"),
+      send: async (proof) => {
+        setRotating(true);
         try {
-          const r = await api.rotateToken(k.id);
-          setShown({ name: k.name, token: r.token });
-          setCopied(null);
+          fresh = (await api.rotateToken(k.id, proof)).token;
         } catch (e) {
           // with no answer the server may have changed the secret already, and nobody saw the new one
           if (e instanceof ApiError && e.status === 0) say(t("acc_rotate_unsure"), "error");
           throw e;
+        } finally {
+          setRotating(false);
         }
       },
-      () => undefined,
-      "acc_scope_rotate_denied",
-    );
-    setRotating(false);
-    tokens.reload();
+      done: () => {
+        setShown({ name: k.name, token: fresh });
+        setCopied(null);
+        tokens.reload();
+      },
+      failed: (e) => {
+        refused("acc_scope_rotate_denied")(e);
+        tokens.reload();
+      },
+    });
   };
   // a token that expires opens no account: say it while a program that creates users is being given days
   const expiringProvisioner = nt.role === "admin" && nt.days.trim() !== "" && (!limit || chosen.includes("admin:users"));
@@ -358,7 +380,7 @@ export function AccessPage() {
                   {u.name === session.name && <small>{t("acc_you")}</small>}
                 </td>
                 <td>
-                  <select value={u.role} onChange={(e) => void guard(() => api.updateUser(u.name, { role: e.target.value as Role }), users.reload)}>
+                  <select value={u.role} onChange={(e) => changeUser(u, { role: e.target.value as Role }, t("acc_role"))}>
                     {ROLES.map((r) => (
                       <option key={r} value={r}>
                         {t(`role_${r}` as TextKey)}
@@ -371,8 +393,8 @@ export function AccessPage() {
                   {u.totp && <small> {t("tf_user_on")}</small>}
                 </td>
                 <td className="row-actions">
-                  <button onClick={() => void guard(() => api.updateUser(u.name, { disabled: !u.disabled }), users.reload)}>{t(u.disabled ? "acc_enable" : "acc_disable")}</button>
-                  {u.totp && u.name !== session.name && <DangerButton label={t("tf_reset")} onConfirm={() => void guard(() => api.resetTotp(u.name), users.reload)} />}
+                  <button onClick={() => changeUser(u, { disabled: !u.disabled }, t(u.disabled ? "acc_enable" : "acc_disable"))}>{t(u.disabled ? "acc_enable" : "acc_disable")}</button>
+                  {u.totp && u.name !== session.name && <DangerButton label={t("tf_reset")} onConfirm={() => proved(`${t("tf_reset")}: ${u.name}`, (proof) => api.resetTotp(u.name, proof), users.reload)} />}
                   <DangerButton label={t("act_delete")} onConfirm={() => void guard(() => api.deleteUser(u.name), users.reload)} />
                 </td>
               </tr>
@@ -380,6 +402,7 @@ export function AccessPage() {
           </tbody>
         </table>
         <p className="hint">{t("acc_deleted_name")}</p>
+        {gate.question}
         <h4>{t("acc_user_new")}</h4>
         <div className="form-grid">
           <Field label={t("acc_name")} hint={t("mach_id_hint")}>
@@ -399,7 +422,7 @@ export function AccessPage() {
           </Field>
         </div>
         <div className="form-actions">
-          <button className="primary" disabled={!userOk} onClick={() => void guard(() => api.addUser(nu.name, nu.role, nu.password), () => { setNu({ name: "", role: "operator", password: "" }); users.reload(); })}>
+          <button className="primary" disabled={!userOk || gate.open} onClick={() => proved(`${t("acc_user_new")}: ${nu.name}`, (proof) => api.addUser(nu.name, nu.role, nu.password, proof), () => { setNu({ name: "", role: "operator", password: "" }); users.reload(); })}>
             {t("act_create")}
           </button>
         </div>
@@ -416,6 +439,7 @@ export function AccessPage() {
             <button onClick={() => { setShown(null); setCopied(null); }}>{t("act_close")}</button>
           </div>
         )}
+        {tokenGate.question}
         {tokens.data && tokens.data.length === 0 && <Empty>{t("acc_tokens_empty")}</Empty>}
         {tokens.data && tokens.data.length > 0 && (
           <table className="table">
@@ -522,9 +546,10 @@ export function AccessPage() {
             className="primary"
             disabled={nt.name.trim() === "" || tokenDays(nt.days) === null || (limit && wanted.length === 0)}
             onClick={() =>
-              void guard(
-                async () => {
-                  const r = await api.addToken(nt.name.trim(), nt.role, tokenDays(nt.days) ?? undefined, limit ? wanted : undefined);
+              proved(
+                `${t("acc_tokens")}: ${nt.name.trim()}`,
+                async (proof) => {
+                  const r = await api.addToken(nt.name.trim(), nt.role, tokenDays(nt.days) ?? undefined, limit ? wanted : undefined, proof);
                   setShown({ name: nt.name.trim(), token: r.token }); setCopied(null);
                 },
                 () => {

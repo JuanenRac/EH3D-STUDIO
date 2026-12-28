@@ -58,6 +58,8 @@ export interface Request {
   maxDownload?: number;
   /** Overrides the number of new tries of a read. */
   retries?: number;
+  /** Overrides the limit of the upload for this request. */
+  maxUpload?: number;
 }
 
 export interface Reply {
@@ -158,7 +160,8 @@ export class ServiceHttp {
     if (token) headers.authorization = `Bearer ${token}`;
     let body: BodyInit | undefined;
     if (req.bytes !== undefined) {
-      if (req.bytes.length > this.limits.maxUpload) throw new ApiError(0, "upload_too_big", String(this.limits.maxUpload));
+      const most = req.maxUpload ?? this.limits.maxUpload;
+      if (req.bytes.length > most) throw new ApiError(0, "upload_too_big", String(most));
       headers["content-type"] = req.contentType ?? "application/octet-stream";
       body = req.bytes as unknown as BodyInit;
     } else if (req.json !== undefined) {

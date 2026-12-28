@@ -4,7 +4,8 @@
 // GPL-3.0-or-later - see LICENSE
 // =============================================================================
 /* The update of the firmware of the drill nodes, for an administrator who signed in: register a node (its key is shown once), choose the signed image of a release, see
- * what it would change, confirm, and ask the node which version it runs afterwards. The card exists only while the server says that the updates are on
+ * what it would change, confirm with the password of the login, and ask the node which version it runs afterwards. A node reached over HTTPS is used only after a person
+ * confirmed the fingerprint of its certificate. The card exists only while the server says that the updates are on
  * (node_update_enabled); a token of a program never sees it. GPL-3.0-or-later. */
 import { useEffect, useRef, useState } from "react";
 import { useApp, usePolled } from "../context";
@@ -12,8 +13,10 @@ import { useServices } from "../services/context";
 import { ApiError } from "../api";
 import { copyText } from "../clipboard";
 import type { TextKey } from "../i18n";
-import { MAX_SIGNATURE_BYTES, askNode, checkImage, readNodeUpdates, registerNode, revokeNode, sendImage } from "../services/nodeupdate";
-import type { CheckedImage, NodeInfo, NodeUpdates, UpdateNode } from "../services/nodeupdate";
+import { MAX_SIGNATURE_BYTES, askNode, checkImage, confirmCertificate, readCertificate, readNodeUpdates, registerNode, revokeNode, sendImage } from "../services/nodeupdate";
+import type { CheckedImage, NodeCertificate, NodeInfo, NodeScheme, NodeUpdates, UpdateNode } from "../services/nodeupdate";
+import { AccountProofFields, NO_PROOF, proofReady, useSecondStep } from "./AccountProof";
+import { typeAgain, useProofGate } from "./ProofGate";
 import { Badge, Card, DangerButton, Empty, Field, StartButton } from "./ui";
 
 /** How long Studio keeps asking a node that restarts, and how often. */
@@ -82,20 +85,25 @@ function Updates({ data, failed, reload }: { data: NodeUpdates; failed: unknown;
       )}
       {data.nodes.length === 0 && <Empty>{t("nu_empty")}</Empty>}
       <ul>
-        {data.nodes.map((node) => (
+        {data.nodes.map((node) => {
+          // nothing is asked of an HTTPS node, nor sent to it, until its certificate is confirmed and while it shows the confirmed one
+          const trusted = node.scheme !== "https" || (node.certificate !== "" && node.certificateChanged === "");
+          return (
           <li key={node.id} data-node={node.id}>
             <p>
-              <strong>{node.name}</strong> ({KIND_TEXT[node.kind] ? t(KIND_TEXT[node.kind]) : node.kind}, {node.board}, <code>{node.address}</code>, {list.find((m) => m.id === node.machine)?.name ?? node.machine})
+              <strong>{node.name}</strong> ({KIND_TEXT[node.kind] ? t(KIND_TEXT[node.kind]) : node.kind}, {node.board}, <code>{node.address}</code>, {list.find((m) => m.id === node.machine)?.name ?? node.machine}){node.scheme === "https" && " HTTPS"}
             </p>
+            {node.scheme === "https" && <Certificate node={node} reload={reload} />}
             <div className="form-actions">
-              <button disabled={busy} aria-expanded={open === node.id} onClick={() => setOpen(open === node.id ? null : node.id)}>
+              <button disabled={busy || !trusted} aria-expanded={open === node.id} onClick={() => setOpen(open === node.id ? null : node.id)}>
                 {t(open === node.id ? "nu_close" : "nu_update")}
               </button>
               <DangerButton label={t("nu_revoke")} disabled={busy} deliberate onConfirm={() => void revoke(node)} />
             </div>
-            {open === node.id && <Panel node={node} maxBytes={data.maxImageBytes} busy={busy} setBusy={setBusy} />}
+            {open === node.id && trusted && <Panel node={node} maxBytes={data.maxImageBytes} busy={busy} setBusy={setBusy} reload={reload} />}
           </li>
-        ))}
+          );
+        })}
       </ul>
       {adding ? (
         <Register
@@ -119,10 +127,79 @@ function Updates({ data, failed, reload }: { data: NodeUpdates; failed: unknown;
   );
 }
 
+/** The certificate of an HTTPS node: read it, compare its fingerprint with the one of the panel of the node, and confirm it once. A confirmed one is never replaced. */
+function Certificate({ node, reload }: { node: UpdateNode; reload: () => void }) {
+  const { t, err, say } = useApp();
+  const sv = useServices();
+  const gate = useProofGate();
+  const [read, setRead] = useState<NodeCertificate | null>(null);
+  const [asking, setAsking] = useState(false);
+
+  if (node.certificateChanged !== "")
+    return (
+      <p className="error" role="alert" data-certificate="changed">
+        {t("nu_cert_changed")} <code>{node.certificateChanged}</code>
+      </p>
+    );
+  if (node.certificate !== "")
+    return (
+      <p className="hint" data-certificate="confirmed">
+        {t("nu_cert_confirmed")} <code>{node.certificate}</code>
+      </p>
+    );
+
+  const ask = async () => {
+    setAsking(true);
+    try {
+      setRead(await readCertificate(sv.http, node.id));
+    } catch (e) {
+      say(err(e), "error");
+    }
+    setAsking(false);
+  };
+
+  return (
+    <div className="warn-box" data-certificate="unconfirmed">
+      <p>{t("nu_cert_needed")}</p>
+      {read && (
+        <p>
+          {t("nu_cert_compare")} <code data-certificate="shown">{read.shown}</code>
+        </p>
+      )}
+      <div className="form-actions">
+        <button disabled={asking} onClick={() => void ask()}>
+          {t("nu_cert_read")}
+        </button>
+        {read && !gate.open && (
+          <button
+            className="primary"
+            onClick={() =>
+              gate.ask({
+                what: node.name,
+                warning: "",
+                send: (proof) => confirmCertificate(sv.http, node.id, read.shown, proof),
+                done: reload,
+                failed: (e) => {
+                  say(err(e), "error");
+                  setRead(null);
+                  reload();
+                },
+              })
+            }
+          >
+            {t("nu_cert_confirm")}
+          </button>
+        )}
+      </div>
+      {gate.question}
+    </div>
+  );
+}
+
 function Register({ data, machines, done, close }: { data: NodeUpdates; machines: Machine[]; done: (name: string, key: string) => void; close: () => void }) {
   const { t, err, say } = useApp();
   const sv = useServices();
-  const [form, setForm] = useState({ name: "", kind: data.kinds[0] ?? "", board: data.boards[0] ?? "", address: "", machine: "" });
+  const [form, setForm] = useState({ name: "", kind: data.kinds[0] ?? "", board: data.boards[0] ?? "", address: "", machine: "", scheme: "http" as NodeScheme });
   const [sending, setSending] = useState(false);
   const set = (change: Partial<typeof form>) => setForm({ ...form, ...change });
   const ready = form.name.trim() !== "" && form.kind !== "" && form.board !== "" && /^[^\s@/]+:\d{1,5}$/.test(form.address.trim()) && form.machine !== "";
@@ -162,6 +239,12 @@ function Register({ data, machines, done, close }: { data: NodeUpdates; machines
             ))}
           </select>
         </Field>
+        <Field label={t("nu_scheme")} hint={form.scheme === "https" ? t("nu_scheme_https_hint") : undefined}>
+          <select name="nu-scheme" value={form.scheme} onChange={(e) => set({ scheme: e.target.value === "https" ? "https" : "http" })}>
+            <option value="http">HTTP</option>
+            <option value="https">HTTPS</option>
+          </select>
+        </Field>
         <Field label={t("nu_address")}>
           <input name="nu-address" value={form.address} placeholder="192.168.1.50:80" onChange={(e) => set({ address: e.target.value })} />
         </Field>
@@ -198,7 +281,9 @@ type Step =
 
 const PERCENT: Record<Step["at"], number> = { choose: 0, checking: 15, checked: 35, sending: 60, restarting: 85, done: 100, unconfirmed: 85, unsure: 60 };
 
-function Panel({ node, maxBytes, busy, setBusy }: { node: UpdateNode; maxBytes: number; busy: boolean; setBusy: (b: boolean) => void }) {
+const CERTIFICATE_CODES = new Set(["node_certificate_unconfirmed", "node_certificate_changed"]);
+
+function Panel({ node, maxBytes, busy, setBusy, reload }: { node: UpdateNode; maxBytes: number; busy: boolean; setBusy: (b: boolean) => void; reload: () => void }) {
   const { t, err, say } = useApp();
   const sv = useServices();
   const [image, setImage] = useState<File | null>(null);
@@ -207,6 +292,14 @@ function Panel({ node, maxBytes, busy, setBusy }: { node: UpdateNode; maxBytes: 
   const [info, setInfo] = useState<NodeInfo | null>(null);
   const [asking, setAsking] = useState(false);
   const [seconds, setSeconds] = useState(0);
+  const [proof, setProof] = useState(NO_PROOF);
+  const [refused, setRefused] = useState<unknown>(null);
+  const secondStep = useSecondStep();
+  // the list says when a certificate stopped being the confirmed one
+  const tell = (e: unknown) => {
+    say(err(e), "error");
+    if (e instanceof ApiError && CERTIFICATE_CODES.has(e.code)) reload();
+  };
   const alive = useRef(true);
   useEffect(() => {
     alive.current = true;
@@ -231,6 +324,8 @@ function Panel({ node, maxBytes, busy, setBusy }: { node: UpdateNode; maxBytes: 
   const badSignature = signature !== null && signature.size > MAX_SIGNATURE_BYTES;
   const choose = (change: () => void) => {
     change();
+    setProof(NO_PROOF);
+    setRefused(null);
     // what was checked belongs to the files chosen before: it can no longer be confirmed
     setStep({ at: "choose" });
   };
@@ -241,7 +336,7 @@ function Panel({ node, maxBytes, busy, setBusy }: { node: UpdateNode; maxBytes: 
       const got = await askNode(sv.http, node.id);
       if (alive.current) setInfo(got);
     } catch (e) {
-      if (alive.current) say(err(e), "error");
+      if (alive.current) tell(e);
     }
     if (alive.current) setAsking(false);
   };
@@ -254,7 +349,7 @@ function Panel({ node, maxBytes, busy, setBusy }: { node: UpdateNode; maxBytes: 
       if (alive.current) setStep({ at: "checked", image: checked, until: Date.now() + checked.expiresInS * 1000 });
     } catch (e) {
       if (!alive.current) return;
-      say(err(e), "error");
+      tell(e);
       setStep({ at: "choose" });
     }
   };
@@ -282,6 +377,10 @@ function Panel({ node, maxBytes, busy, setBusy }: { node: UpdateNode; maxBytes: 
   };
 
   const send = async (checked: CheckedImage, until: number) => {
+    // what was typed goes with this one order and is kept nowhere
+    const typed = proof;
+    setProof(NO_PROOF);
+    setRefused(null);
     if (Date.now() >= until) {
       say(t("nu_expired"), "error");
       setStep({ at: "choose" });
@@ -290,13 +389,16 @@ function Panel({ node, maxBytes, busy, setBusy }: { node: UpdateNode; maxBytes: 
     setStep({ at: "sending", image: checked });
     setInfo(null);
     try {
-      await sendImage(sv.http, node.id, checked.sha256);
+      await sendImage(sv.http, node.id, checked.sha256, typed);
     } catch (e) {
       if (!alive.current) return;
       // with no answer of the server nobody knows whether the node took the image
       if (e instanceof ApiError && (e.status === 0 || e.code === "bad_answer")) setStep({ at: "unsure", image: checked, why: e });
-      else {
-        say(err(e), "error");
+      else if (typeAgain(e)) {
+        setRefused(e);
+        setStep({ at: "checked", image: checked, until });
+      } else {
+        tell(e);
         setStep({ at: "choose" });
       }
       return;
@@ -342,9 +444,15 @@ function Panel({ node, maxBytes, busy, setBusy }: { node: UpdateNode; maxBytes: 
             {t("nu_details", { board: step.image.board, bytes: step.image.bytes })} <code>{step.image.sha256}</code>
           </p>
           <p>{t("nu_confirm_help", { name: node.name, minutes: Math.ceil((step.until - Date.now()) / 60000) })}</p>
+          {refused !== null && (
+            <p className="error" role="alert">
+              {err(refused)}
+            </p>
+          )}
+          <AccountProofFields value={proof} onChange={setProof} secondStep={secondStep} />
           <div className="form-actions">
-            <StartButton label={t("nu_send", { version: step.image.version })} disabled={busy} onConfirm={() => void send(step.image, step.until)} />
-            <button disabled={busy} onClick={() => setStep({ at: "choose" })}>
+            <StartButton label={t("nu_send", { version: step.image.version })} disabled={busy || !proofReady(proof, secondStep)} onConfirm={() => void send(step.image, step.until)} />
+            <button disabled={busy} onClick={() => choose(() => undefined)}>
               {t("act_cancel")}
             </button>
           </div>

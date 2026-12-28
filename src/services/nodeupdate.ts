@@ -5,8 +5,10 @@
 // =============================================================================
 /* The update of the firmware of the drill nodes through EH3D-SERVER (`/api/v1/node-updates`, its docs/NODE_UPDATE.md): register a node, check a signed image, confirm
  * that very image and send it. Studio never reaches a node by itself, never sends the confirmation by itself and keeps the key of a node nowhere. An answer that is not the
- * expected one is refused. GPL-3.0-or-later. */
-import { ApiError } from "../api";
+ * expected one is refused. A node reached over HTTPS has a certificate of its own, which a person confirms once by its fingerprint. The image is sent, and a certificate
+ * confirmed, only with the password of the login typed again. GPL-3.0-or-later. */
+import { ApiError, accountMembers } from "../api";
+import type { AccountProof } from "../types";
 import type { ServiceHttp } from "./http";
 import { Sha256 } from "./sha256";
 
@@ -22,6 +24,18 @@ export interface UpdateNode {
   board: string;
   address: string;
   machine: string;
+  scheme: NodeScheme;
+  /** The confirmed fingerprint of the certificate of an HTTPS node, or "" while nobody confirmed one. */
+  certificate: string;
+  /** Another certificate the node showed since the confirmation, or "". */
+  certificateChanged: string;
+}
+
+export type NodeScheme = "http" | "https";
+
+export interface NodeCertificate {
+  shown: string;
+  confirmed: string;
 }
 
 export interface NodeUpdates {
@@ -38,6 +52,7 @@ export interface NewUpdateNode {
   board: string;
   address: string;
   machine: string;
+  scheme: NodeScheme;
 }
 
 export interface NodeInfo {
@@ -67,7 +82,17 @@ function nodeOf(raw: unknown): UpdateNode {
   const n = obj(raw);
   const id = text(n.id);
   if (!id) return bad("a node with no id");
-  return { id, name: text(n.name) || id, kind: text(n.kind), board: text(n.board), address: text(n.address), machine: text(n.machine) };
+  return {
+    id,
+    name: text(n.name) || id,
+    kind: text(n.kind),
+    board: text(n.board),
+    address: text(n.address),
+    machine: text(n.machine),
+    scheme: n.scheme === "https" ? "https" : "http",
+    certificate: text(n.certificate_sha256),
+    certificateChanged: text(n.certificate_changed),
+  };
 }
 
 export async function readNodeUpdates(http: ServiceHttp): Promise<NodeUpdates> {
@@ -102,6 +127,19 @@ export async function askNode(http: ServiceHttp, id: string): Promise<NodeInfo> 
   return { version, enabled: body.enabled === true };
 }
 
+/** The certificate the node shows now (only the TLS handshake is made) and the confirmed one. */
+export async function readCertificate(http: ServiceHttp, id: string): Promise<NodeCertificate> {
+  const body = obj(await http.json<unknown>("GET", path(id, "/certificate"), { retries: 0 }));
+  const shown = text(body.shown_sha256);
+  if (!shown) return bad("no fingerprint");
+  return { shown, confirmed: text(body.certificate_sha256) };
+}
+
+/** Keeps the fingerprint a person compared with the one of the panel of the node. */
+export async function confirmCertificate(http: ServiceHttp, id: string, sha256: string, proof?: AccountProof): Promise<void> {
+  await http.json<unknown>("POST", path(id, "/certificate"), { json: { sha256, confirm: true, ...accountMembers(proof) } });
+}
+
 export function base64(bytes: Uint8Array): string {
   let binary = "";
   for (let at = 0; at < bytes.length; at += 0x8000) binary += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
@@ -128,7 +166,7 @@ export async function checkImage(http: ServiceHttp, id: string, image: Uint8Arra
 }
 
 /** The confirmation of the person: the server writes this very image on the node, which restarts. */
-export async function sendImage(http: ServiceHttp, id: string, sha256: string): Promise<void> {
-  const body = obj(await http.json<unknown>("POST", path(id, "/send"), { json: { sha256, confirm: true }, limitMs: SEND_LIMIT_MS }));
+export async function sendImage(http: ServiceHttp, id: string, sha256: string, proof?: AccountProof): Promise<void> {
+  const body = obj(await http.json<unknown>("POST", path(id, "/send"), { json: { sha256, confirm: true, ...accountMembers(proof) }, limitMs: SEND_LIMIT_MS }));
   if (body.ok !== true) return bad("the server did not say the image was taken");
 }
