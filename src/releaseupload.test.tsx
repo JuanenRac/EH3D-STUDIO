@@ -14,7 +14,7 @@ import { AppContext, makeErr, makeText } from "./context";
 import type { AppState } from "./context";
 import { UpdatesPage } from "./pages/Configure";
 import { olderThan, planRelease, readRecord, requiredFiles, waitingRelease } from "./releaseupload";
-import { fakeServer, json } from "./services/testkit";
+import { fakeServer, json, until } from "./services/testkit";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -92,7 +92,8 @@ afterEach(async () => {
   box?.remove();
   box = null;
 });
-const wait = (ms = 60) => act(async () => void (await new Promise((r) => setTimeout(r, ms))));
+/** One turn of the event loop: for what must NOT happen after a click. */
+const turn = () => act(async () => void (await new Promise((r) => setTimeout(r, 0))));
 
 async function show(upload: () => unknown, refuse?: string) {
   const sent: string[] = [];
@@ -124,23 +125,25 @@ async function show(upload: () => unknown, refuse?: string) {
   };
   root = createRoot(box!);
   await act(async () => root!.render(<AppContext.Provider value={app}><UpdatesPage /></AppContext.Provider>));
-  await wait();
+  // the page has the answer of the server once it shows the installed version
+  await until(() => expect(box!.textContent).toContain("0.2.8"));
   const button = (name: string) => [...box!.querySelectorAll("button")].find((b) => b.textContent?.trim() === name) as HTMLButtonElement | undefined;
   const click = async (name: string) => {
+    await until(() => expect(button(name)?.disabled).toBe(false));
     await act(async () => button(name)!.click());
-    await wait();
+    await turn();
   };
   const choose = async (list: File[]) => {
     const input = box!.querySelector('[data-drop="release"] input') as HTMLInputElement;
     Object.defineProperty(input, "files", { value: list, configurable: true });
     await act(async () => void input.dispatchEvent(new Event("change", { bubbles: true })));
-    await wait();
+    await turn();
   };
   const drop = async (list: File[]) => {
     const event = new Event("drop", { bubbles: true, cancelable: true });
     Object.defineProperty(event, "dataTransfer", { value: { files: list } });
     await act(async () => void box!.querySelector('[data-drop="release"]')!.dispatchEvent(event));
-    await wait();
+    await turn();
   };
   return { text: () => box!.textContent ?? "", button, click, choose, drop, sent, asked, said };
 }
@@ -153,19 +156,20 @@ describe("the card of the updates page", () => {
     expect(old.text()).not.toContain(t("up_upload_title"));
     await act(async () => root!.unmount());
     const off = await show(() => ({ ...allowed(), allowed: false }));
-    expect(off.text()).toContain("update_allow_upload");
+    await until(() => expect(off.text()).toContain("update_allow_upload"));
     expect(box!.querySelector('input[type="file"]')).toBeNull();
   });
 
   it("says which files are missing and uploads only when they are all there, chosen or dropped", async () => {
     const page = await show(() => allowed());
     await page.choose(files(["eh3d-release.json", "eh3d-studio-0.2.9.tar.gz"]));
+    await until(() => expect(box!.querySelectorAll('li[data-missing="true"]')).toHaveLength(3));
     expect(page.text()).toContain(t("up_upload_found", { name: "EH3D-STUDIO", v: "0.2.9" }));
-    expect(box!.querySelectorAll('li[data-missing="true"]')).toHaveLength(3);
     expect(page.button(t("up_upload_send"))!.disabled).toBe(true);
     await page.drop(files(["eh3d-release.json.sig", "eh3d-studio-0.2.9.tar.gz.sha256", "eh3d-studio-0.2.9.tar.gz.sig"]));
-    expect(box!.querySelectorAll('li[data-missing="true"]')).toHaveLength(0);
+    await until(() => expect(box!.querySelectorAll('li[data-missing="true"]')).toHaveLength(0));
     await page.click(t("up_upload_send"));
+    await until(() => expect(page.said).toContain(t("up_upload_sent")));
     expect(page.asked).toEqual(["discard"]);
     expect(page.sent).toEqual(NAMES.map((n) => `/api/v1/updates/upload/studio/${n}`));
     expect(page.said).toContain(t("up_upload_sent"));
@@ -175,13 +179,13 @@ describe("the card of the updates page", () => {
     const page = await show(() => allowed(), "update_upload_off");
     await page.choose(files());
     await page.click(t("up_upload_send"));
+    await until(() => expect(page.said).toContain(makeErr("en")(new ApiError(409, "update_upload_off", ""))));
     expect(page.sent).toHaveLength(1);
-    expect(page.said).toContain(makeErr("en")(new ApiError(409, "update_upload_off", "")));
   });
 
   it("installs what waits in the server only after a confirmation", async () => {
     const page = await show(() => allowed(NAMES));
-    expect(page.text()).toContain(t("up_upload_waiting", { name: "EH3D-STUDIO", v: "0.2.9" }));
+    await until(() => expect(page.text()).toContain(t("up_upload_waiting", { name: "EH3D-STUDIO", v: "0.2.9" })));
     const real = window.confirm;
     try {
       window.confirm = () => false;
@@ -189,7 +193,7 @@ describe("the card of the updates page", () => {
       expect(page.asked).toEqual([]);
       window.confirm = () => true;
       await page.click(t("up_upload_install", { v: "0.2.9" }));
-      expect(page.asked).toEqual(['apply {"components":["studio"]}']);
+      await until(() => expect(page.asked).toEqual(['apply {"components":["studio"]}']));
     } finally {
       window.confirm = real;
     }

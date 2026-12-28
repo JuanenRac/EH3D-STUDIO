@@ -5,6 +5,7 @@
 // =============================================================================
 /* What the tests of the common services share: a server that answers from a table of routes, an EventSource that the test drives by hand, and the context a page needs. Not part of
  * the application. GPL-3.0-or-later. */
+import { act } from "react";
 import type { ReactNode } from "react";
 import { AppContext } from "../context";
 import type { AppState } from "../context";
@@ -144,4 +145,18 @@ export function Providers({ app, services, children }: { app: AppState; services
       <ServicesContext.Provider value={services}>{children}</ServicesContext.Provider>
     </AppContext.Provider>
   );
+}
+
+/** Lets the page work until `check` passes, for what arrives after a timer or a file read: a fixed wait is too short on a loaded computer. It fails with what `check` says. */
+export async function until(check: () => void, limitMs = 30_000): Promise<void> {
+  const end = performance.now() + limitMs;
+  for (;;) {
+    await act(async () => void (await new Promise((r) => setTimeout(r, 5))));
+    try {
+      check();
+      return;
+    } catch (e) {
+      if (performance.now() > end) throw e;
+    }
+  }
 }

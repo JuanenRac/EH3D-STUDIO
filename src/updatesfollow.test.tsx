@@ -16,7 +16,7 @@ import type { AppState } from "./context";
 import { makeErr, makeText } from "./context";
 import { UpdatesPage } from "./pages/Configure";
 import { lastKnown, reloadAfterUpdate, reloginReady, updatePhase } from "./model";
-import { fakeServer, json, refusal } from "./services/testkit";
+import { fakeServer, json, refusal, until } from "./services/testkit";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -40,7 +40,9 @@ afterEach(async () => {
   box = null;
 });
 
-const wait = (ms: number) => act(async () => void (await new Promise((r) => setTimeout(r, ms))));
+/** One turn of the event loop: for what must NOT happen after a click. */
+const turn = () => act(async () => void (await new Promise((r) => setTimeout(r, 0))));
+const phaseIs = (name: string) => until(() => expect(box!.querySelector("[data-phase]")?.getAttribute("data-phase")).toBe(name));
 
 async function show(answers: (n: number) => Response, signedOut: { count: number }) {
   let n = 0;
@@ -63,7 +65,6 @@ async function show(answers: (n: number) => Response, signedOut: { count: number
   };
   root = createRoot(box!);
   await act(async () => root!.render(<AppContext.Provider value={app}><UpdatesPage /></AppContext.Provider>));
-  await wait(80);
   return { text: () => box!.textContent ?? "", phase: () => box!.querySelector("[data-phase]")?.getAttribute("data-phase") ?? "", button: (name: string) => [...box!.querySelectorAll("button")].find((b) => b.textContent?.trim() === name) as HTMLButtonElement | undefined };
 }
 
@@ -104,7 +105,7 @@ describe("the page of the updates when the server restarts in the middle of one"
     const out = { count: 0 };
     const page = await show((n) => (n === 0 ? json(restarting) : refusal(401, "unauthorized")), out);
     // the page asks again as soon as it sees the helper busy, and the restarted server refuses the login
-    expect(page.phase()).toBe("signed_out");
+    await phaseIs("signed_out");
     expect(page.text()).toContain(makeText("en")("up_signed_out"));
     // the page does not drop the application any more: it asks for the name and the password inside itself
     expect(out.count).toBe(0);
@@ -113,11 +114,20 @@ describe("the page of the updates when the server restarts in the middle of one"
 
   it("keeps asking while the server does not answer and shows the result when it comes back", async () => {
     const out = { count: 0 };
-    const page = await show((n) => (n === 0 ? json(restarting) : n === 1 ? refusal(503, "unavailable") : json(view({ state: "done", message: "updated: server" }))), out);
-    expect(page.phase()).toBe("restarting");
+    // the server does not answer until the test says that it is back
+    let back = false;
+    let refused = 0;
+    const page = await show((n) => {
+      if (n === 0) return json(restarting);
+      if (back) return json(view({ state: "done", message: "updated: server" }));
+      refused++;
+      return refusal(503, "unavailable");
+    }, out);
+    await until(() => expect(refused).toBeGreaterThan(0));
+    await phaseIs("restarting");
     expect(page.text()).toContain(makeText("en")("up_waiting"));
-    await wait(1300);
-    expect(page.phase()).toBe("done");
+    back = true;
+    await phaseIs("done");
     expect(out.count).toBe(0);
   });
 
@@ -129,10 +139,9 @@ describe("the page of the updates when the server restarts in the middle of one"
     Date.now = () => realNow() + skew;
     try {
       const page = await show((n) => (n === 0 ? json(restarting) : refusal(502, "bad_gateway")), out);
-      expect(page.phase()).toBe("restarting");
+      await phaseIs("restarting");
       skew = 10 * 60 * 1000;
-      await wait(1300);
-      expect(page.phase()).toBe("lost");
+      await phaseIs("lost");
       expect(page.text()).toContain(makeText("en")("err_unreachable"));
       expect(page.button("Reload Studio")).toBeTruthy();
     } finally {
@@ -206,7 +215,7 @@ async function showSignedOut(password: string) {
   };
   root = createRoot(box!);
   await act(async () => root!.render(<AppContext.Provider value={app}><UpdatesPage /></AppContext.Provider>));
-  await wait(80);
+  await phaseIs("signed_out");
   const page = {
     text: () => box!.textContent ?? "",
     phase: () => box!.querySelector("[data-phase]")?.getAttribute("data-phase") ?? "",
@@ -246,7 +255,8 @@ describe("the box to sign in again inside the page of the updates", () => {
     const { page, out, logins } = await showSignedOut("s3cret pass");
     await page.type(page.input("password"), "s3cret pass");
     await page.submit();
-    await wait(120);
+    await phaseIs("applying");
+    await until(() => expect(page.text()).toContain("studio: downloading"));
     expect(logins).toHaveLength(1);
     expect(logins[0]).toMatchObject({ name: "ana", password: "s3cret pass" });
     // the box is gone and the page follows the job from the server: the steps, the bar and the message are the new ones
@@ -266,7 +276,7 @@ describe("the box to sign in again inside the page of the updates", () => {
     await page.type(el, secret);
     expect(el.value).toBe(secret);
     await page.submit();
-    await wait(120);
+    await until(() => expect(page.form()).toBeNull());
     const dump = JSON.stringify([...Array(sessionStorage.length).keys()].map((i) => [sessionStorage.key(i), sessionStorage.getItem(sessionStorage.key(i)!)])) + JSON.stringify([...Array(localStorage.length).keys()].map((i) => [localStorage.key(i), localStorage.getItem(localStorage.key(i)!)]));
     expect(dump).not.toContain(secret);
     expect(box!.innerHTML).not.toContain(secret);
@@ -276,7 +286,7 @@ describe("the box to sign in again inside the page of the updates", () => {
     const { page, out, logins } = await showSignedOut("s3cret pass");
     await page.type(page.input("password"), "wrong one");
     await page.submit();
-    await wait(80);
+    await until(() => expect(box!.querySelector("form.up-relogin [role=alert]")).not.toBeNull());
     expect(logins).toHaveLength(1);
     expect(page.phase()).toBe("signed_out");
     expect(page.form()).not.toBeNull();
@@ -287,15 +297,15 @@ describe("the box to sign in again inside the page of the updates", () => {
     // and it can be tried again
     await page.type(page.input("password"), "s3cret pass");
     await page.submit();
-    await wait(120);
-    expect(page.form()).toBeNull();
+    await until(() => expect(page.form()).toBeNull());
+    await phaseIs("applying");
     expect(page.phase()).toBe("applying");
   });
 
   it("does not send an empty password", async () => {
     const { page, logins } = await showSignedOut("s3cret pass");
     await page.submit();
-    await wait(40);
+    await turn();
     expect(logins).toHaveLength(0);
     expect((box!.querySelector("form.up-relogin button[type=submit]") as HTMLButtonElement).disabled).toBe(true);
   });
