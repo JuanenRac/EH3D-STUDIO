@@ -50,6 +50,8 @@ export interface Request {
   contentType?: string;
   /** A file goes or comes: the longer time limit applies. */
   transfer?: boolean;
+  /** Overrides the time limit of this request (the server has to wait for another machine before it answers). */
+  limitMs?: number;
   /** The request still goes when the page is being closed. */
   keepalive?: boolean;
   /** Overrides the limit of the download for this request. */
@@ -163,7 +165,7 @@ export class ServiceHttp {
       headers["content-type"] = "application/json";
       body = JSON.stringify(req.json);
     }
-    const limit = req.transfer ? this.limits.transfer : this.limits.normal;
+    const limit = req.limitMs ?? (req.transfer ? this.limits.transfer : this.limits.normal);
     const max = req.maxDownload ?? this.limits.maxDownload;
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
