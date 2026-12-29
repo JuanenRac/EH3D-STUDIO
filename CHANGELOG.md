@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.4.0] - Studio: password when registering PnP nodes and the new settings
+
 - **Registering and moving a pick-and-place node asks for the password of the login** (needs a server that asks; tried only in the tests): registering a node, or changing its address, token or machine, asks for the password and, with the second step on, a code, and keeps neither; a change of the name or of the switch asks nothing.
 - **The head check before pick-and-place:** the copy of the settings contract has `pnp_head_check_required` and `pnp_head_phone_outputs` (both off by default), and the refusal `pnp_head_check_missing` has its sentence in eight languages. Simulator only.
 
