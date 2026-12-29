@@ -1,5 +1,15 @@
 [
   {
+    "code": "account_code_required",
+    "description": "This action asks again for the second step of the person of the login: send code.",
+    "status": 403
+  },
+  {
+    "code": "account_password_required",
+    "description": "This action asks again for the password of the login: send account_password.",
+    "status": 403
+  },
+  {
     "code": "air_assist_off",
     "description": "The air assist input of the laser machine says off and the machine requires it on.",
     "status": 409
@@ -100,6 +110,16 @@
     "status": 422
   },
   {
+    "code": "bad_fabrication_file",
+    "description": "The name in ?file= of a fabrication route is not an .eh3d file of the project.",
+    "status": 422
+  },
+  {
+    "code": "bad_fabrication_signature",
+    "description": "The signature of a package or of a lot does not verify with the public key.",
+    "status": 422
+  },
+  {
     "code": "bad_feed",
     "description": "The feed of a jog is not a number above 0 and up to jog_max_feed of the machine.",
     "status": 422
@@ -107,6 +127,11 @@
   {
     "code": "bad_filename",
     "description": "The name of a file is not safe: empty, absolute, with .. or a drive, with control characters, a reserved name of Windows, too long, or the same as another in other letter case.",
+    "status": 422
+  },
+  {
+    "code": "bad_firmware_image",
+    "description": "The file is not the application image of a node: no description, no version or not one board it is for.",
     "status": 422
   },
   {
@@ -215,6 +240,11 @@
     "status": 422
   },
   {
+    "code": "bad_record",
+    "description": "A process of a pick-and-place board or a result of a material test of a laser breaks a rule of its members.",
+    "status": 422
+  },
+  {
     "code": "bad_request",
     "description": "The body of the request does not read as the request needs.",
     "status": 400
@@ -285,6 +315,11 @@
     "status": 422
   },
   {
+    "code": "bad_update_node",
+    "description": "The registration of a node to update is not valid (id, name, kind, board, address or machine).",
+    "status": 422
+  },
+  {
     "code": "bad_upload",
     "description": "The declaration of an upload or one of its parts does not fit (hash, empty part, a part past the declared size).",
     "status": 422
@@ -297,6 +332,31 @@
   {
     "code": "bambu_confirm_required",
     "description": "An order to a Bambu Lab printer needs \"confirm\": true in its body.",
+    "status": 409
+  },
+  {
+    "code": "bambu_file_not_found",
+    "description": "The printer has no file of that name on its storage.",
+    "status": 404
+  },
+  {
+    "code": "bambu_file_too_large",
+    "description": "The file of the printer is larger than the limit (bambu_files_max_mb of the server); it is refused, never cut.",
+    "status": 413
+  },
+  {
+    "code": "bambu_files_busy",
+    "description": "Another file or list of a printer is being brought now (one at a time); try again when it ends.",
+    "status": 409
+  },
+  {
+    "code": "bambu_files_failed",
+    "description": "The files of the printer could not be read. The detail is one fixed word: bad_code, timeout, link_lost, refused or bad_reply.",
+    "status": 502
+  },
+  {
+    "code": "bambu_files_off",
+    "description": "The files of this printer are not read: the switch bambu_allow_files_read or bambu_read_enabled is off, or the machine is not enabled or its source is not network.",
     "status": 409
   },
   {
@@ -400,6 +460,36 @@
     "status": 422
   },
   {
+    "code": "fabrication_file_exists",
+    "description": "The project of the store has that .eh3d file already, so it is not made anew.",
+    "status": 409
+  },
+  {
+    "code": "fabrication_lot_conflict",
+    "description": "The project holds a lot of the return with other content: it is replaced only with replace=true.",
+    "status": 409
+  },
+  {
+    "code": "fabrication_off",
+    "description": "Fabrication is off: the switch fabrication_enabled (the security page or server.cfg).",
+    "status": 409
+  },
+  {
+    "code": "fabrication_other_project",
+    "description": "The return of a factory is of another project and is never imported.",
+    "status": 422
+  },
+  {
+    "code": "fabrication_refused",
+    "description": "The .eh3d file or what was to be written in it was refused by the rules of the format: the detail starts with the EH3D-PKG code.",
+    "status": 422
+  },
+  {
+    "code": "fabrication_results_unverified",
+    "description": "No signature of the return of a factory verifies against a given key: send the key of the factory in pubkey; only an administrator may take it without one (accept_unsigned=true).",
+    "status": 422
+  },
+  {
     "code": "farm_no_free_printer",
     "description": "No printer of the list is free, unlatched and able to take the job.",
     "status": 409
@@ -408,6 +498,21 @@
     "code": "file_too_big",
     "description": "The file is bigger than project_max_file_mb.",
     "status": 413
+  },
+  {
+    "code": "firmware_not_newer",
+    "description": "The image is not newer than the firmware the node runs.",
+    "status": 409
+  },
+  {
+    "code": "firmware_unsigned",
+    "description": "The image has no good signature of the releases.",
+    "status": 422
+  },
+  {
+    "code": "firmware_wrong_node",
+    "description": "The image or the node at the address is of another firmware or board than the node that was registered.",
+    "status": 422
   },
   {
     "code": "focus_not_checked",
@@ -457,6 +562,11 @@
   {
     "code": "https_required",
     "description": "The client is not on this computer nor on a private network and came over plain HTTP: it has to come through the HTTPS address of the server (plain_http_private_only).",
+    "status": 403
+  },
+  {
+    "code": "https_required_for_passwords",
+    "description": "The passwords of the branches of a package are taken only through HTTPS or from the computer of the server.",
     "status": 403
   },
   {
@@ -595,6 +705,36 @@
     "status": 422
   },
   {
+    "code": "node_certificate_changed",
+    "description": "The node shows another certificate than the confirmed one: nothing was sent to it.",
+    "status": 409
+  },
+  {
+    "code": "node_certificate_unconfirmed",
+    "description": "The certificate of the node has not been confirmed by a person.",
+    "status": 409
+  },
+  {
+    "code": "node_unreachable",
+    "description": "The node did not answer or the connection was cut while the image was sent; the node keeps the firmware it runs.",
+    "status": 502
+  },
+  {
+    "code": "node_update_disabled",
+    "description": "The node does not take updates from the server: its panel has it off, or its firmware has no such thing.",
+    "status": 409
+  },
+  {
+    "code": "node_update_off",
+    "description": "Updating the firmware of the nodes is off: the switch node_update_enabled (the security page or server.cfg).",
+    "status": 409
+  },
+  {
+    "code": "node_update_refused",
+    "description": "The node refused the update and keeps the firmware it runs.",
+    "status": 502
+  },
+  {
     "code": "node_versions_off",
     "description": "The versions of the firmware of the nodes are not read on this server (node_versions_enabled).",
     "status": 501
@@ -638,6 +778,11 @@
     "code": "not_supported",
     "description": "The plugin of the machine does not support this operation (for example, holding a drilling job), or its machines are made elsewhere.",
     "status": 501
+  },
+  {
+    "code": "nothing_staged",
+    "description": "There is no checked image of this person waiting for this confirmation.",
+    "status": 409
   },
   {
     "code": "out_of_table",
@@ -775,6 +920,11 @@
     "status": 501
   },
   {
+    "code": "production_by_import",
+    "description": "The branch production is written only by importing the return of a factory.",
+    "status": 422
+  },
+  {
     "code": "program_over_limit",
     "description": "A program for a 3D printer asks for a temperature or a feed over a limit of the machine, so the whole program is refused.",
     "status": 422
@@ -813,6 +963,16 @@
     "code": "quota",
     "description": "The caller already has as many tasks waiting or running as one user may (tasks_per_user).",
     "status": 429
+  },
+  {
+    "code": "record_conflict",
+    "description": "The process changed since it was read, or the change touches a phase that has begun.",
+    "status": 409
+  },
+  {
+    "code": "revision_withdrawn",
+    "description": "The file belongs to a withdrawn revision of a project: nothing new is made from it until the revision is restored.",
+    "status": 409
   },
   {
     "code": "schedule_off",
@@ -863,6 +1023,11 @@
     "code": "slice_off",
     "description": "Slicing on the server is off: the switch slice of the security page is not on.",
     "status": 404
+  },
+  {
+    "code": "sources_admin_only",
+    "description": "The file holds source code: only an administrator downloads it.",
+    "status": 403
   },
   {
     "code": "spindle_limit",
@@ -995,6 +1160,16 @@
     "status": 404
   },
   {
+    "code": "unknown_fabrication_branch",
+    "description": "The name is not one of the six branches of manufacture.",
+    "status": 404
+  },
+  {
+    "code": "unknown_fabrication_export",
+    "description": "No package waits for its signature with this identifier (it expired, or is of somebody else).",
+    "status": 404
+  },
+  {
     "code": "unknown_file",
     "description": "The project has no such file.",
     "status": 404
@@ -1040,6 +1215,16 @@
     "status": 404
   },
   {
+    "code": "unknown_record",
+    "description": "There is no process or material test with this id.",
+    "status": 404
+  },
+  {
+    "code": "unknown_revision",
+    "description": "There is no revision with this number in the project.",
+    "status": 404
+  },
+  {
     "code": "unknown_schedule",
     "description": "There is no scheduled job with that identifier (or it is somebody else's).",
     "status": 404
@@ -1070,6 +1255,11 @@
     "status": 422
   },
   {
+    "code": "unknown_update_node",
+    "description": "There is no node to update with this id.",
+    "status": 404
+  },
+  {
     "code": "unknown_upload",
     "description": "There is no upload with this id, or it belongs to somebody else.",
     "status": 404
@@ -1083,6 +1273,11 @@
     "code": "unknown_version",
     "description": "The file has no such version (or it was dropped past project_versions_kept).",
     "status": 404
+  },
+  {
+    "code": "update_node_exists",
+    "description": "A node with this id or address is already registered, or the list of nodes to update is full.",
+    "status": 409
   },
   {
     "code": "update_pending",
