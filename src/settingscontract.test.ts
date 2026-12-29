@@ -272,11 +272,11 @@ describe("who may change a setting", () => {
     expect(canWrite({ role: "admin" }, make({ key: "a", write: { via: "policy", method: null, path: null } }))).toBe(false);
   });
 
-  it("is the administrator for the 86 keys the API writes in the real contract and nobody for the other keys", () => {
+  it("is the administrator for the 88 keys the API writes in the real contract and nobody for the other keys", () => {
     const writable = COPY.settings.filter((s) => canWrite({ role: "admin" }, s));
-    expect(writable.length).toBe(86);
-    // with the switch of the server off, only the 42 of the security page are left
-    expect(COPY.settings.filter((s) => canWrite({ role: "admin" }, s, { settings_write: false })).length).toBe(42);
+    expect(writable.length).toBe(88);
+    // with the switch of the server off, only the 43 of the security page are left
+    expect(COPY.settings.filter((s) => canWrite({ role: "admin" }, s, { settings_write: false })).length).toBe(43);
     expect(COPY.settings.filter((s) => canWrite({ role: "operator" }, s))).toEqual([]);
   });
 });
@@ -764,8 +764,8 @@ describe("the limits a client may only make stricter", () => {
   const tight = COPY.settings.filter((s) => s.write.mode === "tighten_only");
   const limit = make({ key: "max_body_mb", type: "integer", min: 1, max: 256, default: 8, apply: "restart", write: { via: "api", method: "PUT", path: "/api/v1/settings/values", mode: "tighten_only", stricter: "lower" } });
 
-  it("are the 33 of the contract, each one written through the settings route, lower being the stricter", () => {
-    expect(tight).toHaveLength(33);
+  it("are the 34 of the contract, each one written through the settings route, lower being the stricter", () => {
+    expect(tight).toHaveLength(34);
     for (const s of tight) {
       expect(s.write.via, s.key).toBe("api");
       expect(s.write.stricter, s.key).toBe("lower");
