@@ -804,7 +804,7 @@ function NoticesCard({ notes, setNotes }: { notes: WorkNotification[] | null; se
   };
   const label = (n: WorkNotification): string => {
     const key = `wk_note_${n.kind.replace(/\./g, "_")}`;
-    return n.kind === "job.waiting" || n.kind === "job.done" || n.kind === "job.failed" || n.kind.startsWith("schedule.") ? t(key as TextKey) : n.title;
+    return n.kind === "job.waiting" || n.kind === "job.done" || n.kind === "job.failed" || n.kind === "node.certificate_changed" || n.kind.startsWith("schedule.") ? t(key as TextKey) : n.title;
   };
   return (
     <Card title={t("wk_tab_notices")} actions={<button disabled={!notes || unreadCount(notes) === 0} onClick={() => void mark("all")}>{t("wk_mark_all")}</button>}>

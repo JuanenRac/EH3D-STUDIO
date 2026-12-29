@@ -4,7 +4,7 @@
 // GPL-3.0-or-later - see LICENSE
 // =============================================================================
 /* The update of the firmware of the drill nodes, for an administrator who signed in: register a node (its key is shown once), choose the signed image of a release, see
- * what it would change, confirm with the password of the login, and ask the node which version it runs afterwards. A node reached over HTTPS is used only after a person
+ * what it would change, confirm with the password of the login (asked to register a node too), and ask the node which version it runs afterwards. A node reached over HTTPS is used only after a person
  * confirmed the fingerprint of its certificate. The card exists only while the server says that the updates are on
  * (node_update_enabled); a token of a program never sees it. GPL-3.0-or-later. */
 import { useEffect, useRef, useState } from "react";
@@ -201,13 +201,18 @@ function Register({ data, machines, done, close }: { data: NodeUpdates; machines
   const sv = useServices();
   const [form, setForm] = useState({ name: "", kind: data.kinds[0] ?? "", board: data.boards[0] ?? "", address: "", machine: "", scheme: "http" as NodeScheme });
   const [sending, setSending] = useState(false);
+  const [proof, setProof] = useState(NO_PROOF);
+  const secondStep = useSecondStep();
   const set = (change: Partial<typeof form>) => setForm({ ...form, ...change });
   const ready = form.name.trim() !== "" && form.kind !== "" && form.board !== "" && /^[^\s@/]+:\d{1,5}$/.test(form.address.trim()) && form.machine !== "";
 
   const save = async () => {
+    // what was typed goes with this one order and is kept nowhere
+    const typed = proof;
+    setProof(NO_PROOF);
     setSending(true);
     try {
-      const made = await registerNode(sv.http, { ...form, name: form.name.trim(), address: form.address.trim() });
+      const made = await registerNode(sv.http, { ...form, name: form.name.trim(), address: form.address.trim() }, typed);
       done(made.node.name, made.key);
     } catch (e) {
       say(err(e), "error");
@@ -258,9 +263,10 @@ function Register({ data, machines, done, close }: { data: NodeUpdates; machines
             ))}
           </select>
         </Field>
+        <AccountProofFields value={proof} onChange={setProof} secondStep={secondStep} />
       </div>
       <div className="form-actions">
-        <StartButton label={t("nu_save")} disabled={sending || !ready} onConfirm={() => void save()} />
+        <StartButton label={t("nu_save")} disabled={sending || !ready || !proofReady(proof, secondStep)} onConfirm={() => void save()} />
         <button disabled={sending} onClick={close}>
           {t("act_cancel")}
         </button>

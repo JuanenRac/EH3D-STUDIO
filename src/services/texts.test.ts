@@ -31,7 +31,7 @@ const FAMILIES: [string, string[]][] = [
   ["fx_sev_", ["error", "warning", "info"]],
   ["fx_tot_", ["total_batch", "total_board"]],
   ["perm_", ["projects_read", "projects_write", "jobs_start", "jobs_cancel", "machines_manage", "policy_read"]],
-  ["wk_note_", ["job_waiting", "job_done", "job_failed"]],
+  ["wk_note_", ["job_waiting", "job_done", "job_failed", "node_certificate_changed"]],
   ["wk_feed_", ["connecting", "live", "reconnecting", "failed"]],
   ["wk_st_", ["queued", "paused"]],
   ["fab_tk_", ["measure", "check", "visual", "program"]],
