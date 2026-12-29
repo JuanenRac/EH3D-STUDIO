@@ -11,6 +11,7 @@ import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { WorkPage } from "../pages/WorkPage";
+import type { Api } from "../api";
 import type { Role } from "../types";
 import { Providers, fakeServer, makeApp, makeServices, refusal } from "./testkit";
 import type { Handler } from "./testkit";
@@ -45,7 +46,9 @@ async function settle(times = 6) {
 async function show(role: Role, routes: Record<string, Handler>) {
   const server = fakeServer(routes);
   root = createRoot(box!);
-  await act(async () => root!.render(<Providers app={makeApp(role)} services={makeServices(server.fetcher, role)}><WorkPage route="" /></Providers>));
+  const app = makeApp(role);
+  app.api = { totpStatus: async () => ({ enabled: false }) } as unknown as Api;
+  await act(async () => root!.render(<Providers app={app}services={makeServices(server.fetcher, role)}><WorkPage route="" /></Providers>));
   await settle();
   return { server, text: () => box!.textContent ?? "", $: (s: string) => box!.querySelector(s), $$: (s: string) => [...box!.querySelectorAll(s)] };
 }
@@ -68,7 +71,13 @@ async function type(el: Element | null, value: string) {
   });
 }
 
-const tab = (p: { $$: (s: string) => Element[] }, name: string) => p.$$("[role=tab]").find((t) => t.textContent === name);
+/** Types the password the server asks again for and confirms it. */
+async function confirmPerson(value = "the password") {
+  await type(box!.querySelector("input[data-proof=password]"), value);
+  await click(button("Confirm"));
+}
+
+const tab = (p:{ $$: (s: string) => Element[] }, name: string) => p.$$("[role=tab]").find((t) => t.textContent === name);
 
 const LIMITS = { max: 16, poll_s: 5, silence_s: 30, timeout_s: 3, kinds: ["feeder", "head"] };
 
@@ -184,7 +193,11 @@ describe("the tab of the nodes of the pick-and-place machines", () => {
     await click(button("Save"));
     expect(sim.log).toEqual(["remove feeder-1"]);
     await click(button("Sure?"));
+    // the server asks again for the person of the login: nothing is sent before the password
+    expect(sim.log).toEqual(["remove feeder-1"]);
+    await confirmPerson();
     expect(sim.log).toEqual(["remove feeder-1", "add feeder-2 token=given"]);
+    expect(p.server.calls.filter((c) => c.method === "POST")).toHaveLength(1);
     expect(p.text()).toContain("Feeders right");
     expect(p.text()).not.toContain("secret-for-the-test");
     expect(p.text()).not.toContain(TOKEN_MARK);
@@ -201,6 +214,22 @@ describe("the tab of the nodes of the pick-and-place machines", () => {
     await click(button("Sure?"));
     expect(sim.log).toEqual(["change feeder-1 token=kept"]);
     expect(p.text()).toContain("Feeders left");
+  });
+
+  it("sends the password of the login only when a node is moved", async () => {
+    const sim = simulator(start());
+    const p = await show("admin", sim.routes);
+    await click(tab(p, "Nodes"));
+    await click(p.$$("button").find((b) => b.textContent === "Edit"));
+    const fields = p.$$("input:not([type=checkbox]):not([type=password])") as HTMLInputElement[];
+    await type(fields[2], "192.168.0.62:80");
+    await click(button("Save"));
+    await click(button("Sure?"));
+    expect(sim.log).toEqual([]);
+    await confirmPerson();
+    const sent = p.server.calls.filter((c) => c.method === "PUT");
+    expect(sent).toHaveLength(1);
+    expect(sent[0].body).toMatchObject({ address: "192.168.0.62:80", account_password: "the password" });
   });
 
   it("says in the words of the server that the nodes are off, and shows the empty list", async () => {
@@ -227,6 +256,7 @@ describe("the tab of the nodes of the pick-and-place machines", () => {
     await type(fields[2], "192.168.0.60:80");
     await click(button("Save"));
     await click(button("Sure?"));
+    await confirmPerson();
     expect(sim.log).toEqual([]);
     expect(button("Save")).toBeTruthy();
     expect((p.$$("input:not([type=checkbox]):not([type=password])")[1] as HTMLInputElement).value).toBe("Same address");
