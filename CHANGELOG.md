@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.3.9] - Studio: head outputs card, new server settings and refusal texts
+
 - **The settings and refusals of the server are up to date (needs the server with them; tried only in the tests):** the copy of the settings contract has the 180 settings of the server, with the switch of the kerf and hatch in laser vector jobs (`laser_vector_shape`, off by default, set in `server.cfg`) and the four of the files of a Bambu Lab printer (`bambu_allow_files_read`, `bambu_files_max_mb`, `bambu_files_port`, `bambu_files_timeout_s`); the eight new refusals of the server have their sentence in the eight languages.
 
 ### Changed
