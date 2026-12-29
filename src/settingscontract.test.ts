@@ -84,7 +84,7 @@ describe("the copy of the contract kept in Studio", () => {
     expect(isContract(COPY)).toBe(true);
     expect(COPY.schema).toBe(CONTRACT_SCHEMA);
     expect(COPY.languages).toEqual([...CONTRACT_LANGS]);
-    expect(COPY.settings.length).toBe(175);
+    expect(COPY.settings.length).toBe(180);
     expect(COPY.groups.length).toBe(18);
     expect(new Set(COPY.settings.map((s) => s.key)).size).toBe(COPY.settings.length);
   });
@@ -126,14 +126,14 @@ describe("the copy of the contract kept in Studio", () => {
     for (const s of COPY.settings) expect(ids, s.key).toContain(s.group);
   });
 
-  it("marks 42 keys as written by the policy, 44 as written through the settings route (33 of them only to a stricter value) and the rest as set in server.cfg", () => {
+  it("marks 43 keys as written by the policy, 45 as written through the settings route (34 of them only to a stricter value) and the rest as set in server.cfg", () => {
     const policy = COPY.settings.filter((s) => s.write.via === "policy");
-    expect(policy.length).toBe(42);
+    expect(policy.length).toBe(43);
     const api = COPY.settings.filter((s) => s.write.via === "api");
-    expect(api).toHaveLength(44);
+    expect(api).toHaveLength(45);
     expect(api.filter((s) => s.write.mode !== "tighten_only").map((s) => s.key).sort()).toEqual(["bambu_read_min_interval_s", "events_ping_s", "health_disk_warn_pct", "health_temp_warn_c", "keep_jobs", "keep_tasks", "notifications_keep", "printer_poll_s", "support_bundle_log_lines", "tasks_enabled", "work_keep"]);
     for (const s of api) expect(writePath(s), s.key).toBe("/settings/values");
-    expect(COPY.settings.filter((s) => s.write.via === "file").length).toBe(COPY.settings.length - 86);
+    expect(COPY.settings.filter((s) => s.write.via === "file").length).toBe(COPY.settings.length - 88);
     // none of the keys written through the API is a secret
     for (const s of policy) expect(s.secret, s.key).toBe(false);
   });
@@ -272,11 +272,11 @@ describe("who may change a setting", () => {
     expect(canWrite({ role: "admin" }, make({ key: "a", write: { via: "policy", method: null, path: null } }))).toBe(false);
   });
 
-  it("is the administrator for the 86 keys the API writes in the real contract and nobody for the other keys", () => {
+  it("is the administrator for the 88 keys the API writes in the real contract and nobody for the other keys", () => {
     const writable = COPY.settings.filter((s) => canWrite({ role: "admin" }, s));
-    expect(writable.length).toBe(86);
-    // with the switch of the server off, only the 42 of the security page are left
-    expect(COPY.settings.filter((s) => canWrite({ role: "admin" }, s, { settings_write: false })).length).toBe(42);
+    expect(writable.length).toBe(88);
+    // with the switch of the server off, only the 43 of the security page are left
+    expect(COPY.settings.filter((s) => canWrite({ role: "admin" }, s, { settings_write: false })).length).toBe(43);
     expect(COPY.settings.filter((s) => canWrite({ role: "operator" }, s))).toEqual([]);
   });
 });
@@ -764,8 +764,8 @@ describe("the limits a client may only make stricter", () => {
   const tight = COPY.settings.filter((s) => s.write.mode === "tighten_only");
   const limit = make({ key: "max_body_mb", type: "integer", min: 1, max: 256, default: 8, apply: "restart", write: { via: "api", method: "PUT", path: "/api/v1/settings/values", mode: "tighten_only", stricter: "lower" } });
 
-  it("are the 33 of the contract, each one written through the settings route, lower being the stricter", () => {
-    expect(tight).toHaveLength(33);
+  it("are the 34 of the contract, each one written through the settings route, lower being the stricter", () => {
+    expect(tight).toHaveLength(34);
     for (const s of tight) {
       expect(s.write.via, s.key).toBe("api");
       expect(s.write.stricter, s.key).toBe("lower");
