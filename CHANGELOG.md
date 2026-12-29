@@ -12,6 +12,7 @@ All notable changes to this project are documented here.
 
 ### Added
 
+- **The paste dispenser, the generic actuators and the check of a head node** can be used from the tab Nodes, when the server has them on (`pnp_head_outputs_enabled`, off by default). Switching anything on asks for the person to see the head, two clicks and, when the server says so, the password; switching off and stopping take one click. Four new error sentences in eight languages. Seen only against a simulator, never on a real head.
 - **The warning that the certificate of a node changed** appears in the notifications with its own sentence in eight languages, and the refusals of a withdrawn or unknown revision of a project have theirs. Tried only in the tests.
 
 ### Fixed

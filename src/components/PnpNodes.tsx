@@ -11,6 +11,7 @@ import { useApp, usePolled } from "../context";
 import { useServices } from "../services/context";
 import { ApiError } from "../api";
 import { Badge, Card, DangerButton, Empty, Field, StartButton } from "./ui";
+import { HeadOutputsCard } from "./HeadOutputs";
 import {
   EMPTY_NODE_FORM,
   NodeSocket,
@@ -61,6 +62,7 @@ export function PnpNodesCard({ machines }: { machines: { id: string; name?: stri
   const [form, setForm] = useState<NodeForm | null>(null);
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [outputsOf, setOutputsOf] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const reloadRef = useRef(list.reload);
   reloadRef.current = list.reload;
@@ -222,6 +224,11 @@ export function PnpNodesCard({ machines }: { machines: { id: string; name?: stri
                         </td>
                         <td>
                           <div className="row-actions">
+                            {acts.includes("outputs") && (
+                              <button type="button" onClick={() => setOutputsOf(n.id)}>
+                                {t("ho_open")}
+                              </button>
+                            )}
                             {acts.includes("poll") && (
                               <button disabled={busy} onClick={() => void poll(n)}>
                                 {t("pnp_poll")}
@@ -250,6 +257,11 @@ export function PnpNodesCard({ machines }: { machines: { id: string; name?: stri
           </>
         )}
       </Card>
+      {nodes
+        .filter((n) => n.id === outputsOf && nodeActions(sv.allowed, n).includes("outputs"))
+        .map((n) => (
+          <HeadOutputsCard key={n.id} node={n} onClose={() => setOutputsOf(null)} onChecked={list.reload} />
+        ))}
       {admin && form && (
         <Card title={editing ? t("pnp_edit", { name: form.name || form.id }) : t("pnp_add")}>
           <div className="form-grid">
