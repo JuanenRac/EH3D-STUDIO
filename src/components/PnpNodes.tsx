@@ -12,6 +12,8 @@ import { useServices } from "../services/context";
 import { ApiError } from "../api";
 import { Badge, Card, DangerButton, Empty, Field, StartButton } from "./ui";
 import { HeadOutputsCard } from "./HeadOutputs";
+import { asksForPerson, useProofGate } from "./ProofGate";
+import type { AccountProof } from "../types";
 import {
   EMPTY_NODE_FORM,
   NodeSocket,
@@ -24,6 +26,7 @@ import {
   formProblems,
   healthText,
   healthTone,
+  movesNode,
   newBody,
   nodeActions,
   nodeFacts,
@@ -55,8 +58,9 @@ function useNodeEvents(onEvent: (e: { id: string; health: string; ready: boolean
 }
 
 export function PnpNodesCard({ machines }: { machines: { id: string; name?: string }[] }) {
-  const { t, err, say, refreshS } = useApp();
+  const { t, err, say, refreshS, session } = useApp();
   const sv = useServices();
+  const gate = useProofGate();
   const list = usePolled(() => sv.pnp.list(), refreshS);
   const [shown, setShown] = useState<PnpNode[] | null>(null);
   const [form, setForm] = useState<NodeForm | null>(null);
@@ -114,17 +118,31 @@ export function PnpNodesCard({ machines }: { machines: { id: string; name?: stri
   };
   const save = async () => {
     if (!form || problems.length > 0) return;
-    setBusy(true);
-    try {
-      if (editing) await sv.pnp.change(form.id, changeBody(form));
-      else await sv.pnp.add(newBody(form));
-      say(t("pnp_saved", { name: form.name.trim() }), "ok");
+    const sent = form;
+    const send = (proof?: AccountProof) => (editing ? sv.pnp.change(sent.id, changeBody(sent), proof) : sv.pnp.add(newBody(sent), proof));
+    const done = () => {
+      say(t("pnp_saved", { name: sent.name.trim() }), "ok");
       setForm(null);
       list.reload();
-    } catch (e) {
-      // a node that already exists, a full list or a node that does not fit stay in the form so that the person can correct them
+    };
+    // a node that already exists, a full list or a node that does not fit stay in the form so that the person can correct them
+    const failed = (e: unknown) => {
       if (e instanceof ApiError && (e.code === "pnp_node_exists" || e.code === "bad_pnp_node" || e.code === "pnp_nodes_full")) say(err(e), "error");
       else fail(e);
+    };
+    const ask = () => gate.ask({ what: `${t(editing ? "act_edit" : "pnp_add")}: ${sent.name.trim()}`, warning: "", send, done, failed });
+    if (!editing || movesNode(nodes.find((n) => n.id === sent.id), sent)) {
+      ask();
+      return;
+    }
+    setBusy(true);
+    try {
+      await send();
+      done();
+    } catch (e) {
+      // the node moved since the list was read: the server still asks who this is
+      if (asksForPerson(e) && !session.is_token) ask();
+      else failed(e);
     } finally {
       setBusy(false);
     }
@@ -141,6 +159,7 @@ export function PnpNodesCard({ machines }: { machines: { id: string; name?: stri
             <button onClick={list.reload}>{t("act_refresh")}</button>
             {admin && list.data && (
               <button
+                disabled={gate.open}
                 onClick={() => {
                   setEditing(false);
                   setForm({ ...EMPTY_NODE_FORM });
@@ -236,7 +255,7 @@ export function PnpNodesCard({ machines }: { machines: { id: string; name?: stri
                             )}
                             {acts.includes("edit") && (
                               <button
-                                disabled={busy}
+                                disabled={busy || gate.open}
                                 onClick={() => {
                                   setEditing(true);
                                   setForm(formOf(n));
@@ -264,6 +283,8 @@ export function PnpNodesCard({ machines }: { machines: { id: string; name?: stri
         ))}
       {admin && form && (
         <Card title={editing ? t("pnp_edit", { name: form.name || form.id }) : t("pnp_add")}>
+          {/* while the password is asked the form cannot change under the request that waits for it */}
+          <fieldset disabled={gate.open} style={{ border: 0, margin: 0, padding: 0 }}>
           <div className="form-grid">
             <Field label={t("pnp_kind")}>
               <select value={form.kind} disabled={editing} onChange={(e) => set({ kind: e.target.value === "head" ? "head" : "feeder" })}>
@@ -301,6 +322,7 @@ export function PnpNodesCard({ machines }: { machines: { id: string; name?: stri
               {t("pnp_enabled")}
             </label>
           </div>
+          </fieldset>
           {problems.length > 0 && form.name + form.address !== "" && (
             <ul className="error" role="alert">
               {problems.map((p) => (
@@ -308,12 +330,15 @@ export function PnpNodesCard({ machines }: { machines: { id: string; name?: stri
               ))}
             </ul>
           )}
-          <div className="form-actions">
-            <StartButton label={t("act_save")} disabled={busy || problems.length > 0} onConfirm={() => void save()} />
-            <button disabled={busy} onClick={() => setForm(null)}>
-              {t("act_cancel")}
-            </button>
-          </div>
+          {gate.question}
+          {!gate.open && (
+            <div className="form-actions">
+              <StartButton label={t("act_save")} disabled={busy || problems.length > 0} onConfirm={() => void save()} />
+              <button disabled={busy} onClick={() => setForm(null)}>
+                {t("act_cancel")}
+              </button>
+            </div>
+          )}
         </Card>
       )}
     </>

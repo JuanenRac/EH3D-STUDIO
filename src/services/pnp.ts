@@ -10,6 +10,8 @@
  */
 import { validAddress } from "../model";
 import type { TextKey } from "../i18n";
+import { accountMembers } from "../api";
+import type { AccountProof } from "../types";
 import type { ServiceHttp } from "./http";
 
 export type PnpKind = "feeder" | "head";
@@ -164,8 +166,10 @@ export class PnpClient {
 
   list = () => this.http.json<PnpList>("GET", "/pnp/nodes");
   get = (id: string) => this.http.json<PnpNode>("GET", `/pnp/nodes/${encodeURIComponent(id)}`);
-  add = (n: NewPnpNode) => this.http.json<PnpNode>("POST", "/pnp/nodes", { json: n });
-  change = (id: string, c: PnpNodeChange) => this.http.json<PnpNode>("PUT", `/pnp/nodes/${encodeURIComponent(id)}`, { json: c });
+  /** Registering asks for the person of the login again: the password (and code) goes with this one request and is kept nowhere. */
+  add = (n: NewPnpNode, proof?: AccountProof) => this.http.json<PnpNode>("POST", "/pnp/nodes", { json: { ...n, ...accountMembers(proof) } });
+  /** A new address, token or machine asks for the same; any other change does not. */
+  change = (id: string, c: PnpNodeChange, proof?: AccountProof) => this.http.json<PnpNode>("PUT", `/pnp/nodes/${encodeURIComponent(id)}`, { json: { ...c, ...accountMembers(proof) } });
   remove = (id: string) => this.http.json<unknown>("DELETE", `/pnp/nodes/${encodeURIComponent(id)}`);
   /** Asks the node now (an operator): the answer is the node as the server sees it. */
   poll = (id: string) => this.http.json<PnpNode>("POST", `/pnp/nodes/${encodeURIComponent(id)}/poll`, { json: {} });
@@ -277,6 +281,11 @@ export function newBody(f: NodeForm): NewPnpNode {
 /** The change of a node: a token left empty is sent as the mark, which the server reads as "keep it". */
 export function changeBody(f: NodeForm): PnpNodeChange {
   return { name: f.name.trim(), address: f.address.trim(), token: f.token === "" ? TOKEN_MARK : f.token, machine: f.machine, enabled: f.enabled };
+}
+
+/** Whether a change moves a node (another address, another machine or a new token): the server then asks for the password of the login. */
+export function movesNode(node: Pick<PnpNode, "address" | "machine"> | undefined, f: NodeForm): boolean {
+  return !node || f.address.trim() !== node.address || f.machine !== node.machine || f.token !== "";
 }
 
 // ---- the event of the websocket
