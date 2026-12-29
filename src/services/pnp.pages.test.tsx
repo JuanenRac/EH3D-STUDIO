@@ -233,6 +233,108 @@ describe("the tab of the nodes of the pick-and-place machines", () => {
   });
 });
 
+describe("the outputs of a head", () => {
+  /** A simulated head behind the server: it asks for the password once and keeps the orders it took. */
+  function head(serverOff = false) {
+    const sim = simulator([node("head-1", "head")]);
+    const orders: string[] = [];
+    let unlocked = false;
+    const locked = () => refusal(403, "motion_locked");
+    const off = () => refusal(501, "pnp_head_outputs_off");
+    Object.assign(sim.routes, {
+      "GET /pnp/nodes/head-1/outputs": () =>
+        serverOff
+          ? off()
+          : {
+              actuators: [
+                { id: 1, configured: true, mode: "pwm", percent: 0, timed_out: false },
+                { id: 2, configured: true, mode: "onoff", percent: 0, timed_out: false },
+                { id: 3, configured: false, mode: "onoff", percent: 0, timed_out: false },
+                { id: 4, configured: false, mode: "onoff", percent: 0, timed_out: false },
+              ],
+              dispenser: { configured: true, phase: "idle", busy: false, pulses: 0 },
+            },
+      "POST /pnp/nodes/head-1/actuator": (c) => {
+        const b = c.body as { actuator: number; percent: number };
+        if (b.percent > 0 && !unlocked) return locked();
+        orders.push(`actuator ${b.actuator} ${b.percent}`);
+        return { ok: true };
+      },
+      "POST /pnp/nodes/head-1/dispenser": (c) => {
+        const b = c.body as { action: string };
+        if (b.action !== "stop" && !unlocked) return locked();
+        orders.push(`dispenser ${b.action}`);
+        return { ok: true };
+      },
+      "POST /pnp/nodes/head-1/selftest": () => {
+        orders.push("selftest");
+        return { selftest: { ok: false, ran: true, why: "failed", lights_ok: true, lights_code: "none", checks: [{ n: 1, ok: false, code: "HEAD-T02", result: "valve_makes_no_vacuum" }] } };
+      },
+      "POST /auth/motion-unlock": () => {
+        unlocked = true;
+        return { required: true, unlocked: true, expires_in_s: 300, timeout_s: 300 };
+      },
+      "DELETE /auth/motion-unlock": () => ({ required: true, unlocked: false, expires_in_s: 0, timeout_s: 300 }),
+    } satisfies Record<string, Handler>);
+    return { sim, orders };
+  }
+
+  async function open(role: Role, sim: ReturnType<typeof head>["sim"]) {
+    const p = await show(role, sim.routes);
+    await click(tab(p, "Nodes"));
+    await click(button("Outputs"));
+    return p;
+  }
+
+  it("switches nothing on before the person says the head is in view, asks twice and then for the password, and never sends again by itself", async () => {
+    const h = head();
+    const p = await open("operator", h.sim);
+    expect(button("One pulse")?.disabled).toBe(true);
+    expect(button("Switch on")?.disabled).toBe(true);
+    expect(button("Run the check")?.disabled).toBe(true);
+    await click(p.$("input[name=head-seen]"));
+    await click(button("One pulse"));
+    expect(h.orders).toEqual([]);
+    await click(button("Sure?"));
+    expect(h.orders).toEqual([]);
+    await type(p.$("input[name=head-password]"), "right");
+    await click(button("Unlock movement"));
+    expect(h.orders).toEqual([]);
+    await click(button("One pulse"));
+    await click(button("Sure?"));
+    expect(h.orders).toEqual(["dispenser pulse"]);
+    await click(button("Run the check"));
+    await click(button("Sure?"));
+    expect(h.orders).toEqual(["dispenser pulse", "selftest"]);
+    expect(p.text()).toContain("HEAD-T02 valve_makes_no_vacuum");
+  });
+
+  it("switches off and stops with one touch and no password", async () => {
+    const h = head();
+    const p = await open("operator", h.sim);
+    await click(p.$("button[name=off-1]"));
+    await click(button("Stop dispenser"));
+    expect(h.orders).toEqual(["actuator 1 0", "dispenser stop"]);
+  });
+
+  it("says when the server has them switched off and still offers to switch off", async () => {
+    const h = head(true);
+    const p = await open("operator", h.sim);
+    expect(p.text()).toContain("pnp_head_outputs_enabled");
+    expect(button("Run the check")).toBeUndefined();
+    expect(button("Switch on")).toBeUndefined();
+    await click(button("Stop dispenser"));
+    expect(h.orders).toEqual(["dispenser stop"]);
+  });
+
+  it("offers nothing to a viewer", async () => {
+    const h = head();
+    const p = await show("viewer", h.sim.routes);
+    await click(tab(p, "Nodes"));
+    expect(button("Outputs")).toBeUndefined();
+  });
+});
+
 describe("the authorization of a job in the queue", () => {
   const HASH = "3b1f0000000000000000000000000000000000000000000000000000000000aa";
   const JOB = { id: "w-1", machine: "pnp-1", plugin: "pnp", name: "Board A", state: "queued", position: 1, owner: "ana", created: 1700000000, toolpath_sha256: HASH, authorization: null };

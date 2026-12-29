@@ -63,7 +63,49 @@ export interface PnpNode {
   link_lost_declared?: boolean;
   /** The server asks it every `pnp_node_poll_s`, which is that time or more. */
   poll_too_slow?: boolean;
+  /** The last check of a head that a person ordered; null or absent when none. */
+  last_selftest?: HeadSelftest | null;
 }
+
+/** One generic actuator of a head, as its node says it. */
+export interface HeadActuator {
+  id: number;
+  configured: boolean;
+  mode: "onoff" | "pwm";
+  percent: number;
+  timed_out: boolean;
+}
+
+export const DISPENSER_PHASES = ["idle", "pulsing", "retracting", "priming"] as const;
+
+/** The paste dispenser of a head, as its node says it. */
+export interface HeadDispenser {
+  configured: boolean;
+  phase: (typeof DISPENSER_PHASES)[number];
+  busy: boolean;
+  pulses: number;
+}
+
+export interface HeadOutputs {
+  actuators: HeadActuator[];
+  dispenser: HeadDispenser;
+}
+
+export type DispenserAction = "pulse" | "prime" | "stop";
+
+/** The result of the check of a head on itself. */
+export interface HeadSelftest {
+  ok: boolean;
+  ran: boolean;
+  why: string;
+  lights_ok: boolean;
+  lights_code: string;
+  checks: { n: number; ok: boolean; code: string; result: string }[];
+  at_unix?: number;
+}
+
+/** The server gives the node this long at the most to answer its check, and a little more for the way. */
+export const SELFTEST_LIMIT_MS = 100000;
 
 /** A warning of the list of the nodes; the only code today is `poll_too_slow`. */
 export interface PnpWarning {
@@ -127,6 +169,13 @@ export class PnpClient {
   remove = (id: string) => this.http.json<unknown>("DELETE", `/pnp/nodes/${encodeURIComponent(id)}`);
   /** Asks the node now (an operator): the answer is the node as the server sees it. */
   poll = (id: string) => this.http.json<PnpNode>("POST", `/pnp/nodes/${encodeURIComponent(id)}/poll`, { json: {} });
+  /** The actuators and the dispenser of a head, read now. */
+  outputs = (id: string) => this.http.json<HeadOutputs>("GET", `/pnp/nodes/${encodeURIComponent(id)}/outputs`);
+  /** 0 percent only switches off; anything above switches on and the server asks for more. */
+  actuator = (id: string, actuator: number, percent: number) => this.http.json<unknown>("POST", `/pnp/nodes/${encodeURIComponent(id)}/actuator`, { json: { actuator, percent } });
+  dispenser = (id: string, action: DispenserAction) => this.http.json<unknown>("POST", `/pnp/nodes/${encodeURIComponent(id)}/dispenser`, { json: { action } });
+  /** The check of the head on itself: it opens each valve. Only ever sent because a person asked for it. */
+  selftest = (id: string) => this.http.json<{ selftest: HeadSelftest }>("POST", `/pnp/nodes/${encodeURIComponent(id)}/selftest`, { json: {}, limitMs: SELFTEST_LIMIT_MS });
 }
 
 // ---- health
@@ -165,8 +214,12 @@ export function countReady(nodes: readonly Pick<PnpNode, "ready" | "enabled">[])
 // ---- who may do what
 
 /** Registering, changing and removing a node is for an administrator (`machines:manage`); asking a node now is for an operator (`jobs:prepare`). */
-export function nodeActions(allowed: (a: "machines.manage" | "jobs.prepare") => boolean, node: Pick<PnpNode, "enabled">): ("poll" | "edit" | "remove")[] {
-  const out: ("poll" | "edit" | "remove")[] = [];
+export function nodeActions(
+  allowed: (a: "machines.manage" | "jobs.prepare" | "jobs.start") => boolean,
+  node: Pick<PnpNode, "enabled"> & { kind?: PnpKind },
+): ("outputs" | "poll" | "edit" | "remove")[] {
+  const out: ("outputs" | "poll" | "edit" | "remove")[] = [];
+  if (node.kind === "head" && node.enabled && allowed("jobs.start")) out.push("outputs");
   if (allowed("jobs.prepare") && node.enabled) out.push("poll");
   if (allowed("machines.manage")) out.push("edit", "remove");
   return out;

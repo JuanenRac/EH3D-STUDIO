@@ -110,7 +110,15 @@ describe("the health of a node", () => {
 });
 
 describe("who may do what with the nodes", () => {
-  const allowedFor = (role: "viewer" | "operator" | "admin", scopes: string[] | null = null) => (a: "machines.manage" | "jobs.prepare") => can({ role, scopes }, a);
+  const allowedFor = (role: "viewer" | "operator" | "admin", scopes: string[] | null = null) => (a: "machines.manage" | "jobs.prepare" | "jobs.start") => can({ role, scopes }, a);
+
+  it("offers the outputs only of a head that is switched on, and only to who may start a machine", () => {
+    const head = node("h", { kind: "head" });
+    expect(nodeActions(allowedFor("viewer"), head)).toEqual([]);
+    expect(nodeActions(allowedFor("operator"), head)).toEqual(["outputs", "poll"]);
+    expect(nodeActions(allowedFor("operator", ["jobs:prepare"]), head)).toEqual(["poll"]);
+    expect(nodeActions(allowedFor("admin"), node("h", { kind: "head", enabled: false }))).toEqual(["edit", "remove"]);
+  });
 
   it("lets a viewer read, an operator ask a node now, and only an administrator register, change and remove", () => {
     expect(nodeActions(allowedFor("viewer"), node("a"))).toEqual([]);
