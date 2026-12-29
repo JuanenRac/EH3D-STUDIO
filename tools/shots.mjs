@@ -3,7 +3,6 @@
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
 // GPL-3.0-or-later - see LICENSE
 // =============================================================================
-#!/usr/bin/env node
 /**
  * EH3D-STUDIO - tools/shots.mjs
  * Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
@@ -35,7 +34,7 @@ const PAGES = ["overview", "fleet", "jobs", "job", "machine", "prepare", "machin
 const port = 9300 + Math.floor(Math.random() * 500);
 const profile = mkdtempSync(path.join(tmpdir(), "eh3d-studio-shots-"));
 mkdirSync(out, { recursive: true });
-const browser = spawn(edge, [`--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, "--headless=new", "--hide-scrollbars", "--window-size=1400,860", "about:blank"], { stdio: "ignore" });
+const browser = spawn(edge, [`--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, "--headless=new", "--hide-scrollbars", "--lang=en-US", "--window-size=1400,860", "about:blank"], { stdio: "ignore" });
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function targets() {

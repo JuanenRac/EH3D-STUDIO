@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- **Pictures of the README:** the pages of Studio taken again; the screenshot scripts start again, the demo data is made with a current server and the browser is asked for English.
+
 ## [0.4.0] - Studio: password when registering PnP nodes and the new settings
 
 - **Registering and moving a pick-and-place node asks for the password of the login** (needs a server that asks; tried only in the tests): registering a node, or changing its address, token or machine, asks for the password and, with the second step on, a code, and keeps neither; a change of the name or of the switch asks nothing.

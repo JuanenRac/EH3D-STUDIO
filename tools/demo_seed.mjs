@@ -3,7 +3,6 @@
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
 // GPL-3.0-or-later - see LICENSE
 // =============================================================================
-#!/usr/bin/env node
 /**
  * EH3D-STUDIO - tools/demo_seed.mjs
  * Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
@@ -51,9 +50,9 @@ const machines = [
 for (const [id, name, model, station] of machines) {
   await call("POST", "/machines", { id, name, model, station, connection: { kind: "demo" }, dcf: "", rcf: "", cfg: "" }, token);
 }
-await call("POST", "/users", { name: "ana", role: "operator", password: "demo-password-2" }, token);
-await call("POST", "/users", { name: "luis", role: "viewer", password: "demo-password-3" }, token);
-await call("POST", "/tokens", { name: "drillpro-bench", role: "operator" }, token);
+await call("POST", "/users", { name: "ana", role: "operator", password: "demo-password-2", account_password: "demo-password-1" }, token);
+await call("POST", "/users", { name: "luis", role: "viewer", password: "demo-password-3", account_password: "demo-password-1" }, token);
+await call("POST", "/tokens", { name: "drillpro-bench", role: "operator", account_password: "demo-password-1" }, token);
 
 // a board with three tools: rows of small pads, a connector with bigger holes and four mounting holes at the corners
 const board = (n) => {
@@ -78,6 +77,9 @@ const made = [];
 for (const [machine, name, n] of [["bench-1", "power-board", 400], ["bench-2", "sensor", 120], ["room-1", "frame", 60], ["bench-3", "led-strip", 80]]) {
   made.push(await call("POST", `/machines/${machine}/jobs`, job(name, n), token));
 }
-// the first one is started, so that the fleet and the list have a job in progress
-await call("POST", `/jobs/${made[0].id}/start`, {}, token);
+// the first one is started, so that the fleet and the list have a job in progress. Only a login made at a registered station starts a machine, so this
+// script registers itself as one and signs in there
+const station = await call("POST", "/auth/stations", { name: "demo-station", app: "studio" }, token);
+const there = await call("POST", "/auth/login", { name: "admin", password: "demo-password-1", app: "studio", station_key: station.key }, null);
+await call("POST", `/jobs/${made[0].id}/start`, {}, there.token);
 console.log(token);
