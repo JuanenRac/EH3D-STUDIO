@@ -5,8 +5,8 @@
 // =============================================================================
 /* The update of the firmware of the drill nodes through EH3D-SERVER (`/api/v1/node-updates`, its docs/NODE_UPDATE.md): register a node, check a signed image, confirm
  * that very image and send it. Studio never reaches a node by itself, never sends the confirmation by itself and keeps the key of a node nowhere. An answer that is not the
- * expected one is refused. A node reached over HTTPS has a certificate of its own, which a person confirms once by its fingerprint. The image is sent, and a certificate
- * confirmed, only with the password of the login typed again. GPL-3.0-or-later. */
+ * expected one is refused. A node reached over HTTPS has a certificate of its own, which a person confirms once by its fingerprint. A node is registered, an image sent and a
+ * certificate confirmed only with the password of the login typed again. GPL-3.0-or-later. */
 import { ApiError, accountMembers } from "../api";
 import type { AccountProof } from "../types";
 import type { ServiceHttp } from "./http";
@@ -109,8 +109,8 @@ export async function readNodeUpdates(http: ServiceHttp): Promise<NodeUpdates> {
 }
 
 /** Registers a node. The key is in this answer and in no other one. */
-export async function registerNode(http: ServiceHttp, node: NewUpdateNode): Promise<{ node: UpdateNode; key: string }> {
-  const body = obj(await http.json<unknown>("POST", "/node-updates", { json: node }));
+export async function registerNode(http: ServiceHttp, node: NewUpdateNode, proof?: AccountProof): Promise<{ node: UpdateNode; key: string }> {
+  const body = obj(await http.json<unknown>("POST", "/node-updates", { json: { ...node, ...accountMembers(proof) } }));
   const key = text(body.key);
   if (!key) return bad("no key");
   return { node: nodeOf(body.node), key };

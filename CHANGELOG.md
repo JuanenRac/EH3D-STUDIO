@@ -4,6 +4,14 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- **Registering a node to update asks for the password of the login** (and, with the second step on, a code), as the server now does; neither is kept.
+
+### Added
+
+- **The warning that the certificate of a node changed** appears in the notifications with its own sentence in eight languages, and the refusals of a withdrawn or unknown revision of a project have theirs. Tried only in the tests.
+
 ### Fixed
 
 - **The tests no longer fail on a loaded computer:** the tests of the updates page wait for what they check instead of a fixed time, and a test may take 60 seconds before it is taken as hung; what they check is the same.

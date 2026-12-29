@@ -183,9 +183,12 @@ describe("the registration of a node", () => {
     await fill("nu-name", " Drill one ");
     await fill("nu-address", "192.0.2.10:80");
     await fill("nu-machine", "cnc-1");
+    // the password of the login is asked again before a node is registered
+    expect(page.button("Register and make the key")!.disabled).toBe(true);
+    await typePassword();
     await page.click("Register and make the key");
     await page.click("Sure?");
-    expect(page.posts("/node-updates")[0].body).toEqual({ name: "Drill one", kind: "bungard", board: "s3-eth", address: "192.0.2.10:80", machine: "cnc-1", scheme: "http" });
+    expect(page.posts("/node-updates")[0].body).toEqual({ name: "Drill one", kind: "bungard", board: "s3-eth", address: "192.0.2.10:80", machine: "cnc-1", scheme: "http", account_password: "the password" });
     expect(box!.querySelector('[data-key="node"]')!.textContent).toBe(KEY);
     await page.click("I have pasted it: hide the key");
     expect(page.text()).not.toContain(KEY);
@@ -198,6 +201,7 @@ describe("the registration of a node", () => {
       await fill("nu-name", "x");
       await fill("nu-address", "192.0.2.11:80");
       await fill("nu-machine", "cnc-1");
+      await typePassword();
       await app.click("Register and make the key");
       await app.click("Sure?");
       expect(app.server.calls.some((c) => c.method === "POST")).toBe(true);
