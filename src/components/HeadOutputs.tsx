@@ -81,6 +81,20 @@ export function HeadOutputsCard({ node, onClose, onChecked }: { node: PnpNode; o
     }
   };
 
+  // switching off leaves whatever else is on its way, and does not free the buttons that order holds
+  const switchOff = async (order: () => Promise<unknown>) => {
+    try {
+      await order();
+      if (alive.current) say(t("ho_sent"), "ok");
+    } catch (e) {
+      if (!alive.current) return;
+      if (e instanceof ApiError && e.code === "motion_locked") setLocked(true);
+      say(err(e), "error");
+    } finally {
+      if (alive.current) void read();
+    }
+  };
+
   const unlock = async (e: FormEvent) => {
     e.preventDefault();
     if (password === "" || busy) return;
@@ -163,7 +177,7 @@ export function HeadOutputsCard({ node, onClose, onChecked }: { node: PnpNode; o
                     {a?.configured && (
                       <StartButton label={t("ho_on")} disabled={onBlocked || pct === null} onConfirm={() => void send(() => sv.pnp.actuator(node.id, id, a.mode === "pwm" ? (pct ?? 0) : 100))} />
                     )}
-                    <button type="button" name={`off-${id}`} disabled={busy} onClick={() => void send(() => sv.pnp.actuator(node.id, id, 0))}>
+                    <button type="button" name={`off-${id}`} onClick={() => void switchOff(() => sv.pnp.actuator(node.id, id, 0))}>
                       {t("ho_off")}
                     </button>
                   </div>
@@ -184,7 +198,7 @@ export function HeadOutputsCard({ node, onClose, onChecked }: { node: PnpNode; o
                     <StartButton label={t("ho_prime")} disabled={onBlocked} onConfirm={() => void send(() => sv.pnp.dispenser(node.id, "prime"))} />
                   </>
                 )}
-                <button type="button" name="dispenser-stop" onClick={() => void send(() => sv.pnp.dispenser(node.id, "stop"))}>
+                <button type="button" name="dispenser-stop" onClick={() => void switchOff(() => sv.pnp.dispenser(node.id, "stop"))}>
                   {t("ho_stop")}
                 </button>
               </div>

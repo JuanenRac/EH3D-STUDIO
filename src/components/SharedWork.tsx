@@ -332,7 +332,9 @@ export function TasksCard() {
     }
   };
   const act = async (task: TaskInfo, what: "cancel" | "remove") => {
-    setBusy(true);
+    // cancelling is never held back by another order, and does not free the buttons that order holds
+    const holds = what !== "cancel";
+    if (holds) setBusy(true);
     try {
       if (what === "cancel") await cancelTask(sv.http, task.id);
       else await removeTask(sv.http, task.id);
@@ -340,7 +342,7 @@ export function TasksCard() {
     } catch (e) {
       say(err(e), "error");
     } finally {
-      setBusy(false);
+      if (holds) setBusy(false);
     }
   };
   // the server says in a refusal that the tasks are off: the card says it once and offers nothing
@@ -392,7 +394,7 @@ export function TasksCard() {
                   <td>{k.owner}</td>
                   <td>{k.created === null ? "-" : whenText(k.created)}</td>
                   <td>
-                    {canRun && (active ? <DangerButton label={t("sw_task_cancel")} disabled={busy} onConfirm={() => void act(k, "cancel")} /> : <DangerButton label={t("act_delete")} disabled={busy} onConfirm={() => void act(k, "remove")} />)}
+                    {canRun && (active ? <DangerButton label={t("sw_task_cancel")} onConfirm={() => void act(k, "cancel")} /> : <DangerButton label={t("act_delete")} disabled={busy} onConfirm={() => void act(k, "remove")} />)}
                   </td>
                 </tr>
               );

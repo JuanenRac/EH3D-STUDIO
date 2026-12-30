@@ -54,17 +54,29 @@ export function stopRoute(plugin: string): string | null {
   return STOP_ROUTES[plugin] ?? null;
 }
 
+/** How the stop of one machine ended: only `stopped` and `simulated` say that it stands. */
+export type StopKind = "stopped" | "simulated" | "sent" | "unconfirmed" | "idle" | "lost";
+
 /**
- * What the answer of an emergency stop says of the controller of the machine: null when it says nothing (a plugin that does not tell, an older server) or when the stop got there;
- * otherwise the stop did NOT reach the controller (`controller.sent` is false), with the words of the server about why.
+ * Reads the answer of the stop of one machine (`POST /machines/{id}/stop` and `POST /work/machines/{id}/emergency-stop`). The server says how it ended in `outcome`, and nothing else is
+ * believed: not the HTTP status, and not the `stopped` of a server from before, which confirms nothing (`sent`). From such a server a laser (`controller.sent`) or a printer
+ * (`printer_reached`) may still say that the stop did not get there. An outcome this page does not know, or an answer that is not one of the server, is `lost`: the stop may not have
+ * arrived. `unconfirmed` is an order that left with nothing read back, and `idle` a server that had nothing to stop and sent nothing. `detail` is what the server said is wrong.
  */
-export function stopNotDelivered(answer: unknown): { detail: string } | null {
-  if (typeof answer !== "object" || answer === null) return null;
-  const controller = (answer as Record<string, unknown>).controller;
-  if (typeof controller !== "object" || controller === null) return null;
-  const c = controller as Record<string, unknown>;
-  if (c.sent !== false) return null;
-  return { detail: typeof c.detail === "string" ? c.detail.slice(0, 200) : "" };
+export function readStop(answer: unknown): { kind: StopKind; detail: string } {
+  if (typeof answer !== "object" || answer === null || Array.isArray(answer)) return { kind: "lost", detail: "" };
+  const a = answer as Record<string, unknown>;
+  const controller = typeof a.controller === "object" && a.controller !== null ? (a.controller as Record<string, unknown>) : null;
+  const said = [a.detail, a.why, controller?.detail].find((w): w is string => typeof w === "string" && w !== "");
+  const detail = said?.slice(0, 200) ?? "";
+  if (typeof a.outcome === "string") {
+    if (a.outcome === "stopped") return { kind: a.evidence === "simulator" ? "simulated" : "stopped", detail };
+    if (a.outcome === "asked") return { kind: "unconfirmed", detail };
+    if (a.outcome === "idle") return { kind: "idle", detail };
+    return { kind: "lost", detail };
+  }
+  if (controller?.sent === false || a.printer_reached === false || a.ok === false) return { kind: "lost", detail };
+  return { kind: "sent", detail };
 }
 
 /** The route that releases the latch of the plugin under `/work/machines/{id}/`, or null when the plugin does not latch. */

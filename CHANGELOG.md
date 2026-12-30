@@ -4,6 +4,11 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A stop is no longer called sent or done when it did not arrive:** after the stop of one machine Studio says what the server answers (stopped, stopped in the simulation only, sent and not confirmed, nothing to stop, or not delivered, in a box that stays), on the machines of the plugins, the list of jobs, the page of a job and the one-by-one fallback of the stop of all. With a server from before, it only says sent, or not delivered when that server says so. Tried only against doubles of the server.
+- **A stop stays available while another order is on its way:** the stop or cancel of a job or of a shared task, the stop of a Bambu print, switching off the outputs of a head and putting a heater to 0 are no longer disabled by another order in progress.
+
 ### Changed
 
 - **Pictures of the README:** the pages of Studio taken again; the screenshot scripts start again, the demo data is made with a current server and the browser is asked for English.

@@ -54,6 +54,18 @@ function BambuMachine({ machine, reload }: { machine: WorkMachineInfo; reload: (
     }
   };
 
+  // a stop, and a heater put to 0, leave whatever else is on its way, and do not free the buttons that order holds
+  const sendNow = async (order: () => Promise<unknown>) => {
+    try {
+      await order();
+      say(t("bb_sent"), "ok");
+    } catch (e) {
+      say(err(e), "error");
+    } finally {
+      reload();
+    }
+  };
+
   const forget = async () => {
     setBusy(true);
     try {
@@ -114,15 +126,15 @@ function BambuMachine({ machine, reload }: { machine: WorkMachineInfo; reload: (
           <DangerButton
             label={t("bb_heat")}
             deliberate
-            disabled={busy || targetC === null || (targetC !== 0 && time === null)}
-            onConfirm={() => void send(() => bambuTemperature(sv.http, machine.id, heater, targetC as number, time ?? 0))}
+            disabled={targetC === null || (targetC !== 0 && (busy || time === null))}
+            onConfirm={() => void (targetC === 0 ? sendNow : send)(() => bambuTemperature(sv.http, machine.id, heater, targetC as number, time ?? 0))}
           />
         </div>
       )}
       {shown.includes("print_control") && (
         <div className="row">
           <DangerButton label={t("bb_pause")} disabled={busy} onConfirm={() => void send(() => bambuPrint(sv.http, machine.id, "pause"))} />
-          <DangerButton label={t("bb_stop")} disabled={busy} onConfirm={() => void send(() => bambuPrint(sv.http, machine.id, "stop"))} />
+          <DangerButton label={t("bb_stop")} onConfirm={() => void sendNow(() => bambuPrint(sv.http, machine.id, "stop"))} />
         </div>
       )}
       {certificateRemembered(machine) && (

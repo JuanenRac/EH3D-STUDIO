@@ -11,7 +11,7 @@ import type { StopAllMachine, StopAllReport } from "../api";
 import { useApp } from "../context";
 import type { TextKey } from "../i18n";
 import { useServices } from "../services/context";
-import { stopNotDelivered } from "../services/safety";
+import { readStop, stopRoute } from "../services/safety";
 import { DangerButton } from "./ui";
 
 const WORDS: Record<string, TextKey> = { idle: "sa_idle", asked: "sa_asked", not_reached: "sa_not_reached", refused: "sa_refused", error: "sa_error", no_answer: "sa_no_answer" };
@@ -49,8 +49,9 @@ export function StopAll() {
       await Promise.all(machines.map((m) => stop(m).then((got) => (got ? undefined : void lost.push(m.name)), () => void lost.push(m.name))));
     };
     await Promise.all([
-      ask(api.fleet().then((f) => f.machines), (m) => api.stopMachine(m.id).then(() => true)),
-      ask(sv.work.machines(), (m) => sv.work.emergencyStop(m.id, m.plugin, m.job).then((answer) => stopNotDelivered(answer) === null)),
+      ask(api.fleet().then((f) => f.machines), (m) => api.stopMachine(m.id).then((answer) => readStop(answer).kind !== "lost")),
+      // with no route of its own and no job there is nothing to ask
+      ask(sv.work.machines(), (m) => (stopRoute(m.plugin) === null && !m.job ? Promise.resolve(true) : sv.work.emergencyStop(m.id, m.plugin, m.job).then((answer) => readStop(answer).kind !== "lost"))),
     ]);
     return { listed, lost };
   };

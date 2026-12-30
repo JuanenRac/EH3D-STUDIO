@@ -11,6 +11,7 @@ import { Badge, Card, DangerButton, Empty, Progress, StartButton } from "../comp
 import { StartJobButton } from "../components/StartJob";
 import { PlanDownload, PlanView } from "../components/PlanView";
 import { mayHaveArrived, stopErrorText } from "../i18n";
+import { useStopReports } from "../components/StopReports";
 import { took } from "../jobtools";
 import { canGoOn, duration, isActive, jobActions, jobKindKey, jobPercent, pauseKey, resumeLine, resumeRefusal, spindleFindingKey, warningEntries, warningLine } from "../model";
 import { ToolTable } from "./Prepare";
@@ -25,6 +26,7 @@ export function JobPage({ id }: { id: string }) {
   const { data: job, error, reload } = usePolled(() => api.job(id), refreshS || 3, [id]);
   // why the server did not go on with this job by itself; it stays on the page, a notice that fades is not enough for it
   const [refused, setRefused] = useState<{ id: string; reason: string } | null>(null);
+  const stops = useStopReports();
   const act = async (what: () => Promise<unknown>, after?: () => void, kind?: "order" | "stop") => {
     try {
       await what();
@@ -54,6 +56,7 @@ export function JobPage({ id }: { id: string }) {
   const tone = job.state === "failed" ? "bad" : job.state === "waiting_operator" ? "wait" : job.state === "done" ? "ok" : "run";
   return (
     <div className="stack">
+      {stops.boxes}
       <Card
         title={job.name}
         wide
@@ -104,7 +107,7 @@ export function JobPage({ id }: { id: string }) {
                 {t("act_go_on")}
               </button>
             )}
-            {a.cancel && <button onClick={() => void act(() => (isActive(job) ? api.stopMachine(job.machine) : api.cancelJob(job.id)), undefined, isActive(job) ? "stop" : undefined)}>{isActive(job) ? t("act_stop") : t("act_cancel")}</button>}
+            {a.cancel && <button onClick={() => void act(() => (isActive(job) ? api.stopMachine(job.machine).then((answer) => stops.report(job.machine, job.machine, answer)) : api.cancelJob(job.id)), undefined, isActive(job) ? "stop" : undefined)}>{isActive(job) ? t("act_stop") : t("act_cancel")}</button>}
             {a.remove && <DangerButton label={t("act_delete")} onConfirm={() => void act(() => api.deleteJob(job.id), () => (window.location.hash = "#/jobs"))} />}
           </>
         }

@@ -32,6 +32,7 @@ import { whenText } from "../services/format";
 import { problemOfDetail } from "../services/atc";
 import { ApiError } from "../api";
 import { stopErrorText } from "../i18n";
+import { useStopReports } from "../components/StopReports";
 import {
   NEEDS_CONFIRMATION,
   WORK_TONE,
@@ -54,7 +55,7 @@ import {
   withNotification,
 } from "../services/work";
 import type { JobAction } from "../services/work";
-import { INTERLOCK_TEXT, detailFacts, interlocks, isSimulatorOnly, needsManualStart, safetyActions, startsByItself, stopNotDelivered } from "../services/safety";
+import { INTERLOCK_TEXT, detailFacts, interlocks, isSimulatorOnly, needsManualStart, safetyActions, startsByItself } from "../services/safety";
 import { WORK_STATES } from "../services/types";
 import type { WorkJob, WorkJobSummary, WorkMachineInfo, WorkNotification, WorkState } from "../services/types";
 import type { TextKey } from "../i18n";
@@ -250,7 +251,9 @@ function QueueCard({ jobs, machines, reload }: { jobs: WorkJobSummary[] | null; 
   }, [sv, open, jobs]);
 
   const act = async (job: WorkJobSummary, a: JobAction) => {
-    setBusy(true);
+    // a stop is never held back by another order, and it does not free the buttons that order holds
+    const holds = a !== "cancel";
+    if (holds) setBusy(true);
     try {
       if (a === "start") await sv.work.start(job.id, job.toolpath_sha256 || undefined);
       else if (a === "authorize") {
@@ -268,7 +271,7 @@ function QueueCard({ jobs, machines, reload }: { jobs: WorkJobSummary[] | null; 
       say(err(e), "error");
       reload();
     } finally {
-      setBusy(false);
+      if (holds) setBusy(false);
     }
   };
 
@@ -393,7 +396,7 @@ function QueueCard({ jobs, machines, reload }: { jobs: WorkJobSummary[] | null; 
                         ) : a === "resume" ? (
                           <StartButton key={a} label={t("act_resume")} disabled={busy} onConfirm={() => void act(j, a)} />
                         ) : NEEDS_CONFIRMATION.includes(a) ? (
-                          <DangerButton key={a} label={a === "remove" ? t("act_delete") : t("act_stop")} disabled={busy} onConfirm={() => void act(j, a)} />
+                          <DangerButton key={a} label={a === "remove" ? t("act_delete") : t("act_stop")} disabled={a === "remove" && busy} onConfirm={() => void act(j, a)} />
                         ) : (
                           <button key={a} disabled={busy} onClick={() => void act(j, a)}>
                             {t("act_pause")}
@@ -524,8 +527,7 @@ function MachinesCard({ machines, plugins, reload }: { machines: WorkMachineInfo
   const [plugin, setPlugin] = useState("");
   const [settings, setSettings] = useState("");
   const [busy, setBusy] = useState(false);
-  /** The machines whose emergency stop did not reach their controller, with what to say of each. */
-  const [notReached, setNotReached] = useState<Record<string, string>>({});
+  const stops = useStopReports();
   const own = (plugins ?? []).filter((p) => p.manages_machines);
   const parsedSettings = parseSettings(settings);
   const ok = admin && validMachineId(id) && nm.trim() !== "" && (plugin || own[0]?.kind) && parsedSettings !== null;
@@ -557,16 +559,7 @@ function MachinesCard({ machines, plugins, reload }: { machines: WorkMachineInfo
   /** The emergency stop: at once, with no question, and the machine is asked again either way, because it may have latched. */
   const emergency = async (m: WorkMachineInfo) => {
     try {
-      const lost = stopNotDelivered(await sv.work.emergencyStop(m.id, m.plugin, m.job));
-      if (lost) {
-        // said in a box that stays until the person closes it: the machine may still be moving or firing
-        const message = `${t("estop_not_reached", { machine: m.name || m.id })}${lost.detail ? ` (${lost.detail})` : ""}`;
-        setNotReached((all) => ({ ...all, [m.id]: message }));
-        say(message, "error");
-      } else {
-        setNotReached((all) => Object.fromEntries(Object.entries(all).filter(([k]) => k !== m.id)));
-        say(t("wk_estop_done"), "ok");
-      }
+      stops.report(m.id, m.name || m.id, await sv.work.emergencyStop(m.id, m.plugin, m.job));
     } catch (e) {
       say(stopErrorText(lang, e), "error");
       err(e);
@@ -597,14 +590,7 @@ function MachinesCard({ machines, plugins, reload }: { machines: WorkMachineInfo
   return (
     <>
       <Card title={t("ov_machines")} actions={<button onClick={reload}>{t("act_refresh")}</button>}>
-        {Object.entries(notReached).map(([machine, message]) => (
-          <p key={machine} className="error" role="alert" data-estop-lost={machine}>
-            <strong>{message}</strong>{" "}
-            <button type="button" onClick={() => setNotReached((all) => Object.fromEntries(Object.entries(all).filter(([k]) => k !== machine)))}>
-              {t("estop_seen")}
-            </button>
-          </p>
-        ))}
+        {stops.boxes}
         {machines === null ? (
           <p className="muted">{t("svc_loading")}</p>
         ) : machines.length === 0 ? (

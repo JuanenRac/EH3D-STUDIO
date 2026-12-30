@@ -290,13 +290,14 @@ export class Api {
   ticket = () => this.request<{ ticket: string; expires_s: number }>("POST", "/tickets", {});
   /** The address of the camera picture of the node: a picture cannot carry a header, so the address carries a ticket. */
   headStreamUrl = (machine: string, ticket: string) => `${BASE}/machines/${encodeURIComponent(machine)}/head/stream?ticket=${encodeURIComponent(ticket)}`;
-  /** The stop button: ends the job that is active on the machine at once, whichever it is (the server reaches the machine without waiting for the line it is sending). */
-  stopMachine = async (machine: string): Promise<{ ok: boolean; stopped: boolean; job: string | null }> => {
-    const send = () => this.request<{ ok: boolean; stopped: boolean; job: string | null }>("POST", `/machines/${encodeURIComponent(machine)}/stop`, {});
+  /** The stop button: ends the job that is active on the machine at once, whichever it is (the server reaches the machine without waiting for the line it is sending). How it ended
+   *  is read from the answer (`readStop`). */
+  stopMachine = async (machine: string): Promise<unknown> => {
+    const send = () => this.request<unknown>("POST", `/machines/${encodeURIComponent(machine)}/stop`, {});
     try {
       return await send();
     } catch (e) {
-      // The stop is idempotent in the server (with no job to end it answers stopped: false), so a stop that got no answer or never reached the server is sent once more.
+      // The stop is idempotent in the server (with no job to end it sends nothing), so a stop that got no answer or never reached the server is sent once more.
       if (e instanceof ApiError && e.status === 0 && (e.code === "timeout" || e.code === "unreachable")) return send();
       // A stop refused because the login had ended is kept in memory only, for a short time, and sent again after the next login.
       if (e instanceof ApiError && e.status === 401) this.refusedStop = { machine, at: Date.now() };
