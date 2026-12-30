@@ -42,8 +42,8 @@ export class WorkClient {
   /**
    * The emergency stop of a machine, at once and with no question: the route of its plugin when it has one (`cnc` and `printer3d`: heaters off, motors released, machine latched;
    * `laser`: the job ends, a real controller gets the feed hold and the soft reset, and the machine latches), else the cancel of the job that runs on it. A server from before the
-   * laser had that route (404 or 501) is asked to cancel the job instead. With neither a route nor a job it asks for nothing and answers null. The answer of a laser says whether
-   * the stop reached its controller (`stopNotDelivered`).
+   * laser had that route (404 or 501) is asked to cancel the job instead. With neither a route nor a job it asks for nothing and answers null. How the stop ended is read from the
+   * answer (`readStop`).
    */
   emergencyStop = async (machine: string, plugin: string, job?: string | null): Promise<unknown> => {
     const route = stopRoute(plugin);

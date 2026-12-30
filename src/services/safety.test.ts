@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { ROWS } from "../texts";
 import { editableKind, policyRows } from "./authsvc";
 import { ServiceHttp } from "./http";
-import { INTERLOCK_TEXT, PERSISTENCE_NOTES, SWITCH_NOTES, detailFacts, interlocks, isSimulatorOnly, needsManualStart, releaseRoute, safetyActions, startsByItself, stopNotDelivered, stopRoute } from "./safety";
+import { INTERLOCK_TEXT, PERSISTENCE_NOTES, SWITCH_NOTES, detailFacts, interlocks, isSimulatorOnly, needsManualStart, releaseRoute, safetyActions, startsByItself, readStop, stopRoute } from "./safety";
 import { fakeServer } from "./testkit";
 import { WorkClient } from "./work";
 import type { Who } from "./permissions";
@@ -180,10 +180,23 @@ describe("the emergency stop and the release through the client", () => {
     expect(s.calls.map((c) => c.path)).toEqual(["/work/jobs/j1/cancel"]);
   });
 
-  it("says that a stop did not reach the controller only when the server says so", () => {
-    expect(stopNotDelivered({ controller: { sent: false, detail: "connection refused" } })).toEqual({ detail: "connection refused" });
-    expect(stopNotDelivered({ controller: { sent: false } })).toEqual({ detail: "" });
-    for (const fine of [{ controller: { sent: true, detail: "" } }, { ok: true }, { controller: null }, null, undefined, "x"]) expect(stopNotDelivered(fine)).toBeNull();
+  it("believes only the outcome of the server, and reads an outcome it does not know as a stop that may not have arrived", () => {
+    const of = (outcome: string, evidence = "none") => readStop({ ok: false, stopped: false, outcome, evidence, detail: "" }).kind;
+    expect(of("stopped", "controller")).toBe("stopped");
+    expect(of("stopped", "printer")).toBe("stopped");
+    expect(of("stopped", "simulator")).toBe("simulated");
+    expect(of("asked")).toBe("unconfirmed");
+    expect(of("idle")).toBe("idle");
+    for (const o of ["not_reached", "error", "no_answer", "refused", "something_new"]) expect(of(o), o).toBe("lost");
+    // the controller of a laser that is only simulated does not undo what the server says
+    expect(readStop({ outcome: "stopped", evidence: "simulator", controller: { sent: false } }).kind).toBe("simulated");
+  });
+
+  it("says sent, never stopped, for a server from before, and lost when such a server says so", () => {
+    for (const taken of [{ ok: true, stopped: true }, { ok: true, stopped: false }, { controller: { sent: true, detail: "" } }, { controller: null }, {}]) expect(readStop(taken).kind).toBe("sent");
+    expect(readStop({ controller: { sent: false, detail: "connection refused" } })).toEqual({ kind: "lost", detail: "connection refused" });
+    expect(readStop({ stopped: true, latched: true, printer_reached: false, why: "no route" })).toEqual({ kind: "lost", detail: "no route" });
+    for (const unread of [null, undefined, "x", []]) expect(readStop(unread).kind).toBe("lost");
   });
 
   it("release the latch by the route of the plugin, escape a machine name and ask for nothing when the plugin does not latch", async () => {

@@ -12,7 +12,7 @@ import { Api, ApiError } from "./api";
 import { errorText } from "./i18n";
 import { AuthClient } from "./services/authsvc";
 import { ServiceHttp } from "./services/http";
-import { SWITCH_NOTES, interlocks, isSimulatorOnly, releaseRoute, safetyActions, stopNotDelivered, stopRoute } from "./services/safety";
+import { SWITCH_NOTES, interlocks, isSimulatorOnly, releaseRoute, safetyActions, readStop, stopRoute } from "./services/safety";
 import { WorkClient } from "./services/work";
 import { SIM_PASSWORD, SIM_POLICY_KEYS, SimServer } from "./simserver";
 import { ROWS } from "./texts";
@@ -75,7 +75,7 @@ describe("the machines of the plugins in the simulated server", () => {
     const { server, work } = await signedIn();
     expect(safetyActions(operator, "laser", (await work.machines())[0].detail, null)).toEqual(["emergency_stop"]);
     const answer = await work.emergencyStop("laser-1", "laser", null);
-    expect(stopNotDelivered(answer)?.detail).toContain("no link to a controller");
+    expect(readStop(answer)).toMatchObject({ kind: "lost", detail: expect.stringContaining("no link to a controller") });
     expect(interlocks((await work.machines())[0].detail)).toEqual(["estop_latched"]);
     expect(server.requests.filter((r) => r.method === "POST" && r.path.startsWith("/work/")).map((r) => r.path)).toEqual(["/work/machines/laser-1/emergency-stop"]);
   });

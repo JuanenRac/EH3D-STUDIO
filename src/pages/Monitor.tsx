@@ -9,6 +9,7 @@ import { useApp, usePolled } from "../context";
 import { Badge, Card, DangerButton, Empty, Progress, StartButton } from "../components/ui";
 import { StartJobButton } from "../components/StartJob";
 import { mayHaveArrived, stopErrorText } from "../i18n";
+import { useStopReports } from "../components/StopReports";
 import { atLeast, countJobs, duration, groupFleet, isActive, jobActions, jobKindKey, jobPercent, pauseKey } from "../model";
 import { JOB_ORDERS, finishedIds, jobsCsv, matchesQuery, sortJobs, totals, waitingJobs } from "../jobtools";
 import type { JobOrder } from "../jobtools";
@@ -189,6 +190,7 @@ export function JobsPage() {
   const [query, setQuery] = useState("");
   const [order, setOrder] = useState<JobOrder>("newest");
   const machines = usePolled(() => api.machines(), 0);
+  const stops = useStopReports();
   const { data, error, reload } = usePolled(() => api.jobs({ machine, state }), refreshS, [machine, state]);
   const act = async (what: () => Promise<unknown>, kind?: "order" | "stop") => {
     try {
@@ -322,7 +324,7 @@ export function JobsPage() {
                     {a.confirm && <StartButton key={`confirm ${j.pause?.question ?? ""}`} label={t("act_confirm")} disabled={old} onConfirm={() => void act(() => api.confirmJob(j.id, j.pause?.question), "order")} />}
                     {a.pause && <button onClick={() => void act(() => api.pauseJob(j.id))}>{t("act_pause")}</button>}
                     {a.resume && <StartButton key={`resume ${j.pause?.question ?? ""}`} label={t("act_resume")} disabled={old} onConfirm={() => void act(() => api.resumeJob(j.id, j.pause?.question), "order")} />}
-                    {a.cancel && <button onClick={() => void act(() => (isActive(j) ? api.stopMachine(j.machine) : api.cancelJob(j.id)), isActive(j) ? "stop" : undefined)}>{isActive(j) ? t("act_stop") : t("act_cancel")}</button>}
+                    {a.cancel && <button onClick={() => void act(() => (isActive(j) ? api.stopMachine(j.machine).then((answer) => stops.report(j.machine, j.machine, answer)) : api.cancelJob(j.id)), isActive(j) ? "stop" : undefined)}>{isActive(j) ? t("act_stop") : t("act_cancel")}</button>}
                     {a.remove && (
                       <button className="danger" onClick={() => void act(() => api.deleteJob(j.id))}>
                         {t("act_delete")}

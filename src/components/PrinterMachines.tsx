@@ -77,6 +77,18 @@ function HeaterTable({ machine }: { machine: string }) {
     }
   };
 
+  // a heater put to 0 leaves whatever else is on its way, and does not free the buttons that order holds
+  const switchOff = async (heater: HeaterName) => {
+    try {
+      await setHeater(sv.http, machine, heater, 0);
+      say(t("pm_target_set"), "ok");
+    } catch (e) {
+      say(err(e), "error");
+    } finally {
+      heaters.reload();
+    }
+  };
+
   if (heaters.data === null) {
     return heaters.error != null ? (
       <p className="error" role="alert">
@@ -137,8 +149,8 @@ function HeaterTable({ machine }: { machine: string }) {
           <Field label={t("bb_target", { max: chosen.limit === null ? "-" : String(chosen.limit) })}>
             <input inputMode="decimal" value={typed} aria-invalid={typed !== "" && target === null} onChange={(e) => setTyped(e.target.value)} />
           </Field>
-          <DangerButton deliberate label={t("pm_set_target")} disabled={busy || target === null} onConfirm={() => void send(chosen.name, target as number)} />
-          <button type="button" disabled={busy || !chosen.target} onClick={() => void send(chosen.name, 0)}>
+          <DangerButton deliberate label={t("pm_set_target")} disabled={target === null || (busy && target !== 0)} onConfirm={() => void (target === 0 ? switchOff(chosen.name) : send(chosen.name, target as number))} />
+          <button type="button" disabled={!busy && !chosen.target} onClick={() => void switchOff(chosen.name)}>
             {t("pm_heater_off")}
           </button>
         </div>
