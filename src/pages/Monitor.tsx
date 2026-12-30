@@ -242,6 +242,7 @@ export function JobsPage() {
         </>
       }
     >
+      {stops.boxes}
       <div className="filters">
         <label>
           {t("jobs_search")}

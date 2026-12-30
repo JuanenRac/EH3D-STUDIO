@@ -221,8 +221,8 @@ describe("a stop or a switch off while another order is on its way", () => {
     });
     await click(button("Set the target"));
     await click(button("Sure?"));
-    expect(button("Heater off")!.disabled).toBe(false);
-    await click(button("Heater off"));
+    expect(button("Switch the heater off")!.disabled).toBe(false);
+    await click(button("Switch the heater off"));
     expect(puts).toBe(2);
   });
 

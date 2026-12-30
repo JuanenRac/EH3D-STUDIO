@@ -56,6 +56,7 @@ export function JobPage({ id }: { id: string }) {
   const tone = job.state === "failed" ? "bad" : job.state === "waiting_operator" ? "wait" : job.state === "done" ? "ok" : "run";
   return (
     <div className="stack">
+      {stops.boxes}
       <Card
         title={job.name}
         wide
