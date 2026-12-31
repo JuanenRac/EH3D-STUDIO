@@ -6,6 +6,10 @@ All notable changes to this project are documented here.
 
 ### Added
 
+- **The revisions of a project of the server can be withdrawn and restored** (needs a server with them; tried only against doubles): in the Sharing tab each project has **Revisions**; its owner or an administrator withdraws or restores one after asking twice. Withdrawn revisions are left out until asked for. No file is deleted.
+- **The records of boards and of laser material tests** (needs a server with them; tried only against doubles): the Nodes tab lists the processes of pick-and-place boards with their phases and lets an operator delete one; the Laser tab lists the results of material tests, filtered by material, and lets an operator save or delete one. Nothing moves a machine or changes a limit. On an older server the cards are not shown.
+- **The files of a Bambu Lab printer can be listed and downloaded** (needs a server with them and its switches on; tried only against doubles, never against a printer): for a machine whose source is the network, an operator asks for the list and downloads a file. Nothing is uploaded, deleted or printed.
+- **A test fails when a text of the interface is used by nothing;** the six texts that nothing used are gone.
 - **"Nozzles parked" for a head with motors (needs a server that has it; tried only against doubles of the server):** while a head node says its nozzles are not confirmed parked, the tab Nodes offers the button to an operator. It asks to look at the head, needs a tick and two clicks and, on a locked login, the password, which is not kept; the confirmation is never sent by itself. Texts in eight languages.
 
 ### Fixed

@@ -26,6 +26,7 @@ import { readSchedules } from "../services/schedules";
 import { ArtifactsCard, SharedProjectsCard, TasksCard } from "../components/SharedWork";
 import { FarmCard, SliceCard } from "../components/SliceFarm";
 import { PnpFeedersCard } from "../components/PnpFeeders";
+import { MaterialTestsCard, PnpProcessesCard } from "../components/Records";
 import { EMPTY_FEED, affects, eventLine, feedReducer, matchesFeed } from "../services/events";
 import type { FeedEvent } from "../services/events";
 import { whenText } from "../services/format";
@@ -190,10 +191,12 @@ export function WorkPage({ route }: { route: string }) {
               />
             ),
         )}
+        {tab === "laser" && <MaterialTestsCard />}
         {tab === "nodes" && (
           <>
             <PnpNodesCard machines={(machines.data ?? []).filter((m) => m.plugin === "pnp")} />
             <PnpFeedersCard machines={machines.data ?? []} />
+            <PnpProcessesCard />
             <NodeVersionsCard />
             <NodeUpdateCard />
           </>
