@@ -10,6 +10,7 @@ import type { ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { ApiError } from "./api";
 import type { Api } from "./api";
 import { BambuOrdersCard } from "./components/BambuOrders";
 import { PrinterMachinesCard } from "./components/PrinterMachines";
@@ -173,6 +174,17 @@ describe("the stop of the machine of a job", () => {
 
   it("says on the page of the job that the stop did not arrive", async () => {
     await show(<JobPage id="j1" />, {}, jobsApi);
+    await click(button("Stop"));
+    expect(box!.querySelector("[data-estop-lost=m1]")?.textContent).toContain("STOP NOT DELIVERED");
+  });
+
+  it("keeps a box on the list and on the page of the job when the answer of the stop is not of the server", async () => {
+    const unread = { ...jobsApi, stopMachine: async () => Promise.reject(new ApiError(200, "bad_response", "")) };
+    await show(<JobsPage />, {}, unread);
+    await click(button("Stop"));
+    expect(box!.querySelector("[data-estop-lost=m1]")?.textContent).toContain("STOP NOT DELIVERED");
+    await act(async () => root!.unmount());
+    await show(<JobPage id="j1" />, {}, unread);
     await click(button("Stop"));
     expect(box!.querySelector("[data-estop-lost=m1]")?.textContent).toContain("STOP NOT DELIVERED");
   });

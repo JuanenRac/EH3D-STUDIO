@@ -226,7 +226,8 @@ export class ServiceHttp {
     try {
       return JSON.parse(new TextDecoder().decode(r.body)) as T;
     } catch {
-      return null as T;
+      // a proxy or a sign-in page answering with success is not the server: nothing was done
+      throw new ApiError(r.status, "bad_response", "");
     }
   }
 }

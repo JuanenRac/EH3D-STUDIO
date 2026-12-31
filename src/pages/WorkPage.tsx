@@ -33,7 +33,7 @@ import { whenText } from "../services/format";
 import { problemOfDetail } from "../services/atc";
 import { ApiError } from "../api";
 import { stopErrorText } from "../i18n";
-import { useStopReports } from "../components/StopReports";
+import { unreadStop, useStopReports } from "../components/StopReports";
 import {
   NEEDS_CONFIRMATION,
   WORK_TONE,
@@ -108,7 +108,10 @@ export function WorkPage({ route }: { route: string }) {
     onResync: () => {
       feedDispatch({ type: "resync" });
       reloadRef.current();
+      // the notifications are only asked for when the page opens: what was missed is asked for here
+      sv.work.notifications().then(setNotes, () => undefined);
     },
+    onRestart: () => feedDispatch({ type: "clear" }),
   });
   useEffect(
     () => () => {
@@ -562,7 +565,7 @@ function MachinesCard({ machines, plugins, reload }: { machines: WorkMachineInfo
   /** The emergency stop: at once, with no question, and the machine is asked again either way, because it may have latched. */
   const emergency = async (m: WorkMachineInfo) => {
     try {
-      stops.report(m.id, m.name || m.id, await sv.work.emergencyStop(m.id, m.plugin, m.job));
+      stops.report(m.id, m.name || m.id, await sv.work.emergencyStop(m.id, m.plugin, m.job).catch(unreadStop));
     } catch (e) {
       say(stopErrorText(lang, e), "error");
       err(e);

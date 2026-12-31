@@ -114,7 +114,7 @@ export function ServicesProvider({ children }: { children: ReactNode }) {
 }
 
 /** Follows the stream while the page is shown: the handlers get the events as they come; the status says whether it is live, mending itself or has given up. */
-export function useFeed(handlers: { onEvent?: (e: FeedEvent) => void; onResync?: () => void; onHello?: (h: FeedHello) => void }): { status: FeedStatus; attempt: number; retry: () => void } {
+export function useFeed(handlers: { onEvent?: (e: FeedEvent) => void; onResync?: () => void; onRestart?: () => void; onHello?: (h: FeedHello) => void }): { status: FeedStatus; attempt: number; retry: () => void } {
   const { feed, acquireFeed } = useServices();
   const [now, setNow] = useState<{ status: FeedStatus; attempt: number }>({ status: "idle", attempt: 0 });
   const latest = useRef(handlers);
@@ -124,6 +124,7 @@ export function useFeed(handlers: { onEvent?: (e: FeedEvent) => void; onResync?:
       onStatus: (status, attempt) => setNow({ status, attempt }),
       onEvent: (e) => latest.current.onEvent?.(e),
       onResync: () => latest.current.onResync?.(),
+      onRestart: () => latest.current.onRestart?.(),
       onHello: (h) => latest.current.onHello?.(h),
     };
     const off = feed.subscribe(listener);

@@ -153,7 +153,8 @@ export class Api {
       try {
         data = JSON.parse(text);
       } catch {
-        data = null;
+        // a proxy or a sign-in page answering with success is not the server: nothing was done
+        if (response.ok) throw new ApiError(response.status, "bad_response", "");
       }
     }
     if (!response.ok) {

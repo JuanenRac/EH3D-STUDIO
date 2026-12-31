@@ -76,6 +76,8 @@ export interface FeedListener {
   onHello?: (hello: FeedHello) => void;
   /** The server could not keep the events the page missed: ask for the state again. */
   onResync?: () => void;
+  /** The server numbers its events from the beginning again (it was restarted): the events kept are of another count. */
+  onRestart?: () => void;
 }
 
 /** The wait before the try number `attempt` (0 the first): 1 s, 2 s, 4 s... up to 30 s. */
@@ -195,7 +197,12 @@ export class EventFeed {
         this.attempt = 0;
         this.set("live");
         for (const l of this.listeners) l.onHello?.(hello);
-        if (hello.resync) for (const l of this.listeners) l.onResync?.();
+        const restarted = typeof hello.last_id === "number" && this.lastId !== null && hello.last_id < this.lastId;
+        if (restarted) {
+          this.lastId = hello.last_id;
+          for (const l of this.listeners) l.onRestart?.();
+        }
+        if (hello.resync || restarted) for (const l of this.listeners) l.onResync?.();
         if (typeof hello.last_id === "number" && this.lastId === null) this.lastId = hello.last_id;
       } catch {
         this.set("live");

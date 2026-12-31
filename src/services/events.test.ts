@@ -141,6 +141,22 @@ describe("the feed", () => {
     expect(h.resyncs).toHaveLength(2);
   });
 
+  it("starts over when the server numbers its events from the beginning again", async () => {
+    const h = harness();
+    let restarts = 0;
+    h.feed.subscribe({ onRestart: () => restarts++ });
+    h.feed.start();
+    await h.settle();
+    FakeSource.all[0].emit("hello", { last_id: 500, resumed: false, resync: false, clients: 1 });
+    FakeSource.all[0].onerror?.(new Event("error"));
+    await h.fire();
+    expect(FakeSource.all[1].url).toContain("last_event_id=500");
+    FakeSource.all[1].emit("hello", { last_id: 3, resumed: false, resync: false, clients: 1 });
+    expect(h.feed.state.lastId).toBe(3);
+    expect(h.resyncs).toHaveLength(1);
+    expect(restarts).toBe(1);
+  });
+
   it("fails and waits when the ticket cannot be had, or the browser has no EventSource", async () => {
     const waits: number[] = [];
     const feed = new EventFeed({
