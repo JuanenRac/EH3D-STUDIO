@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.4.1] - Parked nozzles, revisions, board processes and material tests
+
 ### Added
 
 - **The revisions of a project of the server can be withdrawn and restored** (needs a server with them; tried only against doubles): in the Sharing tab each project has **Revisions**; its owner or an administrator withdraws or restores one after asking twice. Withdrawn revisions are left out until asked for. No file is deleted.
