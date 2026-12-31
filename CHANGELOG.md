@@ -12,6 +12,7 @@ All notable changes to this project are documented here.
 
 ### Changed
 
+- **Another development dependency with a known flaw is updated:** `js-yaml` goes to 4.3.3 in the lock file (a high-severity advisory fixed in 4.3.3). It is used only by the lint step, never in the published pages.
 - **A development dependency with a known flaw is updated:** `minimatch` goes to 11.0.31 in the lock file (a moderate-severity advisory fixed in 11.0.25). It is used only to build and test, never in the published pages.
 - **Pictures of the README:** the pages of Studio taken again; the screenshot scripts start again, the demo data is made with a current server and the browser is asked for English.
 
