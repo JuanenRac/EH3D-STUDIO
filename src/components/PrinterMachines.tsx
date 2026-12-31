@@ -77,7 +77,8 @@ function HeaterTable({ machine }: { machine: string }) {
     }
   };
 
-  // a heater put to 0 leaves whatever else is on its way, and does not free the buttons that order holds
+  // a heater put to 0 leaves whatever else is on its way, and does not free the buttons that order holds. It is a stop: the server takes it also with the orders to
+  // printers switched off and on a latched machine, so its button is never off
   const switchOff = async (heater: HeaterName) => {
     try {
       await setHeater(sv.http, machine, heater, 0);
@@ -150,7 +151,7 @@ function HeaterTable({ machine }: { machine: string }) {
             <input inputMode="decimal" value={typed} aria-invalid={typed !== "" && target === null} onChange={(e) => setTyped(e.target.value)} />
           </Field>
           <DangerButton deliberate label={t("pm_set_target")} disabled={target === null || (busy && target !== 0)} onConfirm={() => void (target === 0 ? switchOff(chosen.name) : send(chosen.name, target as number))} />
-          <button type="button" disabled={!busy && !chosen.target} onClick={() => void switchOff(chosen.name)}>
+          <button type="button" onClick={() => void switchOff(chosen.name)}>
             {t("pm_heater_off")}
           </button>
         </div>

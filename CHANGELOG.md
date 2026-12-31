@@ -12,6 +12,8 @@ All notable changes to this project are documented here.
 ### Added
 
 - **The switch of the orders to Klipper and OctoPrint printers** (needs a server with it; not tried against a server or a printer): the page of the settings of the server draws `printer3d_lan_enabled` from the new copy of the contract, and the refusal `printer_lan_off` is told in the eight languages.
+- **The notice that a server switched off heaters left hot with no job** (needs a server with it; tried only against doubles) has its own sentence in eight languages, one for when the printer took the order and one for when it did not.
+- **The button that switches a heater of a printer off is never greyed out:** the server takes it also with the orders to printers switched off and on a held machine, and it is offered also when the target of the heater is not known.
 
 ## [0.4.1] - Parked nozzles, revisions, board processes and material tests
 

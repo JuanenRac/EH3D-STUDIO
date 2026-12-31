@@ -66,6 +66,7 @@ const TAB_TEXT: Record<(typeof TABS)[number], TextKey> = { queue: "nav_jobs", ma
 const AUTH_TEXT: Record<"waiting" | "authorized" | "stale", TextKey> = { waiting: "wk_auth_waiting", authorized: "wk_auth_done", stale: "wk_auth_stale" };
 const STATE_TEXT: Record<WorkState, TextKey> = { queued: "wk_st_queued", running: "job_running", paused: "wk_st_paused", stopping: "wk_st_stopping", done: "job_done", failed: "job_failed", cancelled: "job_cancelled" };
 type Tab = (typeof TABS)[number];
+const HEATER_TEXT: Record<string, TextKey> = { hotend: "pr_nozzle", bed: "pr_bed", chamber: "pr_chamber" };
 const FAMILIES = ["", "job", "machine", "project", "catalog", "notification"];
 
 export function WorkPage({ route }: { route: string }) {
@@ -795,6 +796,14 @@ function NoticesCard({ notes, setNotes }: { notes: WorkNotification[] | null; se
     }
   };
   const label = (n: WorkNotification): string => {
+    // heaters left hot with no job: the sentence says whether the printer took the order to switch them off
+    if (n.kind === "printer.heaters_off") {
+      const names = Array.isArray(n.data?.heaters) ? (n.data.heaters as unknown[]).map(String) : [];
+      return t(n.data?.sent === false ? "wk_note_printer_heaters_off_not_sent" : "wk_note_printer_heaters_off_sent", {
+        heaters: names.map((h) => (HEATER_TEXT[h] ? t(HEATER_TEXT[h]) : h)).join(", "),
+        minutes: typeof n.data?.minutes === "number" ? n.data.minutes : "?",
+      });
+    }
     const key = `wk_note_${n.kind.replace(/\./g, "_")}`;
     return n.kind === "job.waiting" || n.kind === "job.done" || n.kind === "job.failed" || n.kind === "node.certificate_changed" || n.kind.startsWith("schedule.") ? t(key as TextKey) : n.title;
   };
