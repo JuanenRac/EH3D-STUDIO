@@ -684,19 +684,30 @@ function ReloginBox({ onDone }: { onDone: () => void }) {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
-  const ok = reloginReady(name, password);
+  // the server said this person signs in with a second step: the field of the code appears, as on the sign-in page
+  const [asksCode, setAsksCode] = useState(false);
+  const [otp, setOtp] = useState("");
+  const ok = reloginReady(name, password) && (!asksCode || otp.trim() !== "");
   const submit = async () => {
     setBusy(true);
     setProblem("");
+    let again = false;
     try {
-      await api.login(name.trim(), password);
+      if (asksCode) await api.login(name.trim(), password, false, otp.trim());
+      else await api.login(name.trim(), password);
       await afterRelogin?.();
       onDone();
     } catch (e) {
+      if (e instanceof ApiError && e.code === "totp_required") {
+        // the password was right: it stays for the request that carries the code
+        again = true;
+        setAsksCode(true);
+      }
       // not the `err` of the application: it takes the person out of the page on a refusal 401, and a wrong password is one
-      setProblem(errorText(lang, e));
+      else setProblem(errorText(lang, e));
     } finally {
-      setPassword("");
+      if (!again) setPassword("");
+      setOtp("");
       setBusy(false);
     }
   };
@@ -714,6 +725,11 @@ function ReloginBox({ onDone }: { onDone: () => void }) {
       <Field label={t("acc_password")}>
         <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
       </Field>
+      {asksCode && (
+        <Field label={t("tf_code")} hint={t("tf_code_hint")}>
+          <input value={otp} onChange={(e) => setOtp(e.target.value)} autoComplete="one-time-code" autoFocus />
+        </Field>
+      )}
       {problem && (
         <p className="error" role="alert">
           {problem}

@@ -164,7 +164,10 @@ export function MachinePage({ id }: { id: string }) {
 function SpindleCard({ id, admin }: { id: string; admin: boolean }) {
   const { api, t, err, say } = useApp();
   const { data, error, reload } = usePolled(() => api.spindle(id), 0, [id]);
+  // the protection of the machine changes with a second touch, not with the list alone
+  const [asked, setAsked] = useState<{ spindle?: SpindleId | ""; guard?: SpindleGuard } | null>(null);
   const change = async (c: { spindle?: SpindleId | ""; guard?: SpindleGuard }) => {
+    setAsked(null);
     try {
       await api.setSpindle(id, c);
       say(t("spindle_saved"), "ok");
@@ -182,7 +185,7 @@ function SpindleCard({ id, admin }: { id: string; admin: boolean }) {
             <dt>{t("spindle_which")}</dt>
             <dd>
               {admin ? (
-                <select value={data.spindle} onChange={(e) => void change({ spindle: e.target.value as SpindleId | "" })}>
+                <select value={asked?.spindle ?? data.spindle} onChange={(e) => setAsked({ spindle: e.target.value as SpindleId | "" })}>
                   {spindleCanBeUnsaid(data.spindle) && <option value="">{t("spindle_unset")}</option>}
                   {SPINDLE_IDS.map((s) => (
                     <option key={s} value={s}>
@@ -197,7 +200,7 @@ function SpindleCard({ id, admin }: { id: string; admin: boolean }) {
             <dt>{t("spindle_guard")}</dt>
             <dd>
               {admin && !guardLocked(data.guard) ? (
-                <select value={data.guard} onChange={(e) => void change({ guard: e.target.value as SpindleGuard })}>
+                <select value={asked?.guard ?? data.guard} onChange={(e) => setAsked({ guard: e.target.value as SpindleGuard })}>
                   <option value="reject">{t("spindle_guard_reject")}</option>
                   <option value="warn">{t("spindle_guard_warn")}</option>
                 </select>
@@ -225,6 +228,16 @@ function SpindleCard({ id, admin }: { id: string; admin: boolean }) {
               </>
             )}
           </dl>
+          {asked && (
+            <p role="alert" className="warn">
+              <button type="button" className="danger" onClick={() => void change(asked)}>
+                {t("act_confirm")}
+              </button>{" "}
+              <button type="button" onClick={() => setAsked(null)}>
+                {t("act_cancel")}
+              </button>
+            </p>
+          )}
         </div>
       )}
     </Card>

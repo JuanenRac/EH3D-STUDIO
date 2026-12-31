@@ -6,6 +6,7 @@ All notable changes to this project are documented here.
 
 ### Fixed
 
+- **Delicate actions are asked twice** (deleting a job from the list, the live adjustment of a laser, the spindle and its protection); the adjustment does not move to another machine when the chosen one goes; signing in again on the updates page asks for the second step; a late sign-out does not end a new login; and the first set-up can be followed by a sign-in that failed.
 - **Nothing is lost or mixed up without saying it:** every project of an application is listed, not only the first 200; an answer that arrives late does not put another project or its reports on the page; fabrication asks before dropping edits that are not saved and does not save a value it cannot read; the tool changer leaves a request it cannot read; and a severity that is not known is shown as a warning.
 - **Machines:** a form opened before another person saved the same machine does not write over that change; the export carries the kind of tool head and says what does not travel, and the import names what it does not read.
 - **What is about to be made is said whole:** the summary before a start shows the warnings of the spindle; two files of the same kind are refused instead of the last one winning, the files that are not read are named; and copies that fail half way say how many were made, and asking again makes only the rest.

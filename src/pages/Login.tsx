@@ -42,7 +42,11 @@ export function Login({ api, lang, onLang, onSignedIn }: { api: Api; lang: Lang;
     setBusy(true);
     setError("");
     try {
-      if (needed) await api.setup(code.trim(), name.trim(), password);
+      if (needed) {
+        await api.setup(code.trim(), name.trim(), password);
+        // the administrator exists now: trying again only signs in
+        setNeeded(false);
+      }
       if (asksCode) await api.login(name.trim(), password, remember, otp.trim());
       else await api.login(name.trim(), password, remember);
       onSignedIn(remember);

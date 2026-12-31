@@ -203,11 +203,15 @@ export class Api {
     return r;
   };
   logout = async () => {
+    const left = this.token;
     try {
       await this.request<unknown>("POST", "/logout");
     } finally {
-      this.token = null;
-      this.cookieMode = false;
+      // a late answer must not throw away the login somebody made in the meantime
+      if (this.token === left) {
+        this.token = null;
+        this.cookieMode = false;
+      }
     }
   };
   session = () => this.request<Session>("GET", "/session");

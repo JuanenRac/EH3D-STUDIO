@@ -5,13 +5,13 @@
 // =============================================================================
 /* The panel of the live adjustment of a laser job that runs or is held: it is offered only when the machine says the adjustment is on (`detail.live_adjust.enabled`) and a job is active,
  * its fields take whole percents of what the job was planned with inside the bounds the server gave, and what the server answers is what is shown. Simulator only. GPL-3.0-or-later. */
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useApp } from "../context";
 import { useServices } from "../services/context";
 import { LaserAdjustClient, adjustBody, readLiveAdjust } from "../services/laseradjust";
 import type { Adjusted } from "../services/laseradjust";
 import type { WorkMachineInfo } from "../services/types";
-import { Badge, Card, Field } from "./ui";
+import { Badge, Card, Field, StartButton } from "./ui";
 
 export function LaserAdjust({ machines }: { machines: WorkMachineInfo[] }) {
   const { t, err, say } = useApp();
@@ -23,8 +23,22 @@ export function LaserAdjust({ machines }: { machines: WorkMachineInfo[] }) {
   const [problem, setProblem] = useState("");
   const [done, setDone] = useState<Adjusted | null>(null);
   const [busy, setBusy] = useState(false);
-  const chosen = machines.find((m) => m.id === machine) ?? machines[0];
+  const chosen = machines.find((m) => m.id === machine) ?? (machine === "" ? machines[0] : undefined);
   const live = chosen ? readLiveAdjust(chosen.detail) : null;
+
+  // the machine shown is kept as the chosen one; when it goes, what was typed for it goes too and nothing is selected
+  const first = machines[0]?.id ?? "";
+  const gone = machine !== "" && !machines.some((m) => m.id === machine);
+  useEffect(() => {
+    if (machine === "" && first !== "" && (power !== "" || speed !== "")) setMachine(first);
+  }, [machine, first, power, speed]);
+  useEffect(() => {
+    if (!gone) return;
+    setPower("");
+    setSpeed("");
+    setProblem("");
+    setDone(null);
+  }, [gone]);
 
   const send = async () => {
     if (!chosen || !live) return;
@@ -51,6 +65,7 @@ export function LaserAdjust({ machines }: { machines: WorkMachineInfo[] }) {
       <p className="hint">{t("la_intro")}</p>
       <Field label={t("jobs_machine")}>
         <select value={chosen?.id ?? ""} onChange={(e) => setMachine(e.target.value)}>
+          {!chosen && <option value="">-</option>}
           {machines.map((m) => (
             <option key={m.id} value={m.id}>
               {m.name || m.id}
@@ -58,7 +73,7 @@ export function LaserAdjust({ machines }: { machines: WorkMachineInfo[] }) {
           ))}
         </select>
       </Field>
-      {!live ? (
+      {!chosen ? null : !live ? (
         <p className="hint" role="status">
           {t("la_unknown")}
         </p>
@@ -88,9 +103,7 @@ export function LaserAdjust({ machines }: { machines: WorkMachineInfo[] }) {
             </p>
           )}
           <div className="form-actions">
-            <button type="button" className="primary" disabled={busy} onClick={() => void send()}>
-              {t("la_send")}
-            </button>
+            <StartButton label={t("la_send")} disabled={busy} onConfirm={() => void send()} />
           </div>
           {done && (
             <p role="status" aria-label="adjusted">
