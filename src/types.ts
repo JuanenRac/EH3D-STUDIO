@@ -103,6 +103,9 @@ export interface Machine {
   allow_dollar?: boolean;
   /** What the machine carries for a G-code job: `laser`, `spindle` or empty when it is not said. */
   tool_head?: string;
+  /** Keep-out boxes and their margin; a server of before leaves both out. */
+  keepouts?: string[];
+  keepout_margin_mm?: number;
 }
 
 /** What is sent to create or change a machine; an empty node token keeps the stored one. */
@@ -138,6 +141,9 @@ export interface SpindleFinding {
 }
 
 export interface MachineInput {
+  /** The boxes of the table where the tool must not go, `name x0 y0 z0 x1 y1 z1` in mm of the machine. */
+  keepouts?: string[];
+  keepout_margin_mm?: number;
   id: string;
   name: string;
   model: string;
@@ -327,7 +333,19 @@ export interface UpdateHistoryEntry {
   state: "done" | "failed";
 }
 
+/** A restart of the server that the helper left waiting for a person, because it could not tell whether a job runs (`restart` of `GET /updates`). */
+export interface RestartWaiting {
+  id: string;
+  why: "damaged" | "old";
+  /** What the last mark of the open jobs said, and how old it was; null when it did not say. */
+  mark_jobs?: number | null;
+  mark_age_s?: number | null;
+  discards: { jobs_known: boolean; jobs: { id: string; machine: string; name: string; state: string }[]; logins_end: boolean };
+}
+
 export interface UpdatesView {
+  /** A server of before leaves it out. */
+  restart?: RestartWaiting | null;
   enabled: boolean;
   pending: boolean;
   state: UpdateState;

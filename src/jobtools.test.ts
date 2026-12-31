@@ -193,9 +193,9 @@ describe("the address and the alert", () => {
     expect(pagesFor("operator").some((p) => p.id === "prepare")).toBe(true);
   });
   it("calls the person only when one more job waits, and counts them in the title", () => {
-    expect(shouldAlert(0, 1)).toBe(true);
-    expect(shouldAlert(2, 2)).toBe(false);
-    expect(shouldAlert(2, 1)).toBe(false);
+    expect(shouldAlert([], ["a"])).toBe(true);
+    expect(shouldAlert(["a", "b"], ["b", "a"])).toBe(false);
+    expect(shouldAlert(["a", "b"], ["a"])).toBe(false);
     expect(titleFor(0)).toBe("EH3D Studio");
     expect(titleFor(3)).toBe("(3) EH3D Studio");
   });

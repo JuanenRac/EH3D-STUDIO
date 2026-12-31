@@ -56,6 +56,10 @@ export function PreparePage({ machineId = "" }: { machineId?: string }) {
   const [files, setFiles] = useState<SourceFiles>({});
   const [fileNames, setFileNames] = useState<string[]>([]);
   const [sorting, setSorting] = useState("");
+  // two files of the same kind (none of them is used) and the files of a kind the page does not read
+  const [fileTrouble, setFileTrouble] = useState<{ twice: string[]; ignored: string[] }>({ twice: [], ignored: [] });
+  // the copies already made of the request that failed half way: asking again makes only the missing ones
+  const madeCopies = useRef<{ key: string; made: number }>({ key: "", made: 0 });
   const [drillFormat, setDrillFormat] = useState(keptDrillFormat);
   // the server refused the files for their number format: it stays said by the list of formats until another one is chosen or other files are picked
   const [formatNeeded, setFormatNeeded] = useState(false);
@@ -86,13 +90,23 @@ export function PreparePage({ machineId = "" }: { machineId?: string }) {
     if (!picked) return;
     const next: SourceFiles = {};
     const names: string[] = [];
+    const ignored: string[] = [];
+    const bySlot = new Map<string, string[]>();
     for (const f of Array.from(picked)) {
+      const slot = fileSlot(f.name);
+      if (!slot) ignored.push(f.name);
+      else bySlot.set(slot, [...(bySlot.get(slot) ?? []), f.name]);
+    }
+    const twice = [...bySlot.values()].filter((same) => same.length > 1).flat();
+    // with two files of one kind the page cannot tell which half of the work is meant: none is taken
+    for (const f of twice.length > 0 ? [] : Array.from(picked)) {
       const slot = fileSlot(f.name);
       if (!slot) continue;
       next[slot] = await f.text();
       names.push(f.name);
       if (!name && (slot === "ncd" || slot === "plt")) setName(nameFromFile(f.name));
     }
+    setFileTrouble({ twice, ignored });
     setFiles(next);
     setFileNames(names);
     setFormatNeeded(false);
@@ -149,18 +163,23 @@ export function PreparePage({ machineId = "" }: { machineId?: string }) {
   const create = async () => {
     if (!body || !chosen) return;
     setBusy(true);
+    const key = `${asked.current} ${copies}`;
+    if (madeCopies.current.key !== key) madeCopies.current = { key, made: 0 };
     try {
       let first: { id?: string } | null = null;
-      for (const copy of copyNames(String(body.name), copies)) {
+      for (const copy of copyNames(String(body.name), copies).slice(madeCopies.current.made)) {
         const job = await api.createJob(chosen, { ...body, name: copy });
+        madeCopies.current.made += 1;
         first = first ?? job;
         if (source === "gcode" && job?.id) keepProgram(job.id, copy, gcode);
       }
+      madeCopies.current = { key: "", made: 0 };
       say(copies > 1 ? t("prep_created_n", { n: copies }) : t("prep_created"), "ok");
       window.location.hash = copies === 1 && first?.id ? `#/job/${first.id}` : "#/jobs";
     } catch (e) {
       if (needsDrillFormat(e)) setFormatNeeded(true);
-      say(err(e), "error");
+      const made = madeCopies.current.made;
+      say(made > 0 ? `${t("prep_partial", { n: made, m: copies })} ${err(e)}` : err(e), "error");
     } finally {
       setBusy(false);
     }
@@ -286,6 +305,16 @@ export function PreparePage({ machineId = "" }: { machineId?: string }) {
                   ))}
                 </select>
               </Field>
+            )}
+            {fileTrouble.twice.length > 0 && (
+              <p className="error grid-note" role="alert">
+                {t("prep_files_twice", { files: fileTrouble.twice.join(", ") })}
+              </p>
+            )}
+            {fileTrouble.ignored.length > 0 && (
+              <p className="warn grid-note" role="status">
+                {t("prep_files_ignored", { files: fileTrouble.ignored.join(", ") })}
+              </p>
             )}
             {formatNeeded && (
               <p className="error" role="alert">

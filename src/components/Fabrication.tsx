@@ -7,13 +7,13 @@
  * file, edits the record and its files, and saves; an irreversible step is listed and confirmed by a person before it is written into the file. Nothing is built, programmed or run from
  * here, and no secret key is ever asked for: the package for a factory (FabricationPackage) is signed outside the browser, and the return of a factory (FabricationReturn) is checked with its
  * public key. GPL-3.0-or-later. */
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { JSX } from "react";
 import { useApp } from "../context";
 import { useServices } from "../services/context";
 import { ApiError } from "../api";
 import { Badge, Card, Empty } from "./ui";
-import { CodeEditor, FirmwareEditor, bytesOf } from "./FabricationRecords";
+import { CodeEditor, FirmwareEditor, UnreadableFields, bytesOf } from "./FabricationRecords";
 import type { EditorProps } from "./FabricationRecords";
 import { AssemblyEditor, ProductEditor, TestEditor } from "./FabricationFactory";
 import { FabricationPackage } from "./FabricationPackage";
@@ -51,6 +51,14 @@ export function Fabrication({ app, project }: { app: string; project: string }) 
   const packages = useMemo(() => new PackageClient(sv.http, app, project), [sv.http, app, project]);
   // a new number reads the file again, after an import changed it
   const [version, setVersion] = useState(0);
+  // whether the open branch has edits that are not saved, and what waits for the person to drop them
+  const unsaved = useRef(false);
+  const [leaving, setLeaving] = useState<{ go: () => void } | null>(null);
+  const onUnsaved = useCallback((is: boolean) => {
+    unsaved.current = is;
+    if (!is) setLeaving(null);
+  }, []);
+  const leave = (go: () => void) => (unsaved.current ? setLeaving({ go }) : go());
 
   useEffect(() => {
     let alive = true;
@@ -97,7 +105,7 @@ export function Fabrication({ app, project }: { app: string; project: string }) 
       await client.create(name, name.slice(0, -5));
       setFiles((list) => [...(list ?? []), name]);
       setNewFile("");
-      setFile(name);
+      leave(() => setFile(name));
     } catch (e) {
       say(err(e), "error");
     }
@@ -112,7 +120,7 @@ export function Fabrication({ app, project }: { app: string; project: string }) 
         {files !== null && files.length > 0 && (
           <label>
             {t("fab_file")}
-            <select aria-label={t("fab_file")} value={file} onChange={(e) => setFile(e.target.value)}>
+            <select aria-label={t("fab_file")} value={file} onChange={(e) => { const next = e.target.value; leave(() => setFile(next)); }}>
               {files.map((f) => (
                 <option key={f} value={f}>
                   {f}
@@ -148,21 +156,42 @@ export function Fabrication({ app, project }: { app: string; project: string }) 
           )}
           <div className="chips" role="group" aria-label={t("fab_branch")}>
             {BRANCHES.map((b) => (
-              <button key={b} type="button" className={b === branch ? "chip on" : "chip"} aria-pressed={b === branch} onClick={() => setBranch(b)}>
+              <button key={b} type="button" className={b === branch ? "chip on" : "chip"} aria-pressed={b === branch} onClick={() => b !== branch && leave(() => setBranch(b))}>
                 {t(`fab_${b}` as TextKey)}
               </button>
             ))}
           </div>
-          <BranchEditor key={`${file}/${branch}/${version}`} client={client} file={file} branch={branch} canWrite={canWrite} />
+          {leaving && (
+            <div className="warn-box" role="alert">
+              <p>{t("fab_unsaved")}</p>
+              <div className="form-actions">
+                <button
+                  type="button"
+                  className="danger"
+                  onClick={() => {
+                    unsaved.current = false;
+                    setLeaving(null);
+                    leaving.go();
+                  }}
+                >
+                  {t("fab_discard")}
+                </button>
+                <button type="button" onClick={() => setLeaving(null)}>
+                  {t("act_cancel")}
+                </button>
+              </div>
+            </div>
+          )}
+          <BranchEditor key={`${file}/${branch}/${version}`} client={client} file={file} branch={branch} canWrite={canWrite} onUnsaved={onUnsaved} />
           <FabricationPackage key={`package/${file}/${version}`} client={packages} file={file} overview={overview} canWrite={canWrite} admin={sv.allowed("policy.read")} />
-          <FabricationReturn key={`return/${file}`} client={packages} file={file} overview={overview} canWrite={canWrite} onImported={() => setVersion((n) => n + 1)} />
+          <FabricationReturn key={`return/${file}`} client={packages} file={file} overview={overview} canWrite={canWrite} onImported={() => leave(() => setVersion((n) => n + 1))} />
         </>
       )}
     </Card>
   );
 }
 
-function BranchEditor({ client, file, branch, canWrite }: { client: FabricationClient; file: string; branch: FabBranch; canWrite: boolean }) {
+function BranchEditor({ client, file, branch, canWrite, onUnsaved }: { client: FabricationClient; file: string; branch: FabBranch; canWrite: boolean; onUnsaved: (is: boolean) => void }) {
   const { t, err, say } = useApp();
   const [view, setView] = useState<FabBranchView | null>(null);
   const [record, setRecord] = useState<FabRecord | null>(null);
@@ -198,6 +227,24 @@ function BranchEditor({ client, file, branch, canWrite }: { client: FabricationC
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [client, branch, file, round]);
+
+  // the fields whose text is not a value: saved like that, the value would be lost
+  const [unreadable, setUnreadable] = useState<ReadonlySet<string>>(new Set<string>());
+  const reportUnreadable = useCallback((id: string, bad: boolean) => {
+    setUnreadable((all) => (all.has(id) === bad ? all : new Set(bad ? [...all, id] : [...all].filter((x) => x !== id))));
+  }, []);
+
+  const edited =
+    view !== null && record !== null && (JSON.stringify(record) !== JSON.stringify(view.record ?? emptyRecord(branch)) || Object.keys(added).length > 0 || removed.size > 0 || unreadable.size > 0);
+  useEffect(() => {
+    onUnsaved(edited);
+    if (!edited) return;
+    // closing or reloading the page asks too
+    const hold = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", hold);
+    return () => window.removeEventListener("beforeunload", hold);
+  }, [edited, onUnsaved]);
+  useEffect(() => () => onUnsaved(false), [onUnsaved]);
 
   if (failed != null) return <p className="error">{err(failed)}</p>;
   if (!view || !record) return <p className="muted">{t("svc_loading")}</p>;
@@ -242,7 +289,9 @@ function BranchEditor({ client, file, branch, canWrite }: { client: FabricationC
       {!view.exists && <p className="hint">{t("fab_new_branch")}</p>}
       {unsigned && <p className="warn">{t("fab_signature_removed")}</p>}
       <fieldset disabled={!canWrite || busy} className="stack">
-        <Editor record={record} onChange={setRecord} onFile={addFile} />
+        <UnreadableFields.Provider value={reportUnreadable}>
+          <Editor record={record} onChange={setRecord} onFile={addFile} />
+        </UnreadableFields.Provider>
 
         {INVENTORY_BRANCHES.includes(branch) && (
           <>
@@ -371,7 +420,7 @@ function BranchEditor({ client, file, branch, canWrite }: { client: FabricationC
       )}
       {canWrite ? (
         <div className="form-actions">
-          <button disabled={busy || problems.length > 0 || (steps.length > 0 && confirmed !== stepsKey)} onClick={() => void save()}>
+          <button disabled={busy || problems.length > 0 || unreadable.size > 0 || (steps.length > 0 && confirmed !== stepsKey)} onClick={() => void save()}>
             {t("fab_save")}
           </button>
         </div>

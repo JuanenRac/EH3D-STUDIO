@@ -87,6 +87,9 @@ export interface StopAllReport {
 /** How long after a taken order of a job the same order is not sent again: the second click of a double click must not answer the next question of the machine. */
 export const ORDER_HOLD_MS = 1000;
 
+/** A server that does not have the route, or does not let this person read it: there is nothing to show there. Any other failure of a read has to be said. */
+export const notOffered = (e: unknown): boolean => e instanceof ApiError && (e.status === 403 || e.status === 404 || e.status === 501);
+
 /** The members of a request that asks again for the person of the login: `account_password`, and `code` when one was typed. */
 export function accountMembers(proof?: AccountProof): { account_password?: string; code?: string } {
   if (!proof) return {};
@@ -200,11 +203,15 @@ export class Api {
     return r;
   };
   logout = async () => {
+    const left = this.token;
     try {
       await this.request<unknown>("POST", "/logout");
     } finally {
-      this.token = null;
-      this.cookieMode = false;
+      // a late answer must not throw away the login somebody made in the meantime
+      if (this.token === left) {
+        this.token = null;
+        this.cookieMode = false;
+      }
     }
   };
   session = () => this.request<Session>("GET", "/session");
@@ -335,6 +342,8 @@ export class Api {
   updates = () => this.request<UpdatesView>("GET", "/updates");
   checkUpdates = () => this.request<unknown>("POST", "/updates/check", {});
   applyUpdates = (components: string[]) => this.request<unknown>("POST", "/updates/apply", { components });
+  /** Confirms the restart that waits, naming it and the jobs the person was shown. Never sent again by itself. */
+  restartServer = (id: string, jobs: string[]) => this.request<unknown>("POST", "/updates/restart", { id, jobs, confirm: true });
   /** Puts back the version that the last update of those services left behind. */
   undoUpdates = (components: string[]) => this.request<unknown>("POST", "/updates/undo", { components });
   /** Empties the list of the jobs that the update helper did before. */

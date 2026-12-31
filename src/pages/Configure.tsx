@@ -7,12 +7,13 @@
  * and the settings of the server itself, drawn from its contract. */
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { useApp, usePolled } from "../context";
-import { Badge, Card, DangerButton, Empty, Field } from "../components/ui";
+import { Badge, Card, DangerButton, Empty, Field, ReadError } from "../components/ui";
 import { ReleaseUpload } from "../components/ReleaseUpload";
+import { RestartWaitingBox } from "../components/RestartWaitingBox";
 import { SystemCards } from "../components/SystemCards";
 import { cfgKeys, tokenDays, tokenState, connectionBody, dollarSwitchShown, dollarLocked, connectionKey, DEFAULT_BAUD, emptyMachine, machineProblems, parseReleaseNotes, reloadAfterUpdate, splitStep, studioReplaced, toInput, updatable, lastKnown, nodePanelUrl, reloginReady, updatePhase, updatesBusy, UPDATE_LOST_AFTER_MS, validName, validPassword } from "../model";
 import type { MachineProblem, UpdatePhase } from "../model";
-import { copyId, isWebLink, machineExport, machineImport } from "../jobtools";
+import { copyId, isWebLink, machineExport, machineImport, unknownMachineMembers } from "../jobtools";
 import { copyText } from "../clipboard";
 import { provisioningScopes, roleScopes, scopesForRole } from "../services/scopes";
 import { ApiError } from "../api";
@@ -42,7 +43,8 @@ function NodePanelLink({ address }: { address: string | undefined }) {
 export function MachinesPage() {
   const { api, session, t, err, say } = useApp();
   const { data, error, reload } = usePolled(() => api.machines(), 0);
-  const [form, setForm] = useState<{ isNew: boolean; m: MachineInput } | null>(null);
+  // `base` is the machine as it was read when its form was opened: what is saved goes over that, not over what another person saved since
+  const [form, setForm] = useState<{ isNew: boolean; m: MachineInput; base?: string } | null>(null);
   const [saving, setSaving] = useState(false);
 
   const problems: MachineProblem[] = form ? machineProblems(form.m) : [];
@@ -56,8 +58,18 @@ export function MachinesPage() {
       const body: MachineInput = { ...form.m, connection: connectionBody(form.m.connection) };
       // the switch of the `$` lines is the administrator's own; a connection that takes no G-code never turns it on
       body.allow_dollar = dollarSwitchShown(body.connection.kind, session.role) && form.m.allow_dollar === true;
+      if (form.m.keepouts) body.keepouts = form.m.keepouts.map((line) => line.trim()).filter((line) => line !== "");
       if (form.isNew) await api.addMachine(body);
-      else await api.updateMachine(form.m.id, body);
+      else {
+        const now = (await api.machines()).find((x) => x.id === form.m.id);
+        if (JSON.stringify(now) !== form.base) {
+          // the server takes no version of a machine, so it is asked again just before writing
+          say(t("mach_changed"), "error");
+          reload();
+          return;
+        }
+        await api.updateMachine(form.m.id, body);
+      }
       say(t("mach_saved"), "ok");
       setForm(null);
       reload();
@@ -83,10 +95,13 @@ export function MachinesPage() {
     a.download = "eh3d-machines.json";
     a.click();
     URL.revokeObjectURL(url);
+    // the tokens of the nodes and the permission of the `$` lines stay on this server
+    if ((data ?? []).some((m) => m.allow_dollar === true || m.connection.token_set)) say(t("mach_export_left"), "ok");
   };
   const importFile = async (file: File | undefined) => {
     if (!file) return;
-    const list = machineImport(await file.text());
+    const read = await file.text();
+    const list = machineImport(read);
     if (!list) {
       say(t("mach_import_bad"), "error");
       return;
@@ -107,10 +122,14 @@ export function MachinesPage() {
         skipped += 1;
       }
     }
-    say(t("mach_imported", { n: made, skipped }), skipped > 0 && made === 0 ? "error" : "ok");
+    const left = unknownMachineMembers(read);
+    const said = t("mach_imported", { n: made, skipped });
+    say(left.length > 0 ? `${said} ${t("mach_import_left", { names: left.join(", ") })}` : said, skipped > 0 && made === 0 ? "error" : "ok");
     reload();
   };
   const problemText = (p: MachineProblem) => t(`mach_problem_${p}` as TextKey);
+  // a server of before gives no boxes and would ignore them, so its machines have no fields for them
+  const zones = !data?.length || data.some((m) => m.keepouts !== undefined);
 
   return (
     <div className="stack">
@@ -168,7 +187,7 @@ export function MachinesPage() {
                   </td>
                   <td>{cfgKeys(m.cfg).length}</td>
                   <td className="row-actions">
-                    <button onClick={() => setForm({ isNew: false, m: toInput(m) })}>{t("act_edit")}</button>
+                    <button onClick={() => setForm({ isNew: false, m: toInput(m), base: JSON.stringify(m) })}>{t("act_edit")}</button>
                     <button onClick={() => setForm({ isNew: true, m: { ...toInput(m), allow_dollar: false, id: copyId(m.id, (data ?? []).map((x) => x.id)), name: `${m.name} (${t("mach_copy")})` } })}>{t("act_copy")}</button>
                     <DangerButton label={t("act_delete")} onConfirm={() => void remove(m.id)} />
                   </td>
@@ -269,6 +288,24 @@ export function MachinesPage() {
               <textarea rows={6} value={form.m.cfg} onChange={(e) => set({ cfg: e.target.value })} spellCheck={false} />
             </Field>
           </div>
+          {zones && (
+            <div className="form-grid wide-fields">
+              <Field label={t("mach_keepouts")} hint={t("mach_keepouts_hint")}>
+                <textarea rows={4} spellCheck={false} data-field="keepouts" value={(form.m.keepouts ?? []).join("\n")} onChange={(e) => set({ keepouts: e.target.value.split("\n") })} />
+              </Field>
+              <Field label={t("mach_keepout_margin")} hint={t("mach_keepout_margin_hint")}>
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  step="any"
+                  data-field="keepout-margin"
+                  value={form.m.keepout_margin_mm ?? ""}
+                  onChange={(e) => set({ keepout_margin_mm: e.target.value === "" ? 1 : Number(e.target.value) })}
+                />
+              </Field>
+            </div>
+          )}
           {problems.length > 0 && <p className="error">{problems.map(problemText).join(" · ")}</p>}
           <div className="form-actions">
             <button className="primary" disabled={saving || problems.length > 0} onClick={() => void save()}>
@@ -440,6 +477,7 @@ export function AccessPage() {
           </div>
         )}
         {tokenGate.question}
+        {tokens.error != null && <ReadError error={tokens.error} retry={tokens.reload} />}
         {tokens.data && tokens.data.length === 0 && <Empty>{t("acc_tokens_empty")}</Empty>}
         {tokens.data && tokens.data.length > 0 && (
           <table className="table">
@@ -668,19 +706,30 @@ function ReloginBox({ onDone }: { onDone: () => void }) {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
-  const ok = reloginReady(name, password);
+  // the server said this person signs in with a second step: the field of the code appears, as on the sign-in page
+  const [asksCode, setAsksCode] = useState(false);
+  const [otp, setOtp] = useState("");
+  const ok = reloginReady(name, password) && (!asksCode || otp.trim() !== "");
   const submit = async () => {
     setBusy(true);
     setProblem("");
+    let again = false;
     try {
-      await api.login(name.trim(), password);
+      if (asksCode) await api.login(name.trim(), password, false, otp.trim());
+      else await api.login(name.trim(), password);
       await afterRelogin?.();
       onDone();
     } catch (e) {
+      if (e instanceof ApiError && e.code === "totp_required") {
+        // the password was right: it stays for the request that carries the code
+        again = true;
+        setAsksCode(true);
+      }
       // not the `err` of the application: it takes the person out of the page on a refusal 401, and a wrong password is one
-      setProblem(errorText(lang, e));
+      else setProblem(errorText(lang, e));
     } finally {
-      setPassword("");
+      if (!again) setPassword("");
+      setOtp("");
       setBusy(false);
     }
   };
@@ -698,6 +747,11 @@ function ReloginBox({ onDone }: { onDone: () => void }) {
       <Field label={t("acc_password")}>
         <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
       </Field>
+      {asksCode && (
+        <Field label={t("tf_code")} hint={t("tf_code_hint")}>
+          <input value={otp} onChange={(e) => setOtp(e.target.value)} autoComplete="one-time-code" autoFocus />
+        </Field>
+      )}
       {problem && (
         <p className="error" role="alert">
           {problem}
@@ -825,6 +879,7 @@ export function UpdatesPage() {
           </p>
         )}
         {phase === "signed_out" && <ReloginBox onDone={reload} />}
+        {data.restart && <RestartWaitingBox key={data.restart.id} waiting={data.restart} onDone={reload} />}
         <table className="table">
           <thead>
             <tr>

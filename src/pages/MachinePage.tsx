@@ -7,7 +7,7 @@
  * give it work. */
 import { useEffect, useState } from "react";
 import { useApp, usePolled } from "../context";
-import { Badge, Card, Empty, Progress } from "../components/ui";
+import { Badge, Card, Empty, Progress, StaleData } from "../components/ui";
 import { StartJobButton } from "../components/StartJob";
 import { HeadCertificate } from "../components/HeadCertificate";
 import { ApiError } from "../api";
@@ -39,6 +39,9 @@ export function MachinePage({ id }: { id: string }) {
   const q = machineQueue(jobs.data ?? [], id);
   const tone = MACHINE_TONE[m.state];
   const operator = atLeast(session.role, "operator");
+  // the last read of the machine or of its jobs failed: what is on the page is old, so nothing here may set the machine going
+  const failure = fleet.error ?? jobs.error;
+  const old = failure != null;
   const start = async (jobId: string) => {
     try {
       await api.startJob(jobId);
@@ -50,6 +53,7 @@ export function MachinePage({ id }: { id: string }) {
   };
   return (
     <div className="stack">
+      {old && <StaleData error={failure} />}
       <Card
         title={m.name}
         wide
@@ -123,7 +127,7 @@ export function MachinePage({ id }: { id: string }) {
                   {j.by} · {duration(j.estimate_s)}
                 </small>
               </div>
-              {operator && m.state === "idle" && <StartJobButton jobId={j.id} label={t("act_start")} onStart={() => void start(j.id)} />}
+              {operator && m.state === "idle" && <StartJobButton jobId={j.id} label={t("act_start")} disabled={old} onStart={() => void start(j.id)} />}
             </div>
           ))
         )}
@@ -161,7 +165,10 @@ export function MachinePage({ id }: { id: string }) {
 function SpindleCard({ id, admin }: { id: string; admin: boolean }) {
   const { api, t, err, say } = useApp();
   const { data, error, reload } = usePolled(() => api.spindle(id), 0, [id]);
+  // the protection of the machine changes with a second touch, not with the list alone
+  const [asked, setAsked] = useState<{ spindle?: SpindleId | ""; guard?: SpindleGuard } | null>(null);
   const change = async (c: { spindle?: SpindleId | ""; guard?: SpindleGuard }) => {
+    setAsked(null);
     try {
       await api.setSpindle(id, c);
       say(t("spindle_saved"), "ok");
@@ -179,7 +186,7 @@ function SpindleCard({ id, admin }: { id: string; admin: boolean }) {
             <dt>{t("spindle_which")}</dt>
             <dd>
               {admin ? (
-                <select value={data.spindle} onChange={(e) => void change({ spindle: e.target.value as SpindleId | "" })}>
+                <select value={asked?.spindle ?? data.spindle} onChange={(e) => setAsked({ spindle: e.target.value as SpindleId | "" })}>
                   {spindleCanBeUnsaid(data.spindle) && <option value="">{t("spindle_unset")}</option>}
                   {SPINDLE_IDS.map((s) => (
                     <option key={s} value={s}>
@@ -194,7 +201,7 @@ function SpindleCard({ id, admin }: { id: string; admin: boolean }) {
             <dt>{t("spindle_guard")}</dt>
             <dd>
               {admin && !guardLocked(data.guard) ? (
-                <select value={data.guard} onChange={(e) => void change({ guard: e.target.value as SpindleGuard })}>
+                <select value={asked?.guard ?? data.guard} onChange={(e) => setAsked({ guard: e.target.value as SpindleGuard })}>
                   <option value="reject">{t("spindle_guard_reject")}</option>
                   <option value="warn">{t("spindle_guard_warn")}</option>
                 </select>
@@ -222,6 +229,16 @@ function SpindleCard({ id, admin }: { id: string; admin: boolean }) {
               </>
             )}
           </dl>
+          {asked && (
+            <p role="alert" className="warn">
+              <button type="button" className="danger" onClick={() => void change(asked)}>
+                {t("act_confirm")}
+              </button>{" "}
+              <button type="button" onClick={() => setAsked(null)}>
+                {t("act_cancel")}
+              </button>
+            </p>
+          )}
         </div>
       )}
     </Card>

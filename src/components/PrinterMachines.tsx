@@ -202,7 +202,10 @@ function CompatKeyBody({ machine }: { machine: string }) {
       setMade(null);
       say(t("ck_removed"), "ok");
     });
-  const copy = async (key: string) => say(t((await copyText(key)) ? "ck_copied" : "ck_copy_failed"), "ok");
+  const copy = async (key: string) => {
+    const copied = await copyText(key);
+    say(t(copied ? "ck_copied" : "ck_copy_failed"), copied ? "ok" : "error");
+  };
 
   return (
     <div data-compat={machine}>

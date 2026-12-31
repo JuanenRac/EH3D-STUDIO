@@ -43,7 +43,13 @@ export function Progress({ percent, tone }: { percent: number; tone?: "run" | "w
 }
 
 export function Badge({ tone, children }: { tone: "ok" | "run" | "wait" | "bad" | "dim"; children: ReactNode }) {
-  return <span className={`badge ${tone}`}>{children}</span>;
+  // the shape of the mark says the state too, so it is not told by colour alone
+  return (
+    <span className={`badge ${tone}`}>
+      <i className={`mark mark-${tone}`} aria-hidden="true" />
+      {children}
+    </span>
+  );
 }
 
 /** A delete button that needs a second click (the second click is the confirmation; leaving the button cancels it). */
@@ -95,6 +101,31 @@ export function StartButton({ label, onConfirm, disabled }: { label: string; onC
     >
       {armed ? t("sure") : label}
     </button>
+  );
+}
+
+/** A read that failed: said as it is, never shown as "there is nothing", with a way to ask again. */
+export function ReadError({ error, retry }: { error: unknown; retry?: () => void }) {
+  const { t, err } = useApp();
+  return (
+    <p className="error" role="alert">
+      {err(error)}{" "}
+      {retry && (
+        <button type="button" onClick={retry}>
+          {t("act_retry")}
+        </button>
+      )}
+    </p>
+  );
+}
+
+/** The mark of what is on the page from an earlier read, because the last one failed. */
+export function StaleData({ error }: { error: unknown }) {
+  const { t, err } = useApp();
+  return (
+    <p className="error" role="alert" data-stale="">
+      {t("data_stale")} {err(error)}
+    </p>
   );
 }
 

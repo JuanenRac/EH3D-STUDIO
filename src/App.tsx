@@ -25,6 +25,7 @@ import { AccessPage, MachinesPage, ServerPage, UpdatesPage } from "./pages/Confi
 import { AboutPage, AccountPage, PreferencesPage } from "./pages/Account";
 import { ServicesProvider } from "./services/context";
 import { StopAll } from "./components/StopAll";
+import { ErrorBoundary } from "./components/ErrorBoundary";
 
 // the pages of the common services load when they are first opened
 const ProjectsPage = lazy(() => import("./pages/ProjectsPage").then((m) => ({ default: m.ProjectsPage })));
@@ -309,7 +310,9 @@ export default function App() {
             </div>
           )}
           <div className="page" key={current + route.param}>
-            <Suspense fallback={<p className="muted">{t("svc_loading")}</p>}>{body}</Suspense>
+            <ErrorBoundary>
+              <Suspense fallback={<p className="muted">{t("svc_loading")}</p>}>{body}</Suspense>
+            </ErrorBoundary>
           </div>
           <footer className="statusbar">
             <span>EH3D Studio {VERSION}</span>

@@ -101,7 +101,7 @@ describe("what is a report", () => {
     expect(odd?.kind).toBe("check");
     if (odd?.kind === "check") {
       expect(odd.confirmed).toHaveLength(1);
-      expect(odd.confirmed[0].severity).toBe("info");
+      expect(odd.confirmed[0].severity).toBe("warning");
       expect(odd.confirmed[0].atMm).toBeUndefined();
       expect(odd.inconclusive).toEqual([]);
       expect(odd.passes).toBe(false);

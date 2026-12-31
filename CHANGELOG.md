@@ -4,8 +4,27 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Added
+
+* A restart of the server that was left waiting, because it could not be told whether a job runs, is shown on the page of the updates with what it would discard, and an administrator confirms it there.
+* The keep-out boxes of a machine and their margin can be edited in its form and travel in the file of the machines.
+
 ### Fixed
 
+* The documents no longer say that nothing can be sent to a printer or that there is no page of a job, and the security policy lists everything the page keeps in the browser.
+* The version utility reads the manifest of this repository and can bump its version; before, it looked for a file that does not exist here.
+* The alert for a waiting job now fires when a different job starts waiting while another one leaves, not only when the count grows.
+* A machine held by its own interlock is no longer shown as free on the station pages, a failed copy of a key is shown as an error, and a verified restore is confirmed on screen.
+* A fault while drawing a page no longer leaves the window empty: the page says so, offers to reload, and the stop buttons stay.
+* State badges carry a shape as well as a colour.
+* A byte order mark is no longer silently dropped from the records of a fabrication package before they are checked.
+- **Delicate actions are asked twice** (deleting a job from the list, the live adjustment of a laser, the spindle and its protection); the adjustment does not move to another machine when the chosen one goes; signing in again on the updates page asks for the second step; a late sign-out does not end a new login; and the first set-up can be followed by a sign-in that failed.
+- **Nothing is lost or mixed up without saying it:** every project of an application is listed, not only the first 200; an answer that arrives late does not put another project or its reports on the page; fabrication asks before dropping edits that are not saved and does not save a value it cannot read; the tool changer leaves a request it cannot read; and a severity that is not known is shown as a warning.
+- **Machines:** a form opened before another person saved the same machine does not write over that change; the export carries the kind of tool head and says what does not travel, and the import names what it does not read.
+- **What is about to be made is said whole:** the summary before a start shows the warnings of the spindle; two files of the same kind are refused instead of the last one winning, the files that are not read are named; and copies that fail half way say how many were made, and asking again makes only the rest.
+- **The stop of a job of the queue behaves as every other stop** (a short wait, once more when no answer comes, and "the stop did not arrive" instead of a general error), and a stop that found no job says that there was nothing to stop.
+- **Old data is marked as old and a failed read is never shown as "there is nothing":** the page of a machine (which also stops offering Start), the machines by station, the nodes, the open project, the queue, the notifications, the scheduled jobs, the tokens, and the cards of health, backups and the second step of the sign-in say that the reading failed, and offer to try again.
+- **A project container is imported over a project only as it was seen** (needs a server that asks for `If-Match` on the import; tried only against doubles): the tag of the project goes with the file; when the project changed since, nothing is imported, it is read again, the page says so and does not send it again by itself. Over a project that has files the page asks first, and closing a conflict forgets the file that was waiting to be written over.
 - **`build.bat` and `test.bat` end with the code of what failed**, with and without the live panel, and a failed install of the packages stops them.
 - **An answer of success that is not of the server is an error:** a proxy or a sign-in page answering with a page no longer reads as an emergency stop, a started job or a saved setting. A stop answered that way is shown as not delivered, in the box that stays until it is closed.
 - **A restarted server is noticed by the live events:** its numbering starts again, so the list is emptied and the state and the notifications are asked for again.

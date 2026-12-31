@@ -8,18 +8,25 @@
 import { useState } from "react";
 import { useApp, usePolled } from "../context";
 import { PairingCode } from "./PairingCode";
-import { Badge, Card, DangerButton, Field } from "./ui";
+import { Badge, Card, DangerButton, Field, ReadError } from "./ui";
+import { notOffered } from "../api";
 import type { TotpSetup } from "../types";
 
 export function TwoStepCard() {
   const { api, t, err, say } = useApp();
-  const { data, reload } = usePolled(() => api.totpStatus(), 0);
+  const { data, error, reload } = usePolled(() => api.totpStatus(), 0);
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
   const [setup, setSetup] = useState<TotpSetup | null>(null);
   const [codes, setCodes] = useState<string[] | null>(null);
   const [busy, setBusy] = useState(false);
-  if (!data) return null;
+  if (!data) {
+    return error == null || notOffered(error) ? null : (
+      <Card title={t("tf_title")}>
+        <ReadError error={error} retry={reload} />
+      </Card>
+    );
+  }
 
   const forget = () => {
     setPassword("");
