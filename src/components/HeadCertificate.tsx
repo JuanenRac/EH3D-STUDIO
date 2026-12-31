@@ -21,17 +21,12 @@ export function HeadCertificate({ machine, error, onAccepted }: { machine: strin
   const [question, setQuestion] = useState<Question | null>(null);
   const [compared, setCompared] = useState(false);
   const [busy, setBusy] = useState(false);
-  const shown = shownCertificate(error.detail);
+  const shown = shownCertificate(error.detail, error.certificateShown);
   const admin = atLeast(session.role, "admin");
   // a question about a fingerprint the node does not show any more is not shown
   const asked = question !== null && question.shown === shown ? question : null;
   const replaces = asked !== null && asked.saved !== "";
 
-  const find = async () => {
-    const found = (await api.machines()).find((m) => m.id === machine);
-    if (!found) throw new ApiError(404, "unknown_machine", "");
-    return found;
-  };
   const run = async (what: () => Promise<void>) => {
     setBusy(true);
     try {
@@ -44,7 +39,7 @@ export function HeadCertificate({ machine, error, onAccepted }: { machine: strin
   };
   const ask = () =>
     run(async () => {
-      const m = await find();
+      const { machine: m } = await api.readMachine(machine);
       setCompared(false);
       setQuestion({ shown: shown!, saved: cfgValue(m.cfg, "head_certificate"), address: cfgValue(m.cfg, "head_address") });
     });
@@ -55,17 +50,27 @@ export function HeadCertificate({ machine, error, onAccepted }: { machine: strin
       try {
         await api.headStatus(machine);
       } catch (e) {
-        now = e instanceof ApiError ? shownCertificate(e.detail) : null;
+        now = e instanceof ApiError ? shownCertificate(e.detail, e.certificateShown) : null;
       }
-      const m = await find();
-      if (now !== q.shown || cfgValue(m.cfg, "head_address") !== q.address || cfgValue(m.cfg, "head_certificate") !== q.saved) {
+      const { machine: m, tag } = await api.readMachine(machine);
+      const other = () => {
         setQuestion(null);
         say(t("hc_other"), "error");
         onAccepted();
+      };
+      if (now !== q.shown || cfgValue(m.cfg, "head_address") !== q.address || cfgValue(m.cfg, "head_certificate") !== q.saved) {
+        other();
         return;
       }
       const input = toInput(m);
-      await api.updateMachine(machine, { ...input, connection: connectionBody(input.connection), cfg: setCfgValue(m.cfg, "head_certificate", q.shown) });
+      try {
+        await api.updateMachine(machine, { ...input, connection: connectionBody(input.connection), cfg: setCfgValue(m.cfg, "head_certificate", q.shown) }, tag);
+      } catch (e) {
+        // somebody saved the machine between the read and the write
+        if (!(e instanceof ApiError) || e.status !== 412) throw e;
+        other();
+        return;
+      }
       setQuestion(null);
       say(t("hc_saved"), "ok");
       onAccepted();

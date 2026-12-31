@@ -12,7 +12,8 @@ import { readStationKey } from "./stationkey";
 import type { AccountProof, Fleet, HeadInspection, HeadLight, HeadMeasure, HeadStatus, Health, Job, JobView, JobSummary, Machine, MachineInput, NewToken, RestoreState, Role, SavedRequest, Session, SpindleGuard, SpindleId, SpindleView, SystemHealth, TokenInfo, TotpSetup, TotpState, UpdatesView, UserInfo } from "./types";
 
 export class ApiError extends Error {
-  constructor(public status: number, public code: string, public detail: string) {
+  /** `certificateShown` is the fingerprint of the certificate a node shows, on the refusals that are about it (`certificate_shown`; a server of before leaves it out). */
+  constructor(public status: number, public code: string, public detail: string, public certificateShown?: string) {
     super(detail ? `${code}: ${detail}` : code);
   }
 }
@@ -123,7 +124,7 @@ export class Api {
   }
 
   /** A request that gets no answer in time ends as the error `timeout`, and the request in flight is cancelled; a server that accepts the connection and then says nothing must not hold the page. */
-  private async request<T>(method: string, path: string, body?: unknown, long = false, extra?: Record<string, string>): Promise<T> {
+  private async request<T>(method: string, path: string, body?: unknown, long = false, extra?: Record<string, string>, seen?: (headers: Headers) => void): Promise<T> {
     const headers: Record<string, string> = { ...extra };
     if (this.cookieMode) headers[CLIENT_HEADER] = LOGIN_APP;
     if (this.token) headers.authorization = `Bearer ${this.token}`;
@@ -161,9 +162,10 @@ export class Api {
       }
     }
     if (!response.ok) {
-      const e = (data ?? {}) as { error?: string; detail?: string };
-      throw new ApiError(response.status, e.error ?? `http_${response.status}`, e.detail ?? "");
+      const e = (data ?? {}) as { error?: string; detail?: string; certificate_shown?: unknown };
+      throw new ApiError(response.status, e.error ?? `http_${response.status}`, e.detail ?? "", typeof e.certificate_shown === "string" ? e.certificate_shown : undefined);
     }
+    seen?.(response.headers);
     return data as T;
   }
 
@@ -244,7 +246,14 @@ export class Api {
   // ---- machines and the fleet
   machines = () => this.request<Machine[]>("GET", "/machines");
   addMachine = (m: MachineInput) => this.request<Machine>("POST", "/machines", m);
-  updateMachine = (id: string, m: MachineInput) => this.request<Machine>("PUT", `/machines/${encodeURIComponent(id)}`, m);
+  /** One machine with the tag of the version that was read (`ETag`; null from a server of before), which saving it asks for. */
+  readMachine = async (id: string) => {
+    let tag: string | null = null;
+    const machine = await this.request<Machine>("GET", `/machines/${encodeURIComponent(id)}`, undefined, false, undefined, (h) => (tag = h.get("etag")));
+    return { machine, tag: tag as string | null };
+  };
+  /** Saves a machine over the version of `tag` (`If-Match`): `412 precondition_failed` when somebody saved it since. */
+  updateMachine = (id: string, m: MachineInput, tag?: string | null) => this.request<Machine>("PUT", `/machines/${encodeURIComponent(id)}`, m, false, tag ? { "if-match": tag } : undefined);
   deleteMachine = (id: string) => this.request<unknown>("DELETE", `/machines/${encodeURIComponent(id)}`);
   fleet = () => this.request<Fleet>("GET", "/fleet");
 

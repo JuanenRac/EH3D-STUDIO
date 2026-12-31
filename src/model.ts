@@ -598,7 +598,8 @@ export function setCfgValue(cfg: string, key: string, value: string): string {
   return lines.flatMap((l, i) => (i === first ? [`${key} = ${value}`] : cfgLineKey(l) === key ? [] : [l])).join(end);
 }
 
-/** The fingerprint a node showed, in the text of the server's refusal of its certificate. */
-export function shownCertificate(detail: string): string | null {
+/** The fingerprint a node showed: the one the refusal carries (`certificate_shown`), else, from a server of before, the one in its text. */
+export function shownCertificate(detail: string, carried?: string): string | null {
+  if (carried && /^[0-9a-f]{64}$/i.test(carried)) return carried.toLowerCase();
   return /(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])/i.exec(detail)?.[0].toLowerCase() ?? null;
 }

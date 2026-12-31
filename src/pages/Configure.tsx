@@ -17,7 +17,7 @@ import { copyId, isWebLink, machineExport, machineImport, unknownMachineMembers 
 import { copyText } from "../clipboard";
 import { provisioningScopes, roleScopes, scopesForRole } from "../services/scopes";
 import { ApiError } from "../api";
-import type { AccountProof, ConnectionKind, MachineInput, Role, TokenInfo, UserInfo } from "../types";
+import type { AccountProof, ConnectionKind, Machine, MachineInput, Role, TokenInfo, UserInfo } from "../types";
 import { useProofGate, widensAccount } from "../components/ProofGate";
 import { CONNECTION_KINDS, ROLES } from "../types";
 import { errorText } from "../i18n";
@@ -40,19 +40,32 @@ function NodePanelLink({ address }: { address: string | undefined }) {
   );
 }
 
+/** The members of a machine that have a name on the form; another one is told by its own name. */
+const MACHINE_LABELS: Partial<Record<string, TextKey>> = { name: "mach_name", model: "mach_model", station: "mach_station", connection: "mach_connection", cfg: "mach_cfg", keepouts: "mach_keepouts", keepout_margin_mm: "mach_keepout_margin" };
+
+/** The members that are not the same in what was read when the form was opened and in what the server has now. */
+function changedMembers(base: string | undefined, now: Machine): string[] {
+  const before = JSON.parse(base ?? "{}") as Record<string, unknown>;
+  const after = now as unknown as Record<string, unknown>;
+  return [...new Set([...Object.keys(before), ...Object.keys(after)])].filter((k) => JSON.stringify(before[k]) !== JSON.stringify(after[k]));
+}
+
 export function MachinesPage() {
   const { api, session, t, err, say } = useApp();
   const { data, error, reload } = usePolled(() => api.machines(), 0);
   // `base` is the machine as it was read when its form was opened: what is saved goes over that, not over what another person saved since
-  const [form, setForm] = useState<{ isNew: boolean; m: MachineInput; base?: string } | null>(null);
+  // `theirs` is what the server has when somebody else saved it meanwhile: what was typed stays until the person chooses
+  const [form, setForm] = useState<{ isNew: boolean; m: MachineInput; base?: string; theirs?: Machine } | null>(null);
   const [saving, setSaving] = useState(false);
 
   const problems: MachineProblem[] = form ? machineProblems(form.m) : [];
   const set = (patch: Partial<MachineInput>) => setForm((f) => (f ? { ...f, m: { ...f.m, ...patch } } : f));
   const setConn = (patch: Partial<MachineInput["connection"]>) => setForm((f) => (f ? { ...f, m: { ...f.m, connection: { ...f.m.connection, ...patch } } } : f));
 
-  const save = async () => {
+  /** `over` is the version the person chose to write over, after being told that it changed. */
+  const save = async (over?: Machine) => {
     if (!form || problems.length) return;
+    const base = over ? JSON.stringify(over) : form.base;
     setSaving(true);
     try {
       const body: MachineInput = { ...form.m, connection: connectionBody(form.m.connection) };
@@ -61,14 +74,26 @@ export function MachinesPage() {
       if (form.m.keepouts) body.keepouts = form.m.keepouts.map((line) => line.trim()).filter((line) => line !== "");
       if (form.isNew) await api.addMachine(body);
       else {
-        const now = (await api.machines()).find((x) => x.id === form.m.id);
-        if (JSON.stringify(now) !== form.base) {
-          // the server takes no version of a machine, so it is asked again just before writing
+        const id = form.m.id;
+        const refuse = (theirs: Machine) => {
+          setForm((f) => (f ? { ...f, base, theirs } : f));
           say(t("mach_changed"), "error");
           reload();
+        };
+        const now = await api.readMachine(id);
+        // a server of before takes no tag, so what it has is also compared with what was read
+        if (JSON.stringify(now.machine) !== base) {
+          refuse(now.machine);
           return;
         }
-        await api.updateMachine(form.m.id, body);
+        try {
+          await api.updateMachine(id, body, now.tag);
+        } catch (e) {
+          if (!(e instanceof ApiError) || (e.status !== 412 && e.status !== 428)) throw e;
+          if (e.status === 412) refuse((await api.readMachine(id)).machine);
+          else say(t("mach_no_tag"), "error");
+          return;
+        }
       }
       say(t("mach_saved"), "ok");
       setForm(null);
@@ -307,8 +332,22 @@ export function MachinesPage() {
             </div>
           )}
           {problems.length > 0 && <p className="error">{problems.map(problemText).join(" · ")}</p>}
+          {form.theirs && (
+            <div className="warn-box" role="alert" data-conflict="machine">
+              <p className="error">{t("mach_changed")}</p>
+              <p>{t("mach_changed_what", { names: changedMembers(form.base, form.theirs).map((k) => (MACHINE_LABELS[k] ? t(MACHINE_LABELS[k]) : k)).join(", ") })}</p>
+              <div className="form-actions">
+                <button className="danger" disabled={saving || problems.length > 0} onClick={() => void save(form.theirs)}>
+                  {t("mach_keep_mine")}
+                </button>
+                <button disabled={saving} onClick={() => setForm({ isNew: false, m: toInput(form.theirs!), base: JSON.stringify(form.theirs) })}>
+                  {t("mach_take_theirs")}
+                </button>
+              </div>
+            </div>
+          )}
           <div className="form-actions">
-            <button className="primary" disabled={saving || problems.length > 0} onClick={() => void save()}>
+            <button className="primary" disabled={saving || problems.length > 0 || form.theirs !== undefined} onClick={() => void save()}>
               {t("act_save")}
             </button>
             <button onClick={() => setForm(null)}>{t("act_cancel")}</button>

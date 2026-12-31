@@ -3,6 +3,7 @@
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
 // GPL-3.0-or-later - see LICENSE
 // =============================================================================
+// @vitest-environment jsdom
 /* The certificate of the node of a drill head is written in the machine only when an administrator has seen it and confirmed it. */
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -51,8 +52,9 @@ async function show(saved: string, role: Role = "admin", nodeNow = NEW) {
   const cfg = `head_node = server\nhead_address = https://head.local\nhead_token =\n${saved ? `head_certificate = ${saved}\n` : ""}`;
   const machine = { id: "m1", name: "M", model: "ccd-mtc", station: "", connection: { kind: "demo", address: "" }, dcf: "", rcf: "", cfg } as unknown as Machine;
   const api = {
-    machines: async () => [machine],
-    updateMachine: async (_: string, m: MachineInput) => {
+    readMachine: async () => ({ machine, tag: '"v1"' }),
+    updateMachine: async (_: string, m: MachineInput, tag?: string | null) => {
+      expect(tag).toBe('"v1"');
       sent.push(m);
       return machine;
     },
@@ -85,6 +87,9 @@ describe("the certificate of the node of the drill head", () => {
   it("reads the fingerprint of a refusal and changes one key of a configuration", () => {
     expect(shownCertificate(`shows another certificate (${NEW}) than head_certificate`)).toBe(NEW);
     expect(shownCertificate("no fingerprint here")).toBeNull();
+    // the field of the refusal wins over its words; a server of before has only the words
+    expect(shownCertificate(`shows ${OLD}`, NEW.toUpperCase())).toBe(NEW);
+    expect(shownCertificate(`shows ${OLD}`, "not a fingerprint")).toBe(OLD);
     const cfg = `x_search_hz = 2700\r\nhead_certificate = ${OLD}\r\n# head_certificate = note\r\n`;
     expect(cfgValue(cfg, "head_certificate")).toBe(OLD);
     expect(setCfgValue(cfg, "head_certificate", NEW)).toBe(`x_search_hz = 2700\r\nhead_certificate = ${NEW}\r\n# head_certificate = note\r\n`);

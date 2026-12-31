@@ -70,7 +70,8 @@ const machine = { id: "m1", name: "Drill", model: "ccd-mtc", station: "", connec
 describe("the keep-out boxes of a machine", () => {
   it("are edited in its form and sent without the empty lines", async () => {
     const updateMachine = vi.fn(async (_id: string, _body: unknown) => ({}));
-    const api = { machines: async () => [{ ...machine, keepouts: ["clamp 0 0 0 10 10 10"], keepout_margin_mm: 1 }], updateMachine } as unknown as Partial<Record<keyof Api, unknown>>;
+    const boxed = { ...machine, keepouts: ["clamp 0 0 0 10 10 10"], keepout_margin_mm: 1 };
+    const api = { machines: async () => [boxed], readMachine: async () => ({ machine: boxed, tag: '"v1"' }), updateMachine } as unknown as Partial<Record<keyof Api, unknown>>;
     await show(<MachinesPage />, {}, api, "admin");
     await click(button(say("en", "act_edit")));
     const boxes = box!.querySelector<HTMLTextAreaElement>('[data-field="keepouts"]')!;

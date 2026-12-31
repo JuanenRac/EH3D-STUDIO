@@ -27,7 +27,7 @@ describe("saving the form of a machine", () => {
   it("does not write over what another person saved since the form was opened", async () => {
     let name = "Drill";
     const updateMachine = vi.fn(async () => ({}));
-    const api = { machines: async () => [{ ...machine, name }], updateMachine } as unknown as Partial<Record<keyof Api, unknown>>;
+    const api = { machines: async () => [{ ...machine, name }], readMachine: async () => ({ machine: { ...machine, name }, tag: null }), updateMachine } as unknown as Partial<Record<keyof Api, unknown>>;
     const p = await show(<MachinesPage />, {}, api, "admin");
     await click(button(say("en", "act_edit" as never)));
     name = "Renamed by another";

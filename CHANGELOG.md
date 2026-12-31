@@ -11,6 +11,7 @@ All notable changes to this project are documented here.
 
 ### Fixed
 
+* **A machine is saved over the version that was read:** its saving sends that version (`If-Match`), as EH3D-SERVER asks. When somebody else saved it meanwhile, what was typed stays, the page says which fields changed and the person chooses to save over them or to load them. The switch of the server that turns the requirement off (`machine_require_if_match`) is on the server settings.
 * The documents no longer say that nothing can be sent to a printer or that there is no page of a job, and the security policy lists everything the page keeps in the browser.
 * The version utility reads the manifest of this repository and can bump its version; before, it looked for a file that does not exist here.
 * The alert for a waiting job now fires when a different job starts waiting while another one leaves, not only when the count grows.
