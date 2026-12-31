@@ -6,7 +6,7 @@
 /* The four pages of the group Monitor: the overview, the machines by station, the jobs and the live events. */
 import { useEffect, useRef, useState } from "react";
 import { useApp, usePolled } from "../context";
-import { Badge, Card, DangerButton, Empty, Progress, StartButton } from "../components/ui";
+import { Badge, Card, DangerButton, Empty, Progress, StaleData, StartButton } from "../components/ui";
 import { StartJobButton } from "../components/StartJob";
 import { mayHaveArrived, stopErrorText } from "../i18n";
 import { unreadStop, useStopReports } from "../components/StopReports";
@@ -172,6 +172,7 @@ export function FleetPage() {
   if (groups.length === 0) return <Empty>{t("fleet_empty")}</Empty>;
   return (
     <div className="stack">
+      {error != null && <StaleData error={error} />}
       {groups.map((g) => (
         <Card key={g.station || "none"} title={g.station === "" ? t("fleet_nostation") : g.station.toUpperCase()} wide>
           {g.machines.map((m) => (

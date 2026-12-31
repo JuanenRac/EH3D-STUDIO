@@ -7,7 +7,7 @@
  * changer, and the notifications. What the role does not allow is not offered; the server decides in the end. */
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useApp, usePolled } from "../context";
-import { Badge, Card, DangerButton, Empty, Field, Progress, StartButton } from "../components/ui";
+import { Badge, Card, DangerButton, Empty, Field, Progress, ReadError, StaleData, StartButton } from "../components/ui";
 import { AtcEditor, problemText } from "../components/AtcEditor";
 import { useFeed, useServices } from "../services/context";
 import { PnpNodesCard } from "../components/PnpNodes";
@@ -31,7 +31,7 @@ import { EMPTY_FEED, affects, eventLine, feedReducer, matchesFeed } from "../ser
 import type { FeedEvent } from "../services/events";
 import { whenText } from "../services/format";
 import { problemOfDetail } from "../services/atc";
-import { ApiError } from "../api";
+import { ApiError, notOffered } from "../api";
 import { stopErrorText } from "../i18n";
 import { unreadStop, useStopReports } from "../components/StopReports";
 import {
@@ -77,11 +77,34 @@ export function WorkPage({ route }: { route: string }) {
   // the machine a page of a plugin chose for the form of the queue
   const [picked, setPicked] = useState("");
   const [notes, setNotes] = useState<WorkNotification[] | null>(null);
+  const [notesError, setNotesError] = useState<unknown>(null);
+  const loadNotes = useCallback(
+    () =>
+      sv.work.notifications().then(
+        (n) => {
+          setNotes(n);
+          setNotesError(null);
+        },
+        (e) => {
+          // a server without them has none; any other failure is said, not shown as "no notifications"
+          if (notOffered(e)) setNotes([]);
+          else setNotesError(e);
+        },
+      ),
+    [sv],
+  );
   const machines = usePolled(() => sv.work.machines(), refreshS);
   const plugins = usePolled(() => sv.work.plugins(), 0);
   const jobs = usePolled(() => sv.work.jobs({ limit: 200 }), refreshS);
   // a server without the route (or a login without the right) has no scheduled jobs to show
-  const schedules = usePolled(() => readSchedules(sv.http).catch(() => null), refreshS);
+  const schedules = usePolled(
+    () =>
+      readSchedules(sv.http).catch((e: unknown) => {
+        if (notOffered(e)) return null;
+        throw e;
+      }),
+    refreshS,
+  );
   const canView = sv.allowed("machines.view");
 
   // the stream: a change of a job or a machine asks for the lists again (a moment later, once for a burst), a notification joins the list at once
@@ -110,7 +133,7 @@ export function WorkPage({ route }: { route: string }) {
       feedDispatch({ type: "resync" });
       reloadRef.current();
       // the notifications are only asked for when the page opens: what was missed is asked for here
-      sv.work.notifications().then(setNotes, () => undefined);
+      void loadNotes();
     },
     onRestart: () => feedDispatch({ type: "clear" }),
   });
@@ -121,15 +144,8 @@ export function WorkPage({ route }: { route: string }) {
     [],
   );
   useEffect(() => {
-    let alive = true;
-    sv.work.notifications().then(
-      (n) => alive && setNotes(n),
-      () => alive && setNotes([]),
-    );
-    return () => {
-      alive = false;
-    };
-  }, [sv]);
+    void loadNotes();
+  }, [loadNotes]);
 
   if (!canView) return <Card title={t("nav_work")}>{<Empty>{t("svc_not_allowed")}</Empty>}</Card>;
   const unread = notes ? unreadCount(notes) : 0;
@@ -164,11 +180,13 @@ export function WorkPage({ route }: { route: string }) {
         ))}
       </div>
       <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="stack">
-        {(machines.error != null || jobs.error != null) && <p className="error">{err(machines.error ?? jobs.error)}</p>}
+        {(machines.error != null || jobs.error != null) &&
+          (machines.data !== null || jobs.data !== null ? <StaleData error={machines.error ?? jobs.error} /> : <p className="error">{err(machines.error ?? jobs.error)}</p>)}
         {tab === "queue" && (
           <>
             <QueueCard jobs={jobs.data?.items ?? null} machines={machines.data ?? []} reload={reloadAll} />
             {sv.allowed("jobs.prepare") && <NewJob machines={machines.data ?? []} plugins={plugins.data ?? []} picked={picked} request={request} setRequest={setRequest} reload={reloadAll} canSchedule={schedules.data?.enabled === true} />}
+            {schedules.error != null && <ReadError error={schedules.error} retry={schedules.reload} />}
             {schedules.data && (schedules.data.enabled || schedules.data.items.length > 0) && <ScheduledJobsCard items={schedules.data.items} reload={schedules.reload} />}
           </>
         )}
@@ -223,7 +241,7 @@ export function WorkPage({ route }: { route: string }) {
         )}
         {tab === "live" && <LiveCard events={feed.events} total={feed.total} resyncs={feed.resyncs} status={feedState} machines={(machines.data ?? []).map((m) => m.id)} onClear={() => feedDispatch({ type: "clear" })} />}
         {tab === "atc" && <AtcEditor request={request} onRequest={(x) => { setRequest(x); setTab("queue"); }} canEdit={sv.allowed("jobs.prepare")} />}
-        {tab === "notices" && <NoticesCard notes={notes} setNotes={setNotes} />}
+        {tab === "notices" && <NoticesCard notes={notes} setNotes={setNotes} error={notesError} retry={() => void loadNotes()} />}
       </div>
     </div>
   );
@@ -784,7 +802,7 @@ function LiveCard({ events, total, resyncs, status, machines, onClear }: { event
 
 // ---- notifications
 
-function NoticesCard({ notes, setNotes }: { notes: WorkNotification[] | null; setNotes: (n: WorkNotification[]) => void }) {
+function NoticesCard({ notes, setNotes, error, retry }: { notes: WorkNotification[] | null; setNotes: (n: WorkNotification[]) => void; error: unknown; retry: () => void }) {
   const { t, err, say } = useApp();
   const sv = useServices();
   const mark = async (ids: number[] | "all") => {
@@ -809,10 +827,11 @@ function NoticesCard({ notes, setNotes }: { notes: WorkNotification[] | null; se
   };
   return (
     <Card title={t("wk_tab_notices")} actions={<button disabled={!notes || unreadCount(notes) === 0} onClick={() => void mark("all")}>{t("wk_mark_all")}</button>}>
+      {error != null && <ReadError error={error} retry={retry} />}
       {notes === null ? (
-        <p className="muted">{t("svc_loading")}</p>
+        error == null && <p className="muted">{t("svc_loading")}</p>
       ) : notes.length === 0 ? (
-        <Empty>{t("wk_no_notes")}</Empty>
+        error == null && <Empty>{t("wk_no_notes")}</Empty>
       ) : (
         <ul className="notices">
           {notes.map((n) => (

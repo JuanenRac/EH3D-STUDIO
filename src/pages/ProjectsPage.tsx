@@ -10,7 +10,7 @@ import { FolderProjectsCard } from "../components/FolderProjects";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import type { Dispatch as ReactDispatch } from "react";
 import { useApp } from "../context";
-import { Badge, Card, DangerButton, Empty, Field } from "../components/ui";
+import { Badge, Card, DangerButton, Empty, Field, StaleData } from "../components/ui";
 import { explorerReducer, INITIAL_EXPLORER } from "../services/explorer";
 import type { ConflictNotice } from "../services/explorer";
 import { readPicked, saveBytes, useNowS, whenText } from "../services/format";
@@ -264,6 +264,7 @@ export function ProjectsPage({ route }: { route: string }) {
         )}
       </Card>
       <div className="stack">
+        {s.detail.status === "error" && s.detail.data !== null && <StaleData error={s.detail.error} />}
         {s.selected === null ? (
           <Card>
             <Empty>{t("pj_pick")}</Empty>

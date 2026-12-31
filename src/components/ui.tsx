@@ -98,6 +98,31 @@ export function StartButton({ label, onConfirm, disabled }: { label: string; onC
   );
 }
 
+/** A read that failed: said as it is, never shown as "there is nothing", with a way to ask again. */
+export function ReadError({ error, retry }: { error: unknown; retry?: () => void }) {
+  const { t, err } = useApp();
+  return (
+    <p className="error" role="alert">
+      {err(error)}{" "}
+      {retry && (
+        <button type="button" onClick={retry}>
+          {t("act_retry")}
+        </button>
+      )}
+    </p>
+  );
+}
+
+/** The mark of what is on the page from an earlier read, because the last one failed. */
+export function StaleData({ error }: { error: unknown }) {
+  const { t, err } = useApp();
+  return (
+    <p className="error" role="alert" data-stale="">
+      {t("data_stale")} {err(error)}
+    </p>
+  );
+}
+
 export function Empty({ children }: { children: ReactNode }) {
   return <p className="empty">{children}</p>;
 }

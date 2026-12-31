@@ -7,7 +7,7 @@
  * and the settings of the server itself, drawn from its contract. */
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { useApp, usePolled } from "../context";
-import { Badge, Card, DangerButton, Empty, Field } from "../components/ui";
+import { Badge, Card, DangerButton, Empty, Field, ReadError } from "../components/ui";
 import { ReleaseUpload } from "../components/ReleaseUpload";
 import { SystemCards } from "../components/SystemCards";
 import { cfgKeys, tokenDays, tokenState, connectionBody, dollarSwitchShown, dollarLocked, connectionKey, DEFAULT_BAUD, emptyMachine, machineProblems, parseReleaseNotes, reloadAfterUpdate, splitStep, studioReplaced, toInput, updatable, lastKnown, nodePanelUrl, reloginReady, updatePhase, updatesBusy, UPDATE_LOST_AFTER_MS, validName, validPassword } from "../model";
@@ -440,6 +440,7 @@ export function AccessPage() {
           </div>
         )}
         {tokenGate.question}
+        {tokens.error != null && <ReadError error={tokens.error} retry={tokens.reload} />}
         {tokens.data && tokens.data.length === 0 && <Empty>{t("acc_tokens_empty")}</Empty>}
         {tokens.data && tokens.data.length > 0 && (
           <table className="table">

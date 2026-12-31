@@ -7,7 +7,7 @@
  * give it work. */
 import { useEffect, useState } from "react";
 import { useApp, usePolled } from "../context";
-import { Badge, Card, Empty, Progress } from "../components/ui";
+import { Badge, Card, Empty, Progress, StaleData } from "../components/ui";
 import { StartJobButton } from "../components/StartJob";
 import { ApiError } from "../api";
 import type { HeadMeasure, SpindleGuard, SpindleId } from "../types";
@@ -38,6 +38,9 @@ export function MachinePage({ id }: { id: string }) {
   const q = machineQueue(jobs.data ?? [], id);
   const tone = MACHINE_TONE[m.state];
   const operator = atLeast(session.role, "operator");
+  // the last read of the machine or of its jobs failed: what is on the page is old, so nothing here may set the machine going
+  const failure = fleet.error ?? jobs.error;
+  const old = failure != null;
   const start = async (jobId: string) => {
     try {
       await api.startJob(jobId);
@@ -49,6 +52,7 @@ export function MachinePage({ id }: { id: string }) {
   };
   return (
     <div className="stack">
+      {old && <StaleData error={failure} />}
       <Card
         title={m.name}
         wide
@@ -122,7 +126,7 @@ export function MachinePage({ id }: { id: string }) {
                   {j.by} · {duration(j.estimate_s)}
                 </small>
               </div>
-              {operator && m.state === "idle" && <StartJobButton jobId={j.id} label={t("act_start")} onStart={() => void start(j.id)} />}
+              {operator && m.state === "idle" && <StartJobButton jobId={j.id} label={t("act_start")} disabled={old} onStart={() => void start(j.id)} />}
             </div>
           ))
         )}
