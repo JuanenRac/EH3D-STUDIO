@@ -4,6 +4,11 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Added
+
+* A restart of the server that was left waiting, because it could not be told whether a job runs, is shown on the page of the updates with what it would discard, and an administrator confirms it there.
+* The keep-out boxes of a machine and their margin can be edited in its form and travel in the file of the machines.
+
 ### Fixed
 
 * The documents no longer say that nothing can be sent to a printer or that there is no page of a job, and the security policy lists everything the page keeps in the browser.

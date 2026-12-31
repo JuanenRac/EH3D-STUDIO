@@ -9,6 +9,7 @@ import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { useApp, usePolled } from "../context";
 import { Badge, Card, DangerButton, Empty, Field, ReadError } from "../components/ui";
 import { ReleaseUpload } from "../components/ReleaseUpload";
+import { RestartWaitingBox } from "../components/RestartWaitingBox";
 import { SystemCards } from "../components/SystemCards";
 import { cfgKeys, tokenDays, tokenState, connectionBody, dollarSwitchShown, dollarLocked, connectionKey, DEFAULT_BAUD, emptyMachine, machineProblems, parseReleaseNotes, reloadAfterUpdate, splitStep, studioReplaced, toInput, updatable, lastKnown, nodePanelUrl, reloginReady, updatePhase, updatesBusy, UPDATE_LOST_AFTER_MS, validName, validPassword } from "../model";
 import type { MachineProblem, UpdatePhase } from "../model";
@@ -57,6 +58,7 @@ export function MachinesPage() {
       const body: MachineInput = { ...form.m, connection: connectionBody(form.m.connection) };
       // the switch of the `$` lines is the administrator's own; a connection that takes no G-code never turns it on
       body.allow_dollar = dollarSwitchShown(body.connection.kind, session.role) && form.m.allow_dollar === true;
+      if (form.m.keepouts) body.keepouts = form.m.keepouts.map((line) => line.trim()).filter((line) => line !== "");
       if (form.isNew) await api.addMachine(body);
       else {
         const now = (await api.machines()).find((x) => x.id === form.m.id);
@@ -126,6 +128,8 @@ export function MachinesPage() {
     reload();
   };
   const problemText = (p: MachineProblem) => t(`mach_problem_${p}` as TextKey);
+  // a server of before gives no boxes and would ignore them, so its machines have no fields for them
+  const zones = !data?.length || data.some((m) => m.keepouts !== undefined);
 
   return (
     <div className="stack">
@@ -284,6 +288,24 @@ export function MachinesPage() {
               <textarea rows={6} value={form.m.cfg} onChange={(e) => set({ cfg: e.target.value })} spellCheck={false} />
             </Field>
           </div>
+          {zones && (
+            <div className="form-grid wide-fields">
+              <Field label={t("mach_keepouts")} hint={t("mach_keepouts_hint")}>
+                <textarea rows={4} spellCheck={false} data-field="keepouts" value={(form.m.keepouts ?? []).join("\n")} onChange={(e) => set({ keepouts: e.target.value.split("\n") })} />
+              </Field>
+              <Field label={t("mach_keepout_margin")} hint={t("mach_keepout_margin_hint")}>
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  step="any"
+                  data-field="keepout-margin"
+                  value={form.m.keepout_margin_mm ?? ""}
+                  onChange={(e) => set({ keepout_margin_mm: e.target.value === "" ? 1 : Number(e.target.value) })}
+                />
+              </Field>
+            </div>
+          )}
           {problems.length > 0 && <p className="error">{problems.map(problemText).join(" · ")}</p>}
           <div className="form-actions">
             <button className="primary" disabled={saving || problems.length > 0} onClick={() => void save()}>
@@ -857,6 +879,7 @@ export function UpdatesPage() {
           </p>
         )}
         {phase === "signed_out" && <ReloginBox onDone={reload} />}
+        {data.restart && <RestartWaitingBox key={data.restart.id} waiting={data.restart} onDone={reload} />}
         <table className="table">
           <thead>
             <tr>

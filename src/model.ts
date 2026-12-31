@@ -296,10 +296,11 @@ export function emptyMachine(): MachineInput {
 
 /** A machine as the server shows it, as the form edits it (the token of the node is never shown, so the field starts empty). */
 export function toInput(m: Machine): MachineInput {
+  const zones = { ...(m.keepouts ? { keepouts: m.keepouts } : {}), ...(m.keepout_margin_mm !== undefined ? { keepout_margin_mm: m.keepout_margin_mm } : {}) };
   const c = m.connection;
   const connection: MachineInput["connection"] =
     c.kind === "grbl" ? { kind: "grbl", port: c.port ?? c.address, baud: c.baud ?? DEFAULT_BAUD } : { kind: c.kind, address: c.address, token: "" };
-  return { id: m.id, name: m.name, model: m.model, station: m.station, connection, dcf: m.dcf, rcf: m.rcf, cfg: m.cfg, allow_dollar: m.allow_dollar === true, ...(m.tool_head === undefined ? {} : { tool_head: m.tool_head }) };
+  return { id: m.id, name: m.name, model: m.model, station: m.station, connection, dcf: m.dcf, rcf: m.rcf, cfg: m.cfg, allow_dollar: m.allow_dollar === true, ...(m.tool_head === undefined ? {} : { tool_head: m.tool_head }), ...zones };
 }
 
 /** The connection as the server wants it: the simulator carries nothing, a GRBL machine its port and baud rate, a node its address (and the token only when typed). */

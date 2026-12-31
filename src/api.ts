@@ -342,6 +342,8 @@ export class Api {
   updates = () => this.request<UpdatesView>("GET", "/updates");
   checkUpdates = () => this.request<unknown>("POST", "/updates/check", {});
   applyUpdates = (components: string[]) => this.request<unknown>("POST", "/updates/apply", { components });
+  /** Confirms the restart that waits, naming it and the jobs the person was shown. Never sent again by itself. */
+  restartServer = (id: string, jobs: string[]) => this.request<unknown>("POST", "/updates/restart", { id, jobs, confirm: true });
   /** Puts back the version that the last update of those services left behind. */
   undoUpdates = (components: string[]) => this.request<unknown>("POST", "/updates/undo", { components });
   /** Empties the list of the jobs that the update helper did before. */
