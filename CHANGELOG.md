@@ -6,6 +6,11 @@ All notable changes to this project are documented here.
 
 ### Fixed
 
+* The alert for a waiting job now fires when a different job starts waiting while another one leaves, not only when the count grows.
+* A machine held by its own interlock is no longer shown as free on the station pages, a failed copy of a key is shown as an error, and a verified restore is confirmed on screen.
+* A fault while drawing a page no longer leaves the window empty: the page says so, offers to reload, and the stop buttons stay.
+* State badges carry a shape as well as a colour.
+* A byte order mark is no longer silently dropped from the records of a fabrication package before they are checked.
 - **Delicate actions are asked twice** (deleting a job from the list, the live adjustment of a laser, the spindle and its protection); the adjustment does not move to another machine when the chosen one goes; signing in again on the updates page asks for the second step; a late sign-out does not end a new login; and the first set-up can be followed by a sign-in that failed.
 - **Nothing is lost or mixed up without saying it:** every project of an application is listed, not only the first 200; an answer that arrives late does not put another project or its reports on the page; fabrication asks before dropping edits that are not saved and does not save a value it cannot read; the tool changer leaves a request it cannot read; and a severity that is not known is shown as a warning.
 - **Machines:** a form opened before another person saved the same machine does not write over that change; the export carries the kind of tool head and says what does not travel, and the import names what it does not read.

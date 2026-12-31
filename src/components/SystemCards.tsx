@@ -141,6 +141,7 @@ function BackupCard() {
       await api.restoreBackup(opening, proof);
       setOpening("");
       setFile(null);
+      say(t("bk_restore_ready"), "ok");
     });
   return (
     <Card title={t("bk_title")} wide>

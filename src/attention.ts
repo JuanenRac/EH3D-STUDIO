@@ -8,9 +8,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { Api } from "./api";
 
-/** Is there a new reason to call the person: more jobs wait than the last time we looked. */
-export function shouldAlert(before: number, now: number): boolean {
-  return now > before;
+/** Is there a new reason to call the person: a job waits now that did not wait the last time we looked. The count alone would miss one job that leaves while another arrives. */
+export function shouldAlert(before: readonly string[], now: readonly string[]): boolean {
+  return now.some((id) => !before.includes(id));
 }
 
 /** The title of the page: `(2) EH3D Studio` while two jobs wait. */
@@ -44,7 +44,7 @@ export function beep() {
 
 /** Looks now and then (every `seconds`, at least 5) for the jobs that wait, keeps the title up to date and, with `alerts`, calls the person. */
 export function useAttention(api: Api, signedIn: boolean, seconds: number, alerts: boolean, message: string) {
-  const last = useRef(0);
+  const last = useRef<string[]>([]);
   const alertsRef = useRef(alerts);
   alertsRef.current = alerts;
   const messageRef = useRef(message);
@@ -59,9 +59,9 @@ export function useAttention(api: Api, signedIn: boolean, seconds: number, alert
       api.jobs({ state: "waiting_operator" }).then(
         (jobs) => {
           if (!alive) return;
-          const n = jobs.length;
-          document.title = titleFor(n);
-          if (alertsRef.current && shouldAlert(last.current, n)) {
+          const ids = jobs.map((j) => j.id);
+          document.title = titleFor(ids.length);
+          if (alertsRef.current && shouldAlert(last.current, ids)) {
             beep();
             try {
               if ("Notification" in window && Notification.permission === "granted") new Notification("EH3D Studio", { body: messageRef.current });
@@ -69,7 +69,7 @@ export function useAttention(api: Api, signedIn: boolean, seconds: number, alert
               /* a browser without notifications */
             }
           }
-          last.current = n;
+          last.current = ids;
         },
         () => undefined,
       );

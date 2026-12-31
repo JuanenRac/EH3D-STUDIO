@@ -57,11 +57,11 @@ describe("the title and the alert", () => {
   });
 
   it("calls the person only when more jobs wait than the last time", () => {
-    expect(shouldAlert(0, 1)).toBe(true);
-    expect(shouldAlert(1, 2)).toBe(true);
-    expect(shouldAlert(2, 2)).toBe(false);
-    expect(shouldAlert(3, 1)).toBe(false);
-    expect(shouldAlert(0, 0)).toBe(false);
+    expect(shouldAlert([], ["a"])).toBe(true);
+    expect(shouldAlert(["a"], ["a", "b"])).toBe(true);
+    expect(shouldAlert(["a", "b"], ["b", "a"])).toBe(false);
+    expect(shouldAlert(["a", "b", "c"], ["a"])).toBe(false);
+    expect(shouldAlert([], [])).toBe(false);
   });
 });
 

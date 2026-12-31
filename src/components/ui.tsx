@@ -43,7 +43,13 @@ export function Progress({ percent, tone }: { percent: number; tone?: "run" | "w
 }
 
 export function Badge({ tone, children }: { tone: "ok" | "run" | "wait" | "bad" | "dim"; children: ReactNode }) {
-  return <span className={`badge ${tone}`}>{children}</span>;
+  // the shape of the mark says the state too, so it is not told by colour alone
+  return (
+    <span className={`badge ${tone}`}>
+      <i className={`mark mark-${tone}`} aria-hidden="true" />
+      {children}
+    </span>
+  );
 }
 
 /** A delete button that needs a second click (the second click is the confirmation; leaving the button cancels it). */

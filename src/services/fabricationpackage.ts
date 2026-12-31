@@ -106,7 +106,7 @@ export function asksForThisProject(prepared: Prepared, projectId: string, public
   const label = "eh3d-project-signature-v1\n";
   try {
     const bytes = Uint8Array.from(atob(prepared.to_sign), (c) => c.charCodeAt(0));
-    const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    const text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
     if (!text.startsWith(label)) return false;
     const record = strictJson(text.slice(label.length)) as { id?: unknown };
     return record.id === projectId;
@@ -136,7 +136,7 @@ export function signCommand(source: string): string {
 export async function projectIdOf(file: Blob): Promise<string> {
   const entry = (await entriesOf(file)).get("project.json");
   if (!entry) throw new Error("no project.json");
-  const record = strictJson(new TextDecoder("utf-8", { fatal: true }).decode(await readEntry(file, entry, MOST_PROJECT_RECORD))) as { id?: unknown };
+  const record = strictJson(new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(await readEntry(file, entry, MOST_PROJECT_RECORD))) as { id?: unknown };
   if (typeof record?.id !== "string" || record.id === "") throw new Error("no project id");
   return record.id;
 }

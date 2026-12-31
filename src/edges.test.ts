@@ -17,11 +17,11 @@ const KEYS = Object.keys(ROWS) as TextKey[];
 
 describe("the alert and the title of the page", () => {
   it("alerts only when more jobs wait than before", () => {
-    expect(shouldAlert(0, 1)).toBe(true);
-    expect(shouldAlert(1, 3)).toBe(true);
-    expect(shouldAlert(2, 2)).toBe(false);
-    expect(shouldAlert(3, 1)).toBe(false);
-    expect(shouldAlert(0, 0)).toBe(false);
+    expect(shouldAlert([], ["a"])).toBe(true);
+    expect(shouldAlert(["a"], ["a", "b", "c"])).toBe(true);
+    expect(shouldAlert(["a", "b"], ["b", "a"])).toBe(false);
+    expect(shouldAlert(["a", "b", "c"], ["a"])).toBe(false);
+    expect(shouldAlert([], [])).toBe(false);
   });
 
   it("counts the jobs that wait in the title and goes back to the plain one", () => {
