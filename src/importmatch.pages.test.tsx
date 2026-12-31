@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { text as say } from "./i18n";
 import { FactoryPage } from "./pages/FactoryPage";
 import { ProjectsPage } from "./pages/ProjectsPage";
-import { box, button, click, pick, settle, show, text, unmount } from "./services/pagekit";
+import { box, button, click, pick, settle, show, text, type, unmount } from "./services/pagekit";
 import { json, refusal } from "./services/testkit";
 import type { Handler } from "./services/testkit";
 import { StoreClient } from "./services/store";
@@ -58,6 +58,28 @@ describe("importing a container over a project that has files", () => {
     expect(text()).toContain(say("en", "pj_import_changed"));
     expect(reads()).toBeGreaterThan(before);
     expect(p.sent()).toEqual(["POST /apps/studio/projects/p-1/import"]);
+    expect(button(say("en", "pj_conflict_overwrite"))).toBeUndefined();
+  });
+});
+
+describe("a file left over from a refused upload", () => {
+  it("is forgotten when the notice is closed", async () => {
+    await show(
+      <ProjectsPage route="" />,
+      routes({
+        "PUT /apps/studio/projects/p-1/files/content": () => refusal(412, "precondition_failed"),
+        "PUT /apps/studio/projects/p-1": () => refusal(412, "precondition_failed"),
+      }),
+    );
+    await click(row("Board A"));
+    await pick(box!.querySelector('form.upload input[type="file"]'), [file()]);
+    await click(button(say("en", "act_upload")));
+    expect(button(say("en", "pj_conflict_overwrite"))).toBeTruthy();
+    await click(button(say("en", "act_close")));
+    const name = [...box!.querySelectorAll<HTMLInputElement>("input")].find((i) => i.value === "Board A");
+    await type(name, "Board A2");
+    await click(button(say("en", "act_save")));
+    expect(text()).toContain(say("en", "pj_conflict_reload"));
     expect(button(say("en", "pj_conflict_overwrite"))).toBeUndefined();
   });
 });
