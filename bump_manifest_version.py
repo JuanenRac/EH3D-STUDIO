@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 # =============================================================================
-# <REPO> - Manifest-backed build version utility
+# EH3D-STUDIO - Manifest-backed build version utility
 # Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
 # GPL-3.0-or-later - see LICENSE
 # =============================================================================
 """Increment or synchronize a repository-native version and its manifest.
 
-This file is intentionally copied to each <REPO> repository root so
+This file is intentionally copied to a repository root so
 its build scripts work from a normal standalone checkout.  It reads only the
-repository's own ``urtc.project.json``; there is no project catalogue or
+repository's own ``eh3d.project.json``; there is no project catalogue or
 per-project conditional logic in this utility.
 """
 
@@ -21,7 +21,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parent
-MANIFEST_PATH = ROOT / "urtc.project.json"
+MANIFEST_PATH = ROOT / "eh3d.project.json"
 CHANGELOG_PATH = ROOT / "CHANGELOG.md"
 
 
@@ -57,6 +57,10 @@ def next_version(value: str) -> str:
 _THREE_GROUPS = re.compile(r"(\([^()]*\))\\.(\([^()]*\))\\.(\([^()]*\))(?!\(\?:\\.)")
 
 
+_ONE_GROUP = r"(\d+\.\d+\.\d+)"
+_ONE_GROUP_WIDE = r"(\d+\.\d+\.\d+(?:\.\d+)?)"
+
+
 def with_optional_fourth_group(pattern: str) -> str:
     """Let a native-version pattern also match a fourth `.N` component.
 
@@ -65,6 +69,8 @@ def with_optional_fourth_group(pattern: str) -> str:
     already has it is returned unchanged. Patterns that keep the components in
     separate fields (a mapping) never reach this function.
     """
+    if _ONE_GROUP in pattern:
+        return pattern.replace(_ONE_GROUP, _ONE_GROUP_WIDE)
     match = _THREE_GROUPS.search(pattern)
     if match is None:
         return pattern
@@ -95,6 +101,8 @@ def read_version(text: str, pattern: str | dict[str, str]) -> str:
                 version += "." + build.group(1)
         return version
     match = re.search(with_optional_fourth_group(pattern), text, re.MULTILINE)
+    if match is not None and len(match.groups()) == 1:
+        return match.group(1)
     if match is None or len(match.groups()) < 3:
         raise ValueError("native version was not found")
     parts = [match.group(index) for index in (1, 2, 3)]
@@ -122,6 +130,8 @@ def replace_version(text: str, pattern: str | dict[str, str], version: str) -> s
             text = text[:start] + value + text[end:]
         return text
     match = re.search(with_optional_fourth_group(pattern), text, re.MULTILINE)
+    if match is not None and len(match.groups()) == 1:
+        return text[: match.start(1)] + version + text[match.end(1) :]
     if match is None or len(match.groups()) < 3:
         raise ValueError("native version was not found")
     last = 4 if len(match.groups()) >= 4 and match.group(4) is not None else 3
@@ -190,7 +200,7 @@ def ensure_changelog_version(version: str) -> bool:
 
     entry = (
         f"## [{version}]\n\n"
-        "- Build version synchronized with `urtc.project.json` and the "
+        "- Build version synchronized with `eh3d.project.json` and the "
         "repository-native version source.\n\n"
     )
     previous = re.search(r"(?m)^##+\s+\[?\d+\.\d+\.\d+", text)
@@ -258,7 +268,7 @@ def main() -> int:
             if added:
                 print(f"Changelog synchronized: {current}")
             sync_package_lock(current)
-            print(f"<REPO> version: v{current} -> v{current} (already synchronized)")
+            print(f"EH3D-STUDIO version: v{current} -> v{current} (already synchronized)")
             return 0
         expected = next_version(declared)
         if current != expected:
@@ -275,7 +285,7 @@ def main() -> int:
         write_manifest(manifest)
         ensure_changelog_version(current)
         sync_package_lock(current)
-        print(f"<REPO> version: v{declared} -> v{current}")
+        print(f"EH3D-STUDIO version: v{declared} -> v{current}")
         return 0
 
     if current != declared:
@@ -295,7 +305,7 @@ def main() -> int:
     write_manifest(manifest)
     ensure_changelog_version(new)
     sync_package_lock(new)
-    print(f"<REPO> version: v{current} -> v{new}")
+    print(f"EH3D-STUDIO version: v{current} -> v{new}")
     return 0
 
 

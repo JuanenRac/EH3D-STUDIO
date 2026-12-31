@@ -6,6 +6,7 @@ All notable changes to this project are documented here.
 
 ### Fixed
 
+* The version utility reads the manifest of this repository and can bump its version; before, it looked for a file that does not exist here.
 * The alert for a waiting job now fires when a different job starts waiting while another one leaves, not only when the count grows.
 * A machine held by its own interlock is no longer shown as free on the station pages, a failed copy of a key is shown as an error, and a verified restore is confirmed on screen.
 * A fault while drawing a page no longer leaves the window empty: the page says so, offers to reload, and the stop buttons stay.
