@@ -6,6 +6,7 @@ All notable changes to this project are documented here.
 
 ### Fixed
 
+- **A project container is imported over a project only as it was seen** (needs a server that asks for `If-Match` on the import; tried only against doubles): the tag of the project goes with the file; when the project changed since, nothing is imported, it is read again, the page says so and does not send it again by itself. Over a project that has files the page asks first, and closing a conflict forgets the file that was waiting to be written over.
 - **`build.bat` and `test.bat` end with the code of what failed**, with and without the live panel, and a failed install of the packages stops them.
 - **An answer of success that is not of the server is an error:** a proxy or a sign-in page answering with a page no longer reads as an emergency stop, a started job or a saved setting. A stop answered that way is shown as not delivered, in the box that stays until it is closed.
 - **A restarted server is noticed by the live events:** its numbering starts again, so the list is emptied and the state and the notifications are asked for again.

@@ -12,6 +12,7 @@ import type { Dispatch as ReactDispatch } from "react";
 import { useApp } from "../context";
 import { Badge, Card, DangerButton, Empty, Field } from "../components/ui";
 import { explorerReducer, INITIAL_EXPLORER } from "../services/explorer";
+import type { ConflictNotice } from "../services/explorer";
 import { readPicked, saveBytes, useNowS, whenText } from "../services/format";
 import { STUDIO_APP, useFeed, useServices } from "../services/context";
 import { affects } from "../services/events";
@@ -150,7 +151,7 @@ export function ProjectsPage({ route }: { route: string }) {
     try {
       const p = await store.create(name);
       if (newBox) {
-        const r = await store.importContainer(p.id, await readPicked(newBox));
+        const r = await store.importContainer(p.id, await readPicked(newBox), p.etag);
         say(t("pj_imported", { n: r.imported, u: r.unchanged }), "ok");
       } else {
         say(t("up_state_done"), "ok");
@@ -309,7 +310,7 @@ function ProjectDetail({
 }: {
   project: StoreProject;
   file: string | null;
-  conflict: { problem: WriteProblem; name: string; detail: string } | null;
+  conflict: ConflictNotice | null;
   collapsed: string[];
   dispatch: Dispatch;
   reload: () => Promise<void>;
@@ -422,13 +423,37 @@ function ProjectDetail({
       saveBytes(await store.exportContainer(id), downloadName(project.name, ".eh3dproj"), "application/zip");
     });
 
-  const importInto = (f: File | null) => {
-    if (!f) return;
+  // the container that was picked waits for the person to say that its files go over the ones of the project
+  const [asked, setAsked] = useState<File | null>(null);
+  const importNow = (f: File) => {
+    setAsked(null);
     void run(async () => {
-      const r = await store.importContainer(id, await readPicked(f));
-      say(t("pj_imported", { n: r.imported, u: r.unchanged }), "ok");
+      // a file left over from an earlier refused upload is not what a conflict of this import is about
+      pending.current = null;
+      try {
+        // the tag of the project the person is looking at
+        const r = await store.importContainer(id, await readPicked(f), project.etag);
+        dispatch({ type: "conflict", notice: null });
+        say(t("pj_imported", { n: r.imported, u: r.unchanged }), "ok");
+      } catch (e) {
+        if (!isConflict(e)) throw e;
+        // nothing was imported: the project is read again and the person decides; the page does not send it again by itself
+        dispatch({ type: "conflict", notice: { problem: writeProblem(e), name: "", detail: "", imported: true } });
+      }
       await reload();
     });
+  };
+  const importInto = (input: HTMLInputElement) => {
+    const f = input.files?.[0] ?? null;
+    // the same file can be picked again
+    input.value = "";
+    if (!f) return;
+    if (project.files.length === 0) importNow(f);
+    else setAsked(f);
+  };
+  const closeConflict = () => {
+    pending.current = null;
+    dispatch({ type: "conflict", notice: null });
   };
 
   const takeLock = () =>
@@ -535,14 +560,14 @@ function ProjectDetail({
       {conflict && (
         <div className="warn-box" role="alert">
           <strong>{conflict.name ? `${conflict.name}: ` : ""}</strong>
-          {CONFLICT_TEXT[conflict.problem] ? t(CONFLICT_TEXT[conflict.problem]!) : null}
+          {conflict.imported && conflict.problem !== "locked" ? t("pj_import_changed") : CONFLICT_TEXT[conflict.problem] ? t(CONFLICT_TEXT[conflict.problem]!) : null}
           {conflict.problem === "locked" && project.lock ? ` ${t("pj_lock_by", { who: project.lock.holder })}` : null}
           <div className="form-actions">
             <button onClick={() => void reload()}>{t("pj_conflict_reload")}</button>
             {pending.current && canWrite && conflict.problem !== "locked" && (
               <DangerButton label={t("pj_conflict_overwrite")} onConfirm={() => void overwrite()} />
             )}
-            <button onClick={() => dispatch({ type: "conflict", notice: null })}>{t("act_close")}</button>
+            <button onClick={closeConflict}>{t("act_close")}</button>
           </div>
         </div>
       )}
@@ -631,9 +656,22 @@ function ProjectDetail({
               </button>
               <label className="button">
                 {t("mach_import")} .eh3dproj
-                <input type="file" hidden accept=".eh3dproj,application/zip" disabled={writeBlocked || blockedByOther} onChange={(e) => importInto(e.target.files?.[0] ?? null)} />
+                <input type="file" hidden accept=".eh3dproj,application/zip" disabled={writeBlocked || blockedByOther} onChange={(e) => importInto(e.target)} />
               </label>
             </div>
+            {asked && (
+              <div className="warn-box" role="alert">
+                <p>{t("pj_import_confirm", { file: asked.name, n: project.files.length })}</p>
+                <div className="form-actions">
+                  <button type="button" className="danger" disabled={writeBlocked || blockedByOther} onClick={() => importNow(asked)}>
+                    {t("act_confirm")}
+                  </button>
+                  <button type="button" onClick={() => setAsked(null)}>
+                    {t("act_cancel")}
+                  </button>
+                </div>
+              </div>
+            )}
           </form>
         ) : (
           <p className="hint">{t("svc_read_only")}</p>

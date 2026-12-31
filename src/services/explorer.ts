@@ -39,6 +39,8 @@ export interface ConflictNotice {
   problem: WriteProblem;
   name: string;
   detail: string;
+  /** The refused write was the import of a container, which is never sent again by the page. */
+  imported?: boolean;
 }
 
 export interface ExplorerState {

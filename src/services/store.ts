@@ -77,8 +77,10 @@ export class StoreClient {
   lock = async (id: string, ttlS?: number) => (await this.http.json<StoreLockState>("PUT", `${this.base(id)}/lock`, { query: { ttl_s: ttlS }, json: {} })).lock;
   unlock = (id: string, force = false) => this.http.json<unknown>("DELETE", `${this.base(id)}/lock`, { query: { force: force ? "true" : undefined } });
 
-  /** Imports an `.eh3dproj` container: every entry becomes a new version of the file of that name, all of it or none. */
-  importContainer = (id: string, bytes: Uint8Array) => this.http.json<StoreImportResult>("POST", `${this.base(id)}/import`, { bytes, contentType: "application/octet-stream", transfer: true });
+  /** Imports an `.eh3dproj` container: every entry becomes a new version of the file of that name, all of it or none. Over a project that has files the server asks for the
+   * revision the person saw (`etag` of the project) in `If-Match`: 428 without it, 412 when the project changed since. */
+  importContainer = (id: string, bytes: Uint8Array, etag?: string) =>
+    this.http.json<StoreImportResult>("POST", `${this.base(id)}/import`, { bytes, contentType: "application/octet-stream", transfer: true, headers: etag ? { "if-match": quoteTag(etag) } : {} });
   /** The current files as an `.eh3dproj` container (`spec` 1.0 or 1.1). */
   async exportContainer(id: string, spec?: "1.0" | "1.1"): Promise<Uint8Array> {
     const r = await this.http.send("GET", `${this.base(id)}/export`, { query: { spec }, transfer: true, maxDownload: EXPORT_MAX_BYTES });
