@@ -113,6 +113,8 @@ export interface StartSummary {
   warnings: WarningEntry[];
   /** The paths of a routing job are moved by the radius of the cutter: what is drawn is what is cut. */
   cutterApplied: boolean;
+  /** What the job asks beyond the spindle, when the switch of the machine only warns. */
+  spindle: SpindleFinding[];
   /** The exact plan goes past the course of an axis. */
   outOfCourse: boolean;
 }
@@ -128,6 +130,7 @@ export function startSummary(view: JobView): StartSummary {
     seconds: reach ? reach.seconds : view.estimate_s,
     reach,
     warnings: warningEntries(view),
+    spindle: view.spindle_warnings ?? [],
     outOfCourse: reach ? !reach.within_course : false,
     cutterApplied: view.cutter_applied === true,
   };
