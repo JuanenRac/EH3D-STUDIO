@@ -25,6 +25,7 @@ afterEach(async () => {
 describe("the alert of a waiting job", () => {
   it("fires when one job leaves and another arrives", () => {
     expect(shouldAlert(["a"], ["b"])).toBe(true);
+    expect(shouldAlert(["b"], ["a"])).toBe(true);
     expect(shouldAlert(["a"], ["a"])).toBe(false);
   });
 });
