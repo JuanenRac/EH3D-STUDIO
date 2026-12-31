@@ -326,11 +326,11 @@ describe("the machines of the plugins and their safety", () => {
     expect(box!.querySelector("[data-estop-lost]")).toBeNull();
   });
 
-  it("offers an operator no emergency stop for a machine that is held or a plugin with no way to stop, and no release at all", async () => {
+  it("keeps the emergency stop of a held machine for an operator, offers none for a plugin with no way to stop, and no release at all", async () => {
     await machinesTab("operator");
-    expect(rowButtons("Printer")).toEqual([]);
-    expect(rowButtons("Old router")).toEqual([]);
-    expect(rowButtons("Spare laser")).toEqual([]);
+    expect(rowButtons("Printer")).toEqual(["Emergency stop"]);
+    expect(rowButtons("Old router")).toEqual(["Emergency stop"]);
+    expect(rowButtons("Spare laser")).toEqual(["Emergency stop"]);
     expect(rowButtons("Plain demo")).toEqual([]);
     expect(box!.textContent).not.toContain("Release the latch");
   });
