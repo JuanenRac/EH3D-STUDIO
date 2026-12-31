@@ -568,3 +568,33 @@ export function cfgKeys(cfg: string): string[] {
     .filter((l) => l !== "" && !l.startsWith("#") && !l.startsWith(";") && l.includes("="))
     .map((l) => l.slice(0, l.indexOf("=")).trim());
 }
+
+/** The key of a line of a configuration, in lower case, or nothing for a comment and a line without `=`. */
+function cfgLineKey(line: string): string | null {
+  const l = line.trim();
+  if (l.startsWith("#") || l.startsWith(";") || !l.includes("=")) return null;
+  return l.slice(0, l.indexOf("=")).trim().toLowerCase();
+}
+
+/** What a configuration says for a key (the last line wins, as the server reads it); empty when it says nothing. */
+export function cfgValue(cfg: string, key: string): string {
+  const line = cfg.split(/\r?\n/).filter((l) => cfgLineKey(l) === key).pop();
+  return line === undefined ? "" : line.slice(line.indexOf("=") + 1).trim();
+}
+
+/** The configuration with one key set: its first line is rewritten, any other line of the key is taken out, and the rest stays as it was. */
+export function setCfgValue(cfg: string, key: string, value: string): string {
+  const end = cfg.includes("\r\n") ? "\r\n" : "\n";
+  const lines = cfg.split(/\r?\n/);
+  const first = lines.findIndex((l) => cfgLineKey(l) === key);
+  if (first < 0) {
+    const before = cfg === "" || cfg.endsWith("\n") ? cfg : cfg + end;
+    return `${before}${key} = ${value}${end}`;
+  }
+  return lines.flatMap((l, i) => (i === first ? [`${key} = ${value}`] : cfgLineKey(l) === key ? [] : [l])).join(end);
+}
+
+/** The fingerprint a node showed, in the text of the server's refusal of its certificate. */
+export function shownCertificate(detail: string): string | null {
+  return /(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])/i.exec(detail)?.[0].toLowerCase() ?? null;
+}

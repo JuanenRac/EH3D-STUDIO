@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 import { useApp, usePolled } from "../context";
 import { Badge, Card, Empty, Progress } from "../components/ui";
 import { StartJobButton } from "../components/StartJob";
+import { HeadCertificate } from "../components/HeadCertificate";
 import { ApiError } from "../api";
 import type { HeadMeasure, SpindleGuard, SpindleId } from "../types";
 import { LIGHT_TONES } from "../types";
@@ -332,7 +333,7 @@ function CameraPicture({ machine }: { machine: string }) {
 /** The node of the drill head of this machine, through the server: what it says, its camera and a measure of the table. Not shown when the machine has no node. */
 function HeadCard({ id, operator }: { id: string; operator: boolean }) {
   const { api, t, err, say, refreshS } = useApp();
-  const { data, error } = usePolled(() => api.headStatus(id), refreshS || 5, [id]);
+  const { data, error, reload } = usePolled(() => api.headStatus(id), refreshS || 5, [id]);
   const [camera, setCamera] = useState(false);
   const [measure, setMeasure] = useState<HeadMeasure | null>(null);
   const [busy, setBusy] = useState(false);
@@ -363,7 +364,11 @@ function HeadCard({ id, operator }: { id: string; operator: boolean }) {
         </>
       }
     >
-      {error != null && !data && <p className="error">{err(error)}</p>}
+      {error instanceof ApiError && (error.code === "node_certificate_unconfirmed" || error.code === "node_certificate_changed") ? (
+        <HeadCertificate machine={id} error={error} onAccepted={reload} />
+      ) : (
+        error != null && !data && <p className="error">{err(error)}</p>
+      )}
       {data && (
         <div className="plan-grid">
           <dl className="facts">
