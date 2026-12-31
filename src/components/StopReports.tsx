@@ -6,12 +6,19 @@
 /* What a page says after the stop of one machine: a notice for how it ended and, when the stop did not arrive, a box that stays until the person closes it, because the machine
  * may still be moving or firing. GPL-3.0-or-later. */
 import { useCallback, useState } from "react";
+import { ApiError } from "../api";
 import { useApp } from "../context";
 import type { TextKey } from "../i18n";
 import { readStop } from "../services/safety";
 import type { StopKind } from "../services/safety";
 
 const WORDS: Record<Exclude<StopKind, "lost">, TextKey> = { stopped: "stop_answer_stopped", simulated: "stop_answer_simulated", sent: "stop_answer_sent", unconfirmed: "stop_answer_sent", idle: "stop_answer_idle" };
+
+/** For the `catch` of a stop: an answer of success that is not of the server says nothing about the machine, so it is reported as a stop that was not delivered. */
+export function unreadStop(e: unknown): null {
+  if (e instanceof ApiError && e.code === "bad_response") return null;
+  throw e;
+}
 
 export function useStopReports() {
   const { t, say } = useApp();
