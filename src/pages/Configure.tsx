@@ -12,7 +12,7 @@ import { ReleaseUpload } from "../components/ReleaseUpload";
 import { SystemCards } from "../components/SystemCards";
 import { cfgKeys, tokenDays, tokenState, connectionBody, dollarSwitchShown, dollarLocked, connectionKey, DEFAULT_BAUD, emptyMachine, machineProblems, parseReleaseNotes, reloadAfterUpdate, splitStep, studioReplaced, toInput, updatable, lastKnown, nodePanelUrl, reloginReady, updatePhase, updatesBusy, UPDATE_LOST_AFTER_MS, validName, validPassword } from "../model";
 import type { MachineProblem, UpdatePhase } from "../model";
-import { copyId, isWebLink, machineExport, machineImport } from "../jobtools";
+import { copyId, isWebLink, machineExport, machineImport, unknownMachineMembers } from "../jobtools";
 import { copyText } from "../clipboard";
 import { provisioningScopes, roleScopes, scopesForRole } from "../services/scopes";
 import { ApiError } from "../api";
@@ -42,7 +42,8 @@ function NodePanelLink({ address }: { address: string | undefined }) {
 export function MachinesPage() {
   const { api, session, t, err, say } = useApp();
   const { data, error, reload } = usePolled(() => api.machines(), 0);
-  const [form, setForm] = useState<{ isNew: boolean; m: MachineInput } | null>(null);
+  // `base` is the machine as it was read when its form was opened: what is saved goes over that, not over what another person saved since
+  const [form, setForm] = useState<{ isNew: boolean; m: MachineInput; base?: string } | null>(null);
   const [saving, setSaving] = useState(false);
 
   const problems: MachineProblem[] = form ? machineProblems(form.m) : [];
@@ -57,7 +58,16 @@ export function MachinesPage() {
       // the switch of the `$` lines is the administrator's own; a connection that takes no G-code never turns it on
       body.allow_dollar = dollarSwitchShown(body.connection.kind, session.role) && form.m.allow_dollar === true;
       if (form.isNew) await api.addMachine(body);
-      else await api.updateMachine(form.m.id, body);
+      else {
+        const now = (await api.machines()).find((x) => x.id === form.m.id);
+        if (JSON.stringify(now) !== form.base) {
+          // the server takes no version of a machine, so it is asked again just before writing
+          say(t("mach_changed"), "error");
+          reload();
+          return;
+        }
+        await api.updateMachine(form.m.id, body);
+      }
       say(t("mach_saved"), "ok");
       setForm(null);
       reload();
@@ -83,10 +93,13 @@ export function MachinesPage() {
     a.download = "eh3d-machines.json";
     a.click();
     URL.revokeObjectURL(url);
+    // the tokens of the nodes and the permission of the `$` lines stay on this server
+    if ((data ?? []).some((m) => m.allow_dollar === true || m.connection.token_set)) say(t("mach_export_left"), "ok");
   };
   const importFile = async (file: File | undefined) => {
     if (!file) return;
-    const list = machineImport(await file.text());
+    const read = await file.text();
+    const list = machineImport(read);
     if (!list) {
       say(t("mach_import_bad"), "error");
       return;
@@ -107,7 +120,9 @@ export function MachinesPage() {
         skipped += 1;
       }
     }
-    say(t("mach_imported", { n: made, skipped }), skipped > 0 && made === 0 ? "error" : "ok");
+    const left = unknownMachineMembers(read);
+    const said = t("mach_imported", { n: made, skipped });
+    say(left.length > 0 ? `${said} ${t("mach_import_left", { names: left.join(", ") })}` : said, skipped > 0 && made === 0 ? "error" : "ok");
     reload();
   };
   const problemText = (p: MachineProblem) => t(`mach_problem_${p}` as TextKey);
@@ -168,7 +183,7 @@ export function MachinesPage() {
                   </td>
                   <td>{cfgKeys(m.cfg).length}</td>
                   <td className="row-actions">
-                    <button onClick={() => setForm({ isNew: false, m: toInput(m) })}>{t("act_edit")}</button>
+                    <button onClick={() => setForm({ isNew: false, m: toInput(m), base: JSON.stringify(m) })}>{t("act_edit")}</button>
                     <button onClick={() => setForm({ isNew: true, m: { ...toInput(m), allow_dollar: false, id: copyId(m.id, (data ?? []).map((x) => x.id)), name: `${m.name} (${t("mach_copy")})` } })}>{t("act_copy")}</button>
                     <DangerButton label={t("act_delete")} onConfirm={() => void remove(m.id)} />
                   </td>

@@ -348,8 +348,9 @@ export function totals(jobs: JobSummary[]): { done: number; failed: number; hole
 // ---- machines moved between servers
 
 /** A machine as a file to keep: the node's token is never in it (the server does not give it away). */
-export function machineExport(machines: { id: string; name: string; model: string; station: string; connection: { kind: string; address: string; port?: string; baud?: number }; dcf: string; rcf: string; cfg: string }[]): string {
+export function machineExport(machines: { id: string; name: string; model: string; station: string; connection: { kind: string; address: string; port?: string; baud?: number }; dcf: string; rcf: string; cfg: string; tool_head?: string }[]): string {
   const clean = machines.map((m) => ({
+    ...(m.tool_head ? { tool_head: m.tool_head } : {}),
     id: m.id,
     name: m.name,
     model: m.model,
@@ -363,7 +364,7 @@ export function machineExport(machines: { id: string; name: string; model: strin
 }
 
 /** The machines of a file made by machineExport, or null when it is not one. */
-export function machineImport(text: string): { id: string; name: string; model: string; station: string; connection: { kind: "node" | "demo" | "grbl"; address?: string; port?: string; baud?: number }; dcf: string; rcf: string; cfg: string }[] | null {
+export function machineImport(text: string): { id: string; name: string; model: string; station: string; connection: { kind: "node" | "demo" | "grbl"; address?: string; port?: string; baud?: number }; dcf: string; rcf: string; cfg: string; tool_head?: string }[] | null {
   try {
     const v = JSON.parse(text) as { eh3d_machines?: number; machines?: unknown };
     if (v.eh3d_machines !== 1 || !Array.isArray(v.machines)) return null;
@@ -372,6 +373,7 @@ export function machineImport(text: string): { id: string; name: string; model: 
       const c = (raw.connection ?? {}) as { kind?: string; address?: string; port?: string; baud?: number };
       if (typeof raw.id !== "string" || typeof raw.name !== "string") return null;
       out.push({
+        ...(raw.tool_head === "spindle" || raw.tool_head === "laser" ? { tool_head: raw.tool_head as string } : {}),
         id: raw.id,
         name: raw.name,
         model: typeof raw.model === "string" ? raw.model : "ccd-mtc",
@@ -390,6 +392,18 @@ export function machineImport(text: string): { id: string; name: string; model: 
     return out;
   } catch {
     return null;
+  }
+}
+
+/** The names of the members of the machines of a file that this page does not read, so that it can say what it left out. */
+export function unknownMachineMembers(text: string): string[] {
+  const known = new Set(["id", "name", "model", "station", "connection", "dcf", "rcf", "cfg", "tool_head"]);
+  try {
+    const v = JSON.parse(text) as { machines?: unknown };
+    if (!Array.isArray(v.machines)) return [];
+    return [...new Set(v.machines.flatMap((m: unknown) => (typeof m === "object" && m !== null ? Object.keys(m) : [])))].filter((k) => !known.has(k));
+  } catch {
+    return [];
   }
 }
 

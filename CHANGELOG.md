@@ -6,6 +6,7 @@ All notable changes to this project are documented here.
 
 ### Fixed
 
+- **Machines:** a form opened before another person saved the same machine does not write over that change; the export carries the kind of tool head and says what does not travel, and the import names what it does not read.
 - **What is about to be made is said whole:** the summary before a start shows the warnings of the spindle; two files of the same kind are refused instead of the last one winning, the files that are not read are named; and copies that fail half way say how many were made, and asking again makes only the rest.
 - **The stop of a job of the queue behaves as every other stop** (a short wait, once more when no answer comes, and "the stop did not arrive" instead of a general error), and a stop that found no job says that there was nothing to stop.
 - **Old data is marked as old and a failed read is never shown as "there is nothing":** the page of a machine (which also stops offering Start), the machines by station, the nodes, the open project, the queue, the notifications, the scheduled jobs, the tokens, and the cards of health, backups and the second step of the sign-in say that the reading failed, and offer to try again.
