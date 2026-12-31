@@ -76,6 +76,8 @@ export function readStop(answer: unknown): { kind: StopKind; detail: string } {
     return { kind: "lost", detail };
   }
   if (controller?.sent === false || a.printer_reached === false || a.ok === false) return { kind: "lost", detail };
+  // no job was active: nothing was stopped, and saying "sent" would let the person think it was
+  if (a.stopped === false && a.job === null) return { kind: "idle", detail };
   return { kind: "sent", detail };
 }
 

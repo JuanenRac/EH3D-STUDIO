@@ -250,7 +250,7 @@ export function WorkPage({ route }: { route: string }) {
 // ---- the queue
 
 function QueueCard({ jobs, machines, reload }: { jobs: WorkJobSummary[] | null; machines: { id: string; capabilities?: Record<string, unknown> }[]; reload: () => void }) {
-  const { t, err, say, session } = useApp();
+  const { lang, t, err, say, session } = useApp();
   const sv = useServices();
   const [machine, setMachine] = useState("");
   const [state, setState] = useState("");
@@ -287,13 +287,15 @@ function QueueCard({ jobs, machines, reload }: { jobs: WorkJobSummary[] | null; 
       }
       else if (a === "pause") await sv.work.pause(job.id);
       else if (a === "resume") await sv.work.resume(job.id);
-      else if (a === "cancel") await sv.work.cancel(job.id);
+      else if (a === "cancel") await sv.work.stopJob(job.id);
       else await sv.work.remove(job.id);
       reload();
     } catch (e) {
       // a refusal that names the hash (the job changed, or nobody authorised it) is answered by showing the job as it is now, with its hash
       if (e instanceof ApiError && (e.code === "stale_authorization" || e.code === "authorization_required")) setOpen(job.id);
-      say(err(e), "error");
+      // err() also takes an ended login back to the sign-in, so it is asked in every case
+      const said = err(e);
+      say(a === "cancel" ? stopErrorText(lang, e) : said, "error");
       reload();
     } finally {
       if (holds) setBusy(false);
@@ -574,7 +576,7 @@ function MachinesCard({ machines, plugins, reload }: { machines: WorkMachineInfo
   };
   const stop = async (job: string) => {
     try {
-      await sv.work.cancel(job);
+      await sv.work.stopJob(job);
       reload();
     } catch (e) {
       say(stopErrorText(lang, e), "error");
