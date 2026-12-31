@@ -108,7 +108,10 @@ export function WorkPage({ route }: { route: string }) {
     onResync: () => {
       feedDispatch({ type: "resync" });
       reloadRef.current();
+      // the notifications are only asked for when the page opens: what was missed is asked for here
+      sv.work.notifications().then(setNotes, () => undefined);
     },
+    onRestart: () => feedDispatch({ type: "clear" }),
   });
   useEffect(
     () => () => {
