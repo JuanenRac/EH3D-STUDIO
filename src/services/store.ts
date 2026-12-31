@@ -47,6 +47,18 @@ export class StoreClient {
   /** The limits of the store of this application and what it uses. */
   quota = () => this.http.json<AppQuota>("GET", `/apps/${encodeURIComponent(this.app)}/quota`);
   list = (q = "", limit = 200, offset = 0) => this.http.json<StoreProjectPage>("GET", this.base(), { query: { q, limit, offset } });
+  /** Every project of the application, asked page by page: a search over the first page alone would make the older ones look deleted. */
+  listAll = async (): Promise<StoreProjectPage> => {
+    const first = await this.list();
+    const items = [...first.items];
+    // the second bound stops a server whose total never comes
+    while (items.length < first.total && items.length < 10000) {
+      const next = await this.list("", 200, items.length);
+      if (next.items.length === 0) break;
+      items.push(...next.items);
+    }
+    return { ...first, items };
+  };
   get = (id: string) => this.http.json<StoreProject>("GET", this.base(id));
   create = (name: string) => this.http.json<StoreProject>("POST", this.base(), { json: { name } });
   /** The project is renamed from the revision it was read at: its tag goes in `If-Match`. */
@@ -77,8 +89,10 @@ export class StoreClient {
   lock = async (id: string, ttlS?: number) => (await this.http.json<StoreLockState>("PUT", `${this.base(id)}/lock`, { query: { ttl_s: ttlS }, json: {} })).lock;
   unlock = (id: string, force = false) => this.http.json<unknown>("DELETE", `${this.base(id)}/lock`, { query: { force: force ? "true" : undefined } });
 
-  /** Imports an `.eh3dproj` container: every entry becomes a new version of the file of that name, all of it or none. */
-  importContainer = (id: string, bytes: Uint8Array) => this.http.json<StoreImportResult>("POST", `${this.base(id)}/import`, { bytes, contentType: "application/octet-stream", transfer: true });
+  /** Imports an `.eh3dproj` container: every entry becomes a new version of the file of that name, all of it or none. Over a project that has files the server asks for the
+   * revision the person saw (`etag` of the project) in `If-Match`: 428 without it, 412 when the project changed since. */
+  importContainer = (id: string, bytes: Uint8Array, etag?: string) =>
+    this.http.json<StoreImportResult>("POST", `${this.base(id)}/import`, { bytes, contentType: "application/octet-stream", transfer: true, headers: etag ? { "if-match": quoteTag(etag) } : {} });
   /** The current files as an `.eh3dproj` container (`spec` 1.0 or 1.1). */
   async exportContainer(id: string, spec?: "1.0" | "1.1"): Promise<Uint8Array> {
     const r = await this.http.send("GET", `${this.base(id)}/export`, { query: { spec }, transfer: true, maxDownload: EXPORT_MAX_BYTES });

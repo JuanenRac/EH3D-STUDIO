@@ -322,6 +322,12 @@ nav button.active {
 .badge.wait { color: var(--wait); }
 .badge.bad { color: var(--bad); }
 .badge.dim { color: var(--muted); }
+.mark { font-style: normal; margin-right: 5px; }
+.mark-ok::before { content: "\25CF"; }
+.mark-run::before { content: "\25B6"; }
+.mark-wait::before { content: "\25B2"; }
+.mark-bad::before { content: "\2716"; }
+.mark-dim::before { content: "\25CB"; }
 
 /* tables and forms */
 .table { width: 100%; border-collapse: collapse; }

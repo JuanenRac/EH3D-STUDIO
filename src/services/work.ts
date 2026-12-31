@@ -11,7 +11,7 @@
 import type { DesignRequest } from "./design";
 import type { ServiceHttp } from "./http";
 import { can } from "./permissions";
-import { ApiError } from "../api";
+import { ApiError, DEFAULT_TIMEOUTS } from "../api";
 import { releaseRoute, stopRoute } from "./safety";
 import type { Who } from "./permissions";
 import type { NewWorkJob, NewWorkMachine, PluginInfo, WorkJob, WorkJobPage, WorkJobSummary, WorkMachineInfo, WorkNotification, WorkState } from "./types";
@@ -38,6 +38,8 @@ export class WorkClient {
   resume = (id: string) => this.http.json<WorkJob>("POST", `/work/jobs/${encodeURIComponent(id)}/resume`, { json: {} });
   cancel = (id: string) => this.http.json<WorkJob>("POST", `/work/jobs/${encodeURIComponent(id)}/cancel`, { json: {} });
   remove = (id: string) => this.http.json<unknown>("DELETE", `/work/jobs/${encodeURIComponent(id)}`);
+  /** The stop of a job of the queue, with the care of every stop: a short wait, and once more when no answer came. */
+  stopJob = (id: string) => sendTwice(() => this.http.json<WorkJob>("POST", `/work/jobs/${encodeURIComponent(id)}/cancel`, { json: {}, limitMs: DEFAULT_TIMEOUTS.stop }));
 
   /**
    * The emergency stop of a machine, at once and with no question: the route of its plugin when it has one (`cnc` and `printer3d`: heaters off, motors released, machine latched;
@@ -48,15 +50,6 @@ export class WorkClient {
   emergencyStop = async (machine: string, plugin: string, job?: string | null): Promise<unknown> => {
     const route = stopRoute(plugin);
     if (route === null && !job) return null;
-    // A stop is idempotent in the server, and one that never arrived is worse than one that arrives twice: a stop that got no answer is sent once more.
-    const sendTwice = async (send: () => Promise<unknown>): Promise<unknown> => {
-      try {
-        return await send();
-      } catch (e) {
-        if (e instanceof ApiError && e.status === 0 && (e.code === "timeout" || e.code === "unreachable")) return send();
-        throw e;
-      }
-    };
     if (route === null) return sendTwice(() => this.cancel(job as string));
     try {
       return await sendTwice(() => this.http.json<unknown>("POST", `/work/machines/${encodeURIComponent(machine)}/${route}`));
@@ -78,6 +71,16 @@ export class WorkClient {
 }
 
 // ---- the state of a job
+
+/** A stop is idempotent in the server, and one that never arrived is worse than one that arrives twice: a stop that got no answer is sent once more. */
+async function sendTwice<T>(send: () => Promise<T>): Promise<T> {
+  try {
+    return await send();
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 0 && (e.code === "timeout" || e.code === "unreachable")) return send();
+    throw e;
+  }
+}
 
 export const ACTIVE_STATES: readonly WorkState[] = ["queued", "running", "paused", "stopping"];
 export const FINISHED_STATES: readonly WorkState[] = ["done", "failed", "cancelled"];

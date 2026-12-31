@@ -113,6 +113,8 @@ export interface StartSummary {
   warnings: WarningEntry[];
   /** The paths of a routing job are moved by the radius of the cutter: what is drawn is what is cut. */
   cutterApplied: boolean;
+  /** What the job asks beyond the spindle, when the switch of the machine only warns. */
+  spindle: SpindleFinding[];
   /** The exact plan goes past the course of an axis. */
   outOfCourse: boolean;
 }
@@ -128,6 +130,7 @@ export function startSummary(view: JobView): StartSummary {
     seconds: reach ? reach.seconds : view.estimate_s,
     reach,
     warnings: warningEntries(view),
+    spindle: view.spindle_warnings ?? [],
     outOfCourse: reach ? !reach.within_course : false,
     cutterApplied: view.cutter_applied === true,
   };
@@ -293,10 +296,11 @@ export function emptyMachine(): MachineInput {
 
 /** A machine as the server shows it, as the form edits it (the token of the node is never shown, so the field starts empty). */
 export function toInput(m: Machine): MachineInput {
+  const zones = { ...(m.keepouts ? { keepouts: m.keepouts } : {}), ...(m.keepout_margin_mm !== undefined ? { keepout_margin_mm: m.keepout_margin_mm } : {}) };
   const c = m.connection;
   const connection: MachineInput["connection"] =
     c.kind === "grbl" ? { kind: "grbl", port: c.port ?? c.address, baud: c.baud ?? DEFAULT_BAUD } : { kind: c.kind, address: c.address, token: "" };
-  return { id: m.id, name: m.name, model: m.model, station: m.station, connection, dcf: m.dcf, rcf: m.rcf, cfg: m.cfg, allow_dollar: m.allow_dollar === true, ...(m.tool_head === undefined ? {} : { tool_head: m.tool_head }) };
+  return { id: m.id, name: m.name, model: m.model, station: m.station, connection, dcf: m.dcf, rcf: m.rcf, cfg: m.cfg, allow_dollar: m.allow_dollar === true, ...(m.tool_head === undefined ? {} : { tool_head: m.tool_head }), ...zones };
 }
 
 /** The connection as the server wants it: the simulator carries nothing, a GRBL machine its port and baud rate, a node its address (and the token only when typed). */
@@ -567,4 +571,35 @@ export function cfgKeys(cfg: string): string[] {
     .map((l) => l.trim())
     .filter((l) => l !== "" && !l.startsWith("#") && !l.startsWith(";") && l.includes("="))
     .map((l) => l.slice(0, l.indexOf("=")).trim());
+}
+
+/** The key of a line of a configuration, in lower case, or nothing for a comment and a line without `=`. */
+function cfgLineKey(line: string): string | null {
+  const l = line.trim();
+  if (l.startsWith("#") || l.startsWith(";") || !l.includes("=")) return null;
+  return l.slice(0, l.indexOf("=")).trim().toLowerCase();
+}
+
+/** What a configuration says for a key (the last line wins, as the server reads it); empty when it says nothing. */
+export function cfgValue(cfg: string, key: string): string {
+  const line = cfg.split(/\r?\n/).filter((l) => cfgLineKey(l) === key).pop();
+  return line === undefined ? "" : line.slice(line.indexOf("=") + 1).trim();
+}
+
+/** The configuration with one key set: its first line is rewritten, any other line of the key is taken out, and the rest stays as it was. */
+export function setCfgValue(cfg: string, key: string, value: string): string {
+  const end = cfg.includes("\r\n") ? "\r\n" : "\n";
+  const lines = cfg.split(/\r?\n/);
+  const first = lines.findIndex((l) => cfgLineKey(l) === key);
+  if (first < 0) {
+    const before = cfg === "" || cfg.endsWith("\n") ? cfg : cfg + end;
+    return `${before}${key} = ${value}${end}`;
+  }
+  return lines.flatMap((l, i) => (i === first ? [`${key} = ${value}`] : cfgLineKey(l) === key ? [] : [l])).join(end);
+}
+
+/** The fingerprint a node showed: the one the refusal carries (`certificate_shown`), else, from a server of before, the one in its text. */
+export function shownCertificate(detail: string, carried?: string): string | null {
+  if (carried && /^[0-9a-f]{64}$/i.test(carried)) return carried.toLowerCase();
+  return /(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])/i.exec(detail)?.[0].toLowerCase() ?? null;
 }

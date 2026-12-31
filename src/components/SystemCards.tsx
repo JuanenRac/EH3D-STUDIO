@@ -7,7 +7,8 @@
  * a backup lives only in the fields of this card until the request is sent; it is never kept in the browser. A server without these routes shows neither card. */
 import { useState } from "react";
 import { useApp, usePolled } from "../context";
-import { Badge, Card, DangerButton, Field } from "./ui";
+import { Badge, Card, DangerButton, Field, ReadError } from "./ui";
+import { notOffered } from "../api";
 import { AccountProofFields, NO_PROOF, proofReady, useSecondStep } from "./AccountProof";
 import type { TextKey } from "../i18n";
 import type { SystemHealth } from "../types";
@@ -32,9 +33,15 @@ const gigabytes = (mb: number) => `${(mb / 1024).toFixed(1)} GB`;
 
 function HealthCard() {
   const { api, t, err, say } = useApp();
-  const { data, reload } = usePolled(() => api.systemHealth(), 0);
+  const { data, error, reload } = usePolled(() => api.systemHealth(), 0);
   const [busy, setBusy] = useState(false);
-  if (!data) return null;
+  if (!data) {
+    return error == null || notOffered(error) ? null : (
+      <Card title={t("sys_title")} wide>
+        <ReadError error={error} retry={reload} />
+      </Card>
+    );
+  }
   const h: SystemHealth = data;
   const none = "-";
   const bundle = async () => {
@@ -83,7 +90,7 @@ function HealthCard() {
 
 function BackupCard() {
   const { api, t, err, say } = useApp();
-  const { data, reload } = usePolled(() => api.restoreState(), 0);
+  const { data, error, reload } = usePolled(() => api.restoreState(), 0);
   const [password, setPassword] = useState("");
   const [again, setAgain] = useState("");
   const [opening, setOpening] = useState("");
@@ -95,7 +102,13 @@ function BackupCard() {
   const [makeProof, setMakeProof] = useState(NO_PROOF);
   const [openProof, setOpenProof] = useState(NO_PROOF);
   const secondStep = useSecondStep();
-  if (!data) return null;
+  if (!data) {
+    return error == null || notOffered(error) ? null : (
+      <Card title={t("bk_title")} wide>
+        <ReadError error={error} retry={reload} />
+      </Card>
+    );
+  }
   const type = shown ? "text" : "password";
   const tooShort = [...password].length < BACKUP_PASSWORD_MIN;
   const run = async (what: string, work: () => Promise<void>) => {
@@ -128,6 +141,7 @@ function BackupCard() {
       await api.restoreBackup(opening, proof);
       setOpening("");
       setFile(null);
+      say(t("bk_restore_ready"), "ok");
     });
   return (
     <Card title={t("bk_title")} wide>

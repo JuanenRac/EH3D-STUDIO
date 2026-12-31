@@ -83,7 +83,8 @@ export function nmToMm(nm: number): number {
 }
 
 function severityOf(v: unknown): Severity {
-  return v === "error" || v === "warning" || v === "info" ? v : "info";
+  // a severity this page does not know is not shown as something without importance
+  return v === "error" || v === "warning" || v === "info" ? v : "warning";
 }
 
 function readFinding(v: unknown): Finding | null {

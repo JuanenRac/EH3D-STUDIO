@@ -51,14 +51,24 @@ export function AtcEditor({ request, onRequest, canEdit }: { request: string; on
   const rack = useMemo(() => buildRack(list, mine, options), [list, mine, options]);
 
   const set = (tool: number, place: number | null) => setAssign({ ...mine, [tool]: place });
+  // the request of the queue could not be read: it is left as the person has it
+  const [unreadRequest, setUnreadRequest] = useState(false);
   const useIn = () => {
     let base: Record<string, unknown> = {};
-    try {
-      const v: unknown = JSON.parse(request);
-      if (typeof v === "object" && v !== null && !Array.isArray(v)) base = v as Record<string, unknown>;
-    } catch {
-      base = {};
+    if (request.trim() !== "") {
+      let v: unknown = null;
+      try {
+        v = JSON.parse(request);
+      } catch {
+        v = null;
+      }
+      if (typeof v !== "object" || v === null || Array.isArray(v)) {
+        setUnreadRequest(true);
+        return;
+      }
+      base = v as Record<string, unknown>;
     }
+    setUnreadRequest(false);
     onRequest(JSON.stringify(withRack(base, rack), null, 2));
   };
 
@@ -141,6 +151,11 @@ export function AtcEditor({ request, onRequest, canEdit }: { request: string; on
           {t("atc_use")}
         </button>
       </div>
+      {unreadRequest && (
+        <p className="error" role="alert">
+          {t("atc_request_unread")}
+        </p>
+      )}
       {rack && (
         <pre className="log" aria-label={t("atc_title")}>
           {JSON.stringify({ request_version: 2, rack }, null, 2)}

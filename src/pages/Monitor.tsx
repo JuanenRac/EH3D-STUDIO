@@ -6,7 +6,7 @@
 /* The four pages of the group Monitor: the overview, the machines by station, the jobs and the live events. */
 import { useEffect, useRef, useState } from "react";
 import { useApp, usePolled } from "../context";
-import { Badge, Card, DangerButton, Empty, Progress, StartButton } from "../components/ui";
+import { Badge, Card, DangerButton, Empty, Progress, StaleData, StartButton } from "../components/ui";
 import { StartJobButton } from "../components/StartJob";
 import { mayHaveArrived, stopErrorText } from "../i18n";
 import { unreadStop, useStopReports } from "../components/StopReports";
@@ -172,6 +172,7 @@ export function FleetPage() {
   if (groups.length === 0) return <Empty>{t("fleet_empty")}</Empty>;
   return (
     <div className="stack">
+      {error != null && <StaleData error={error} />}
       {groups.map((g) => (
         <Card key={g.station || "none"} title={g.station === "" ? t("fleet_nostation") : g.station.toUpperCase()} wide>
           {g.machines.map((m) => (
@@ -326,11 +327,8 @@ export function JobsPage() {
                     {a.pause && <button onClick={() => void act(() => api.pauseJob(j.id))}>{t("act_pause")}</button>}
                     {a.resume && <StartButton key={`resume ${j.pause?.question ?? ""}`} label={t("act_resume")} disabled={old} onConfirm={() => void act(() => api.resumeJob(j.id, j.pause?.question), "order")} />}
                     {a.cancel && <button onClick={() => void act(() => (isActive(j) ? api.stopMachine(j.machine).catch(unreadStop).then((answer) => stops.report(j.machine, j.machine, answer)) : api.cancelJob(j.id)), isActive(j) ? "stop" : undefined)}>{isActive(j) ? t("act_stop") : t("act_cancel")}</button>}
-                    {a.remove && (
-                      <button className="danger" onClick={() => void act(() => api.deleteJob(j.id))}>
-                        {t("act_delete")}
-                      </button>
-                    )}
+                    {/* asked twice: it takes the place of Stop when a job ends, and a second touch on Stop must not delete */}
+                    {a.remove && <DangerButton deliberate label={t("act_delete")} onConfirm={() => void act(() => api.deleteJob(j.id))} />}
                   </td>
                 </tr>
               );

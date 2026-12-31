@@ -7,7 +7,7 @@
  * goes (the dry run of the exact plan) and what looks wrong in the file, and starts it from there. GPL-3.0-or-later. */
 import { useEffect, useState } from "react";
 import { useApp } from "../context";
-import { confirmStartOn, duration, reachLine, startSummary, warningLine } from "../model";
+import { confirmStartOn, duration, reachLine, spindleFindingKey, startSummary, warningLine } from "../model";
 import type { JobView } from "../types";
 import { StartButton } from "./ui";
 
@@ -51,6 +51,16 @@ export function SummaryFacts({ view, compact }: { view: JobView; compact?: boole
         </p>
       )}
       {s.cutterApplied && <p className="hint">{t("sum_cutter_applied")}</p>}
+      {!compact && s.spindle.length > 0 && (
+        <div className="spindle-warning" role="alert" data-testid="sum-spindle">
+          <strong>{t("spindle_warn_title")}</strong>
+          <ul>
+            {s.spindle.map((w, i) => (
+              <li key={i}>{t(spindleFindingKey(w.code), { tool: w.tool, value: w.value, limit: w.limit })}</li>
+            ))}
+          </ul>
+        </div>
+      )}
       {s.warnings.length > 0 && (
         <div className="spindle-warning" role="alert">
           <ul>

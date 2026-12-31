@@ -10,7 +10,7 @@ import { useEffect, useRef, useState } from "react";
 import { useApp, usePolled } from "../context";
 import { useServices } from "../services/context";
 import { ApiError } from "../api";
-import { Badge, Card, DangerButton, Empty, Field, StartButton } from "./ui";
+import { Badge, Card, DangerButton, Empty, Field, StaleData, StartButton } from "./ui";
 import { HeadOutputsCard } from "./HeadOutputs";
 import { NozzlesParkedCard } from "./NozzlesParked";
 import { asksForPerson, useProofGate } from "./ProofGate";
@@ -184,6 +184,7 @@ export function PnpNodesCard({ machines }: { machines: { id: string; name?: stri
         }
       >
         <p className="muted">{t("pnp_help")}</p>
+        {list.error != null && list.data && <StaleData error={list.error} />}
         {list.error != null && !list.data ? (
           <Empty>{err(list.error)}</Empty>
         ) : shown === null ? (
@@ -256,12 +257,12 @@ export function PnpNodesCard({ machines }: { machines: { id: string; name?: stri
                         <td>
                           <div className="row-actions">
                             {acts.includes("parked") && (
-                              <button type="button" className="primary" onClick={() => setParkedOf(n.id)}>
+                              <button type="button" className="primary" disabled={list.error != null} onClick={() => setParkedOf(n.id)}>
                                 {t("np_open")}
                               </button>
                             )}
                             {acts.includes("outputs") && (
-                              <button type="button" onClick={() => setOutputsOf(n.id)}>
+                              <button type="button" disabled={list.error != null} onClick={() => setOutputsOf(n.id)}>
                                 {t("ho_open")}
                               </button>
                             )}

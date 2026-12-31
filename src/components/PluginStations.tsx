@@ -8,7 +8,7 @@
 import { useState } from "react";
 import { useApp } from "../context";
 import { useServices } from "../services/context";
-import { detailFacts, isSimulatorOnly } from "../services/safety";
+import { INTERLOCK_TEXT, detailFacts, interlocks, isSimulatorOnly } from "../services/safety";
 import { EXAMPLES, readReport } from "../services/stations";
 import type { Report, StationPlugin } from "../services/stations";
 import type { WorkJobSummary, WorkMachineInfo } from "../services/types";
@@ -59,7 +59,13 @@ export function PluginStations({
             {own.map((m) => (
               <li key={m.id}>
                 <strong>{m.name || m.id}</strong> <small className="muted">{m.id}</small>{" "}
-                <Badge tone={m.state === "busy" ? "run" : "ok"}>{m.state === "busy" ? t("st_busy") : t("st_idle")}</Badge>
+                {/* a machine held by its own interlock is not free, whatever its state says */}
+                {interlocks(m.detail).map((i) => (
+                  <Badge key={i} tone="bad">
+                    {t(INTERLOCK_TEXT[i])}
+                  </Badge>
+                ))}
+                {(m.state === "busy" || interlocks(m.detail).length === 0) && <Badge tone={m.state === "busy" ? "run" : "ok"}>{m.state === "busy" ? t("st_busy") : t("st_idle")}</Badge>}
                 {isSimulatorOnly(m.detail, m.capabilities) && <Badge tone="wait">{t("sim_only")}</Badge>}
                 <small className="muted machine-facts">
                   {detailFacts(m.detail)
