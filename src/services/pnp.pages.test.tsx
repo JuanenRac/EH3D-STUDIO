@@ -47,10 +47,12 @@ async function show(role: Role, routes: Record<string, Handler>) {
   const server = fakeServer(routes);
   root = createRoot(box!);
   const app = makeApp(role);
+  const said: string[] = [];
+  app.say = (message) => void said.push(message);
   app.api = { totpStatus: async () => ({ enabled: false }) } as unknown as Api;
   await act(async () => root!.render(<Providers app={app}services={makeServices(server.fetcher, role)}><WorkPage route="" /></Providers>));
   await settle();
-  return { server, text: () => box!.textContent ?? "", $: (s: string) => box!.querySelector(s), $$: (s: string) => [...box!.querySelectorAll(s)] };
+  return { server, said, text: () => box!.textContent ?? "", $: (s: string) => box!.querySelector(s), $$: (s: string) => [...box!.querySelectorAll(s)] };
 }
 
 const button = (name: string) => [...box!.querySelectorAll("button")].find((b) => b.textContent?.trim() === name) as HTMLButtonElement | undefined;
@@ -362,6 +364,102 @@ describe("the outputs of a head", () => {
     const p = await show("viewer", h.sim.routes);
     await click(tab(p, "Nodes"));
     expect(button("Outputs")).toBeUndefined();
+  });
+});
+
+describe("the parked nozzles of a head", () => {
+  /** A simulated head with motors: not parked until a confirmation arrives; the server asks for the password first when `locked`. */
+  function head(status: Record<string, unknown> = { parked: false }, locked = false) {
+    const sim = simulator([node("head-1", "head", { status })]);
+    const sent: unknown[] = [];
+    let unlocked = !locked;
+    Object.assign(sim.routes, {
+      "POST /pnp/nodes/head-1/parked": (c) => {
+        sent.push(c.body);
+        if (!unlocked) return refusal(403, "motion_locked");
+        sim.list[0].status = { parked: true };
+        return { ok: true, parked: true, evidence: "simulator", simulator_only: true };
+      },
+      "POST /pnp/nodes/head-1/poll": () => ({ ...sim.list[0] }),
+      "POST /auth/motion-unlock": (c) => {
+        if ((c.body as { password: string }).password !== "right") return refusal(403, "wrong_password");
+        unlocked = true;
+        return { required: true, unlocked: true, expires_in_s: 300, timeout_s: 300 };
+      },
+      "DELETE /auth/motion-unlock": () => ({ required: true, unlocked: false, expires_in_s: 0, timeout_s: 300 }),
+    } satisfies Record<string, Handler>);
+    return { sim, sent };
+  }
+
+  async function nodes(role: Role, sim: ReturnType<typeof head>["sim"]) {
+    const p = await show(role, sim.routes);
+    await click(tab(p, "Nodes"));
+    return p;
+  }
+
+  it("is sent only after the person says the head was looked at and is asked twice", async () => {
+    const h = head();
+    const p = await nodes("operator", h.sim);
+    expect(h.sent).toEqual([]);
+    await click(button("Nozzles parked"));
+    expect(h.sent).toEqual([]);
+    expect(p.text()).toContain("Look at the head now");
+    expect(button("Confirm parked")?.disabled).toBe(true);
+    await click(p.$("input[name=parked-seen]"));
+    await click(button("Confirm parked"));
+    expect(h.sent).toEqual([]);
+    await click(button("Sure?"));
+    expect(h.sent).toEqual([{ confirm: true }]);
+    expect(p.said).toEqual(["Nozzles of Node head-1 confirmed parked."]);
+    expect(button("Nozzles parked")).toBeUndefined();
+  });
+
+  it("asks for the password on a locked login, keeps it nowhere and sends only when the person confirms again", async () => {
+    const h = head({ parked: false }, true);
+    const p = await nodes("operator", h.sim);
+    await click(button("Nozzles parked"));
+    await click(p.$("input[name=parked-seen]"));
+    await click(button("Confirm parked"));
+    await click(button("Sure?"));
+    expect(h.sent).toHaveLength(1);
+    // the refusal takes the tick back: the head is looked at again
+    expect((p.$("input[name=parked-seen]") as HTMLInputElement).checked).toBe(false);
+    await type(p.$("input[name=parked-password]"), "wrong");
+    await click(button("Unlock movement"));
+    expect((p.$("input[name=parked-password]") as HTMLInputElement).value).toBe("");
+    await type(p.$("input[name=parked-password]"), "right");
+    await click(button("Unlock movement"));
+    expect(p.$("input[name=parked-password]")).toBeNull();
+    expect(h.sent).toHaveLength(1);
+    await click(p.$("input[name=parked-seen]"));
+    await click(button("Confirm parked"));
+    await click(button("Sure?"));
+    expect(h.sent).toEqual([{ confirm: true }, { confirm: true }]);
+    expect(p.server.calls.filter((c) => c.method === "POST" && c.path === "/auth/motion-unlock").map((c) => c.body)).toEqual([{ password: "wrong" }, { password: "right" }]);
+    // the login this card unlocked is locked again when it is left
+    expect(p.server.calls.filter((c) => c.method === "DELETE" && c.path === "/auth/motion-unlock")).toHaveLength(1);
+  });
+
+  it("says the words of the node when the server refuses", async () => {
+    const h = head();
+    h.sim.routes["POST /pnp/nodes/head-1/parked"] = () => refusal(409, "pnp_node_refused", "safe_state");
+    const p = await nodes("operator", h.sim);
+    await click(button("Nozzles parked"));
+    await click(p.$("input[name=parked-seen]"));
+    await click(button("Confirm parked"));
+    await click(button("Sure?"));
+    expect(p.said).toEqual(["The node refused the order. (safe_state)"]);
+    expect((p.$("input[name=parked-seen]") as HTMLInputElement).checked).toBe(false);
+  });
+
+  it.each([{ parked: true }, { safe: false }])("is not offered with the status %o", async (status) => {
+    await nodes("operator", head(status).sim);
+    expect(button("Nozzles parked")).toBeUndefined();
+  });
+
+  it("is not offered to a viewer", async () => {
+    await nodes("viewer", head().sim);
+    expect(button("Nozzles parked")).toBeUndefined();
   });
 });
 
