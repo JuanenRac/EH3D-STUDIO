@@ -30,6 +30,7 @@ import {
 } from "../services/sharedwork";
 import type { Share, ShareAccess, ShareWhat, TaskInfo, TaskState } from "../services/sharedwork";
 import { Badge, Card, DangerButton, Empty, Field, Progress, StartButton } from "./ui";
+import { ProjectRevisions } from "./Records";
 import type { TextKey } from "../i18n";
 
 const TASK_TEXT: Record<TaskState, TextKey> = { queued: "wk_st_queued", running: "job_running", done: "job_done", failed: "job_failed", cancelled: "job_cancelled" };
@@ -124,6 +125,7 @@ export function SharedProjectsCard() {
   const read = usePolled(() => (canRead ? listSharedProjects(sv.http) : Promise.resolve(null)), refreshS, [canRead]);
   const [name, setName] = useState("");
   const [open, setOpen] = useState<string | null>(null);
+  const [history, setHistory] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   if (!canRead) return null;
   const make = async () => {
@@ -166,12 +168,16 @@ export function SharedProjectsCard() {
                 <td>
                   <strong>{p.name || p.id}</strong> {p.deleted && <Badge tone="dim">{t("pj_hidden")}</Badge>}
                   {open === p.id && <Sharing what="projects" id={p.id} shares={p.shares ?? []} known={p.shares !== null} canEdit={canWrite && p.shares !== null} changed={read.reload} />}
+                  {history === p.id && <ProjectRevisions project={p.id} owner={p.owner} changed={read.reload} />}
                 </td>
                 <td>{p.owner}</td>
                 <td>{p.head ?? "-"}</td>
                 <td>
                   <button type="button" aria-expanded={open === p.id} onClick={() => setOpen(open === p.id ? null : p.id)}>
                     {t("sw_shares_open")}
+                  </button>{" "}
+                  <button type="button" aria-expanded={history === p.id} onClick={() => setHistory(history === p.id ? null : p.id)}>
+                    {t("rv_open")}
                   </button>
                 </td>
               </tr>

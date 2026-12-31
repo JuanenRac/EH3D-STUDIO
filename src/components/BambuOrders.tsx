@@ -10,6 +10,7 @@ import { useApp } from "../context";
 import { useServices } from "../services/context";
 import { Card, DangerButton, Field } from "./ui";
 import { BambuStatePanel } from "./BambuState";
+import { PrinterFilesPanel } from "./Records";
 import { bambuFan, bambuForgetCertificate, bambuLight, bambuOrders, bambuPrint, bambuTemperature, certificateRemembered, wholeWithin } from "../services/bambu";
 import type { Heater } from "../services/bambu";
 import type { WorkMachineInfo } from "../services/types";
@@ -88,6 +89,7 @@ function BambuMachine({ machine, reload }: { machine: WorkMachineInfo; reload: (
     <section aria-label={machine.name}>
       <h4>{machine.name}</h4>
       <BambuStatePanel machine={machine.id} />
+      {machine.detail?.source === "network" && <PrinterFilesPanel machine={machine.id} />}
       {state.groups.length === 0 ? (
         <p className="hint">{t("bb_off")}</p>
       ) : shown.length === 0 ? (
