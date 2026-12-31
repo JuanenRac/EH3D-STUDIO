@@ -9,6 +9,11 @@ All notable changes to this project are documented here.
 - **`build.bat` and `test.bat` end with the code of what failed**, with and without the live panel, and a failed install of the packages stops them.
 - **An answer of success that is not of the server is an error:** a proxy or a sign-in page answering with a page no longer reads as an emergency stop, a started job or a saved setting. A stop answered that way is shown as not delivered, in the box that stays until it is closed.
 - **A restarted server is noticed by the live events:** its numbering starts again, so the list is emptied and the state and the notifications are asked for again.
+### Added
+
+- **The switch of the orders to Klipper and OctoPrint printers** (needs a server with it; not tried against a server or a printer): the page of the settings of the server draws `printer3d_lan_enabled` from the new copy of the contract, and the refusal `printer_lan_off` is told in the eight languages.
+- **The notice that a server switched off heaters left hot with no job** (needs a server with it; tried only against doubles) has its own sentence in eight languages, one for when the printer took the order and one for when it did not.
+- **The button that switches a heater of a printer off is never greyed out:** the server takes it also with the orders to printers switched off and on a held machine, and it is offered also when the target of the heater is not known.
 
 ## [0.4.1] - Parked nozzles, revisions, board processes and material tests
 
