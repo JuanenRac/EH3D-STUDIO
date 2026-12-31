@@ -47,6 +47,18 @@ export class StoreClient {
   /** The limits of the store of this application and what it uses. */
   quota = () => this.http.json<AppQuota>("GET", `/apps/${encodeURIComponent(this.app)}/quota`);
   list = (q = "", limit = 200, offset = 0) => this.http.json<StoreProjectPage>("GET", this.base(), { query: { q, limit, offset } });
+  /** Every project of the application, asked page by page: a search over the first page alone would make the older ones look deleted. */
+  listAll = async (): Promise<StoreProjectPage> => {
+    const first = await this.list();
+    const items = [...first.items];
+    // the second bound stops a server whose total never comes
+    while (items.length < first.total && items.length < 10000) {
+      const next = await this.list("", 200, items.length);
+      if (next.items.length === 0) break;
+      items.push(...next.items);
+    }
+    return { ...first, items };
+  };
   get = (id: string) => this.http.json<StoreProject>("GET", this.base(id));
   create = (name: string) => this.http.json<StoreProject>("POST", this.base(), { json: { name } });
   /** The project is renamed from the revision it was read at: its tag goes in `If-Match`. */

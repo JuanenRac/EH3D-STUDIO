@@ -79,23 +79,30 @@ export function ProjectsPage({ route }: { route: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sv]);
 
+  // an answer that comes after another one was asked for (another project, another application) is dropped
+  const listAsk = useRef(0);
+  const detailAsk = useRef(0);
+
   const loadList = useCallback(async () => {
+    const mine = ++listAsk.current;
     dispatch({ type: "projects_load" });
     try {
-      const page = await store.list();
-      dispatch({ type: "projects_ok", items: page.items, total: page.total });
+      const page = await store.listAll();
+      if (mine === listAsk.current) dispatch({ type: "projects_ok", items: page.items, total: page.total });
     } catch (e) {
-      dispatch({ type: "projects_fail", error: e });
+      if (mine === listAsk.current) dispatch({ type: "projects_fail", error: e });
     }
   }, [store]);
 
   const loadDetail = useCallback(
     async (id: string) => {
+      const mine = ++detailAsk.current;
       dispatch({ type: "detail", action: { type: "load" } });
       try {
-        dispatch({ type: "detail", action: { type: "ok", data: await store.get(id) } });
+        const data = await store.get(id);
+        if (mine === detailAsk.current) dispatch({ type: "detail", action: { type: "ok", data } });
       } catch (e) {
-        dispatch({ type: "detail", action: { type: "fail", error: e } });
+        if (mine === detailAsk.current) dispatch({ type: "detail", action: { type: "fail", error: e } });
       }
     },
     [store],

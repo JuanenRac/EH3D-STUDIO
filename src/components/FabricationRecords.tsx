@@ -5,7 +5,7 @@
 // =============================================================================
 /* The forms of the records of `code/code.json` and `firmware/firmware.json` (src/services/fabrication.ts). Each change gives back the whole record with what Studio does not know kept.
  * GPL-3.0-or-later. */
-import { useState } from "react";
+import { createContext, useContext, useEffect, useId, useState } from "react";
 import { useApp } from "../context";
 import { Badge, Field } from "./ui";
 import type { TextKey } from "../i18n";
@@ -33,6 +33,9 @@ export const without = <T,>(list: readonly T[], at: number) => list.filter((_, i
 /** The bytes of a chosen file. */
 export const bytesOf = async (file: Blob) => new Uint8Array(await file.arrayBuffer());
 
+/** Where a field says that its text is not a value, so that the record is not saved without it. */
+export const UnreadableFields = createContext<(id: string, unreadable: boolean) => void>(() => undefined);
+
 /** A field whose text stands for a value: what is being typed stays while it reads as the value; another value (a record read again) is written anew. */
 export function Parsed<T>({ label, hint, value, parse, format, onChange, area }: { label: string; hint?: string; value: T; parse: (s: string) => T; format: (v: T) => string; onChange: (v: T) => void; area?: boolean }) {
   const [text, setText] = useState(() => format(value));
@@ -41,9 +44,22 @@ export function Parsed<T>({ label, hint, value, parse, format, onChange, area }:
     setText(s);
     onChange(parse(s));
   };
+  // a number that cannot be read gives no value: the text stays, marked, and the record is not saved like that
+  const bad = shown.trim() !== "" && parse(shown) === undefined;
+  const id = useId();
+  const report = useContext(UnreadableFields);
+  const { t } = useApp();
+  useEffect(() => {
+    report(id, bad);
+    return () => report(id, false);
+  }, [id, bad, report]);
   return (
-    <Field label={label} hint={hint}>
-      {area ? <textarea rows={3} aria-label={label} value={shown} onChange={(e) => change(e.target.value)} /> : <input aria-label={label} value={shown} onChange={(e) => change(e.target.value)} />}
+    <Field label={label} hint={bad ? t("fab_unreadable") : hint}>
+      {area ? (
+        <textarea rows={3} aria-label={label} aria-invalid={bad} value={shown} onChange={(e) => change(e.target.value)} />
+      ) : (
+        <input aria-label={label} aria-invalid={bad} value={shown} onChange={(e) => change(e.target.value)} />
+      )}
     </Field>
   );
 }

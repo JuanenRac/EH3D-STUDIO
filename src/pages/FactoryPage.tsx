@@ -7,7 +7,7 @@
  * store, read as tables with the severity said in words and in a mark as well as in a colour. The buttons ask the server to run the design program on a board of the project
  * (`POST /api/v1/apps/pcb/jobs`); the report appears as a file of the project when the job ends. A server that is not set up for it refuses with `design_run_unavailable` and the
  * page says so with the sentence of the refusal (docs/DESIGN_FACTORY_CONTRACT_NEEDS.md). */
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "../context";
 import { Badge, Card, Empty } from "../components/ui";
 import { Fabrication } from "../components/Fabrication";
@@ -65,7 +65,7 @@ export function FactoryPage() {
     setProjectsError(null);
     if (!canRead) return;
     let alive = true;
-    store.list().then(
+    store.listAll().then(
       (p) => alive && setProjects(p.items),
       (e) => alive && setProjectsError(e),
     );
@@ -74,7 +74,10 @@ export function FactoryPage() {
     };
   }, [store, canRead]);
 
+  // the reports of a project that is not the chosen one any more are dropped
+  const scanAsk = useRef(0);
   const scan = useCallback(async () => {
+    const mine = ++scanAsk.current;
     setReports(null);
     setScanError(null);
     setFile("");
@@ -83,6 +86,7 @@ export function FactoryPage() {
     if (!project) return;
     try {
       const files = await store.files(project);
+      if (mine !== scanAsk.current) return;
       const candidates = boardCandidates(files);
       setBoards(candidates);
       setBoard(candidates[0] ?? "");
@@ -93,9 +97,11 @@ export function FactoryPage() {
         const report = parseReportText(new TextDecoder().decode(r.bytes));
         if (report) found.push({ file: name, report });
       }
+      if (mine !== scanAsk.current) return;
       setReports(found);
       setFile(found[0]?.file ?? "");
     } catch (e) {
+      if (mine !== scanAsk.current) return;
       setScanError(e);
       setReports([]);
     }
