@@ -7,10 +7,12 @@ All notable changes to this project are documented here.
 ### Fixed
 
 - **A stop is no longer called sent or done when it did not arrive:** after the stop of one machine Studio says what the server answers (stopped, stopped in the simulation only, sent and not confirmed, nothing to stop, or not delivered, in a box that stays), on the machines of the plugins, the list of jobs, the page of a job and the one-by-one fallback of the stop of all. With a server from before, it only says sent, or not delivered when that server says so. Tried only against doubles of the server.
+- **The emergency stop stays on a held machine:** a latch or an alarm no longer hides the emergency stop of a machine, so a stop that was only sent, or did not arrive, can be sent again from its row. Tried only against doubles of the server.
 - **A stop stays available while another order is on its way:** the stop or cancel of a job or of a shared task, the stop of a Bambu print, switching off the outputs of a head and putting a heater to 0 are no longer disabled by another order in progress.
 
 ### Changed
 
+- **A development dependency with a known flaw is updated:** `minimatch` goes to 11.0.31 in the lock file (a moderate-severity advisory fixed in 11.0.25). It is used only to build and test, never in the published pages.
 - **Pictures of the README:** the pages of Studio taken again; the screenshot scripts start again, the demo data is made with a current server and the browser is asked for English.
 
 ## [0.4.0] - Studio: password when registering PnP nodes and the new settings

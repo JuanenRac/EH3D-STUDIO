@@ -43,8 +43,8 @@ describe("the machines of the plugins in the simulated server", () => {
     await work.emergencyStop("cnc-1", "cnc", null);
     const held = await cnc();
     expect(interlocks(held.detail)).toEqual(["latched"]);
-    expect(safetyActions(operator, "cnc", held.detail, null)).toEqual([]);
-    expect(safetyActions(admin, "cnc", held.detail, null)).toEqual(["release"]);
+    expect(safetyActions(operator, "cnc", held.detail, null)).toEqual(["emergency_stop"]);
+    expect(safetyActions(admin, "cnc", held.detail, null)).toEqual(["emergency_stop", "release"]);
     await work.release("cnc-1", "cnc");
     expect(interlocks((await cnc()).detail)).toEqual([]);
     expect(server.requests.filter((r) => r.method === "POST" && r.path.startsWith("/work/")).map((r) => r.path)).toEqual(["/work/machines/cnc-1/emergency-stop", "/work/machines/cnc-1/release"]);

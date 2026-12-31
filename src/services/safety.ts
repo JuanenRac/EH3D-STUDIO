@@ -86,13 +86,13 @@ export function releaseRoute(plugin: string): string | null {
 
 /**
  * The safe actions this person has on a machine. The emergency stop is for an operator (`jobs:cancel`), is never asked twice, and is offered when the plugin has a route for it or a
- * job runs on the machine, unless the machine is already held by an interlock. The release is for an administrator (`machines:manage`), only for a machine that is held and whose
+ * job runs on the machine, also on a machine held by an interlock: the server latches before it talks to the machine, so held does not mean stopped. The release is for an administrator (`machines:manage`), only for a machine that is held and whose
  * plugin has a route for it, and the page asks twice.
  */
 export function safetyActions(who: Who | null | undefined, plugin: string, detail: Detail, job: string | null | undefined): SafetyAction[] {
   const out: SafetyAction[] = [];
   const held = interlocks(detail);
-  if (can(who, "jobs.cancel") && held.length === 0 && (stopRoute(plugin) !== null || (job !== null && job !== undefined && job !== ""))) out.push("emergency_stop");
+  if (can(who, "jobs.cancel") && (stopRoute(plugin) !== null || (job !== null && job !== undefined && job !== ""))) out.push("emergency_stop");
   if (can(who, "machines.manage") && held.length > 0 && releaseRoute(plugin) !== null) out.push("release");
   return out;
 }

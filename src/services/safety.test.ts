@@ -80,16 +80,18 @@ describe("the safe actions of a person on a machine", () => {
     expect(safetyActions(operator, "pnp", SIM, "j1")).toEqual(["emergency_stop"]);
   });
 
-  it("gives the release of a latch to an administrator only, and not the emergency stop of a machine that is already held", () => {
+  it("gives the release of a latch to an administrator only, and keeps the emergency stop of a machine that is already held", () => {
     const latched = { ...SIM, latched: true };
-    expect(safetyActions(admin, "printer3d", latched, null)).toEqual(["release"]);
-    expect(safetyActions(operator, "printer3d", latched, null)).toEqual([]);
-    expect(safetyActions(admin, "laser", { ...SIM, estop_latched: true }, null)).toEqual(["release"]);
-    expect(safetyActions(admin, "cnc", { ...SIM, state_word: "Alarm" }, null)).toEqual(["release"]);
+    expect(safetyActions(admin, "printer3d", latched, null)).toEqual(["emergency_stop", "release"]);
+    expect(safetyActions(operator, "printer3d", latched, null)).toEqual(["emergency_stop"]);
+    expect(safetyActions(admin, "laser", { ...SIM, estop_latched: true }, "j1")).toEqual(["emergency_stop", "release"]);
+    expect(safetyActions(admin, "cnc", { ...SIM, state_word: "Alarm" }, null)).toEqual(["emergency_stop", "release"]);
+    expect(safetyActions(viewer, "cnc", latched, "j1")).toEqual([]);
   });
 
   it("offers no release for a plugin that has no route for it, and none for a machine that is free", () => {
     expect(safetyActions(admin, "pnp", { ...SIM, latched: true }, null)).toEqual([]);
+    expect(safetyActions(admin, "pnp", { ...SIM, latched: true }, "j1")).toEqual(["emergency_stop"]);
     expect(safetyActions(admin, "cnc", SIM, null)).toEqual(["emergency_stop"]);
   });
 

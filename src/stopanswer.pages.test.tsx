@@ -135,6 +135,29 @@ describe("what is said after the emergency stop of one machine", () => {
   });
 });
 
+// ---- the emergency stop of a machine that is already held
+
+describe("a machine that the server holds", () => {
+  it("keeps the emergency stop after a stop that was only sent, and sends it again", async () => {
+    let latched = false;
+    const p = await show(<WorkPage route="" />, {
+      "GET /work/machines": () => ({ machines: [{ ...PRINTER, detail: latched ? { latched: true } : {} }] }),
+      "GET /plugins": () => ({ plugins: [] }),
+      "GET /work/jobs": () => ({ total: 0, offset: 0, limit: 200, items: [] }),
+      "GET /notifications": () => ({ notifications: [] }),
+      "POST /work/machines/p1/emergency-stop": () => {
+        latched = true;
+        return words("asked");
+      },
+    });
+    await click([...box!.querySelectorAll("[role=tab]")].find((t) => t.textContent === "Machines"));
+    await click(button("Emergency stop"));
+    expect(box!.textContent).toContain("Latched");
+    await click(button("Emergency stop"));
+    expect(p.sent()).toEqual(["POST /work/machines/p1/emergency-stop", "POST /work/machines/p1/emergency-stop"]);
+  });
+});
+
 // ---- the stop of the machine of a job
 
 const JOB = { id: "j1", machine: "m1", name: "Board", kind: "drill", state: "running", by: "ana", items_done: 1, items_total: 9, created: 1, estimate_s: 10 };
