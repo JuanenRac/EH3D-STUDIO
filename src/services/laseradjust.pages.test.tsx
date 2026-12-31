@@ -63,6 +63,11 @@ async function show(role: Role, machines: WorkMachineInfo[], routes: Record<stri
 
 const button = (name: string) => [...box!.querySelectorAll("button")].find((b) => b.textContent?.trim() === name) as HTMLButtonElement | undefined;
 const field = (key: string) => box!.querySelector(`[data-field="${key}"]`) as HTMLInputElement | null;
+/** The adjustment takes two touches. */
+const adjust = async () => {
+  await click(button("Adjust the job"));
+  await click(button("Sure?"));
+};
 
 async function type(el: HTMLInputElement | null, value: string) {
   expect(el, "the field to fill").toBeTruthy();
@@ -113,7 +118,7 @@ describe("the panel of the live adjustment of a laser job", () => {
   it("sends whole percents inside the bounds to the route of the machine and shows what the server answers", async () => {
     const p = await show("operator", machine(ON), { "POST /work/machines/laser-1/laser/adjust": () => ANSWER });
     await type(field("power"), "60");
-    await click(button("Adjust the job"));
+    await adjust();
     const calls = p.server.calls.filter((c) => c.path.endsWith("/laser/adjust"));
     expect(calls).toHaveLength(1);
     expect(calls[0]!.body).toEqual({ power_pct: 60 });
@@ -124,13 +129,13 @@ describe("the panel of the live adjustment of a laser job", () => {
   it("sends nothing for a value outside the bounds or that is not whole, and says why", async () => {
     const p = await show("operator", machine(ON), { "POST /work/machines/laser-1/laser/adjust": () => ANSWER });
     await type(field("power"), "130");
-    await click(button("Adjust the job"));
+    await adjust();
     expect(p.text()).toContain("over the highest value");
     await type(field("power"), "50.5");
-    await click(button("Adjust the job"));
+    await adjust();
     expect(p.text()).toContain("whole number");
     await type(field("power"), "");
-    await click(button("Adjust the job"));
+    await adjust();
     expect(p.text()).toContain("Type a power or a speed.");
     expect(p.server.calls.filter((c) => c.path.endsWith("/laser/adjust"))).toHaveLength(0);
   });
@@ -138,7 +143,7 @@ describe("the panel of the live adjustment of a laser job", () => {
   it("shows the refusal of the server (laser_adjust_limit) and not a success", async () => {
     const p = await show("operator", machine(ON), { "POST /work/machines/laser-1/laser/adjust": () => refusal(422, "laser_adjust_limit", "too much") });
     await type(field("speed"), "120");
-    await click(button("Adjust the job"));
+    await adjust();
     expect(p.server.calls.filter((c) => c.path.endsWith("/laser/adjust"))).toHaveLength(1);
     expect(p.text()).not.toContain("Adjusted:");
   });

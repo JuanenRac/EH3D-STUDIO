@@ -45,7 +45,8 @@ export function Parsed<T>({ label, hint, value, parse, format, onChange, area }:
     onChange(parse(s));
   };
   // a number that cannot be read gives no value: the text stays, marked, and the record is not saved like that
-  const bad = shown.trim() !== "" && parse(shown) === undefined;
+  const read: unknown = shown.trim() === "" ? "" : parse(shown);
+  const bad = read === undefined || Number.isNaN(read);
   const id = useId();
   const report = useContext(UnreadableFields);
   const { t } = useApp();
