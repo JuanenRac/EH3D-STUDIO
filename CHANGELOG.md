@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- **"Nozzles parked" for a head with motors (needs a server that has it; tried only against doubles of the server):** while a head node says its nozzles are not confirmed parked, the tab Nodes offers the button to an operator. It asks to look at the head, needs a tick and two clicks and, on a locked login, the password, which is not kept; the confirmation is never sent by itself. Texts in eight languages.
+
 ### Fixed
 
 - **A stop is no longer called sent or done when it did not arrive:** after the stop of one machine Studio says what the server answers (stopped, stopped in the simulation only, sent and not confirmed, nothing to stop, or not delivered, in a box that stays), on the machines of the plugins, the list of jobs, the page of a job and the one-by-one fallback of the stop of all. With a server from before, it only says sent, or not delivered when that server says so. Tried only against doubles of the server.

@@ -37,6 +37,8 @@ export interface PnpStatus {
   faulted?: number;
   nozzle_count?: number;
   pump?: boolean;
+  /** A head with motors: false until a person confirms that its nozzles are parked. Absent: the firmware does not ask. */
+  parked?: boolean;
   xy_clear?: boolean;
   calibrated?: boolean;
   [key: string]: unknown;
@@ -178,6 +180,8 @@ export class PnpClient {
   /** 0 percent only switches off; anything above switches on and the server asks for more. */
   actuator = (id: string, actuator: number, percent: number) => this.http.json<unknown>("POST", `/pnp/nodes/${encodeURIComponent(id)}/actuator`, { json: { actuator, percent } });
   dispenser = (id: string, action: DispenserAction) => this.http.json<unknown>("POST", `/pnp/nodes/${encodeURIComponent(id)}/dispenser`, { json: { action } });
+  /** A person looked at the head: every nozzle is at the top and every rotation at zero. Never sent by itself. */
+  parked = (id: string) => this.http.json<unknown>("POST", `/pnp/nodes/${encodeURIComponent(id)}/parked`, { json: { confirm: true } });
   /** The check of the head on itself: it opens each valve. Only ever sent because a person asked for it. */
   selftest = (id: string) => this.http.json<{ selftest: HeadSelftest }>("POST", `/pnp/nodes/${encodeURIComponent(id)}/selftest`, { json: {}, limitMs: SELFTEST_LIMIT_MS });
 }
@@ -220,9 +224,11 @@ export function countReady(nodes: readonly Pick<PnpNode, "ready" | "enabled">[])
 /** Registering, changing and removing a node is for an administrator (`machines:manage`); asking a node now is for an operator (`jobs:prepare`). */
 export function nodeActions(
   allowed: (a: "machines.manage" | "jobs.prepare" | "jobs.start") => boolean,
-  node: Pick<PnpNode, "enabled"> & { kind?: PnpKind },
-): ("outputs" | "poll" | "edit" | "remove")[] {
-  const out: ("outputs" | "poll" | "edit" | "remove")[] = [];
+  node: Pick<PnpNode, "enabled"> & { kind?: PnpKind; status?: PnpStatus | null },
+): ("parked" | "outputs" | "poll" | "edit" | "remove")[] {
+  const out: ("parked" | "outputs" | "poll" | "edit" | "remove")[] = [];
+  // exactly false: a status without the key is a firmware that does not ask
+  if (node.kind === "head" && node.enabled && node.status?.parked === false && allowed("jobs.start")) out.push("parked");
   if (node.kind === "head" && node.enabled && allowed("jobs.start")) out.push("outputs");
   if (allowed("jobs.prepare") && node.enabled) out.push("poll");
   if (allowed("machines.manage")) out.push("edit", "remove");

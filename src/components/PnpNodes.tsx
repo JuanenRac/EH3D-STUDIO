@@ -12,6 +12,7 @@ import { useServices } from "../services/context";
 import { ApiError } from "../api";
 import { Badge, Card, DangerButton, Empty, Field, StartButton } from "./ui";
 import { HeadOutputsCard } from "./HeadOutputs";
+import { NozzlesParkedCard } from "./NozzlesParked";
 import { asksForPerson, useProofGate } from "./ProofGate";
 import type { AccountProof } from "../types";
 import {
@@ -67,6 +68,7 @@ export function PnpNodesCard({ machines }: { machines: { id: string; name?: stri
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [outputsOf, setOutputsOf] = useState<string | null>(null);
+  const [parkedOf, setParkedOf] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const reloadRef = useRef(list.reload);
   reloadRef.current = list.reload;
@@ -105,6 +107,16 @@ export function PnpNodesCard({ machines }: { machines: { id: string; name?: stri
       fail(e);
     } finally {
       setBusy(false);
+    }
+  };
+  // the node says it at its next poll: ask it now so that the button goes
+  const parked = async (id: string) => {
+    setParkedOf(null);
+    try {
+      const node = await sv.pnp.poll(id);
+      setShown((cur) => (cur ? cur.map((x) => (x.id === node.id ? node : x)) : cur));
+    } catch {
+      list.reload();
     }
   };
   const remove = async (n: PnpNode) => {
@@ -213,7 +225,7 @@ export function PnpNodesCard({ machines }: { machines: { id: string; name?: stri
                 </thead>
                 <tbody>
                   {nodes.map((n) => {
-                    const acts = nodeActions(sv.allowed, n);
+                    const acts = nodeActions(sv.allowed, n).filter((a) => a !== "parked" || !session.is_token);
                     const key = healthText(n.health);
                     const facts = n.status ? factsLine(n, t) : "";
                     return (
@@ -243,6 +255,11 @@ export function PnpNodesCard({ machines }: { machines: { id: string; name?: stri
                         </td>
                         <td>
                           <div className="row-actions">
+                            {acts.includes("parked") && (
+                              <button type="button" className="primary" onClick={() => setParkedOf(n.id)}>
+                                {t("np_open")}
+                              </button>
+                            )}
                             {acts.includes("outputs") && (
                               <button type="button" onClick={() => setOutputsOf(n.id)}>
                                 {t("ho_open")}
@@ -276,6 +293,11 @@ export function PnpNodesCard({ machines }: { machines: { id: string; name?: stri
           </>
         )}
       </Card>
+      {nodes
+        .filter((n) => n.id === parkedOf && !session.is_token && nodeActions(sv.allowed, n).includes("parked"))
+        .map((n) => (
+          <NozzlesParkedCard key={n.id} node={n} onClose={() => setParkedOf(null)} onParked={() => void parked(n.id)} />
+        ))}
       {nodes
         .filter((n) => n.id === outputsOf && nodeActions(sv.allowed, n).includes("outputs"))
         .map((n) => (
