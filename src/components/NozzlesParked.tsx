@@ -82,7 +82,7 @@ export function NozzlesParkedCard({ node, onClose, onParked }: { node: PnpNode; 
   return (
     <Card title={t("np_title", { name: node.name })} actions={<button type="button" onClick={onClose}>{t("ho_close")}</button>}>
       <p>
-        {t("np_help")} <Badge tone="wait">{t("sim_only")}</Badge>
+        {t("np_help")} {node.evidence === "simulator" && <Badge tone="wait">{t("sim_only")}</Badge>}
       </p>
       {locked && (
         <form className="stack" onSubmit={(e) => void unlock(e)}>

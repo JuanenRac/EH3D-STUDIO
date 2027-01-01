@@ -13,6 +13,10 @@ All notable changes to this project are documented here.
 
 ### Fixed
 
+* **A stop refused because the session ended is sent after signing in again** also when it was the stop of a job of the queue, of a machine page or the emergency stop of one machine, and every refused stop is kept, not only the last one.
+* Edits of a fabrication branch that are not saved are no longer lost by going to another page of the application or by signing out: the page asks first.
+* The question before importing a container over a project names the files of the project that the container carries too.
+* The head outputs and parked nozzles cards say "simulator only" only for a node that is a simulator.
 * **A machine is saved over the version that was read:** its saving sends that version (`If-Match`), as EH3D-SERVER asks. When somebody else saved it meanwhile, what was typed stays, the page says which fields changed and the person chooses to save over them or to load them. The switch of the server that turns the requirement off (`machine_require_if_match`) is on the server settings.
 * The documents no longer say that nothing can be sent to a printer or that there is no page of a job, and the security policy lists everything the page keeps in the browser.
 * The version utility reads the manifest of this repository and can bump its version; before, it looked for a file that does not exist here.

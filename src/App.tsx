@@ -13,7 +13,7 @@ import { startLang, text } from "./i18n";
 import type { Lang, TextKey } from "./i18n";
 import { forgetPrograms } from "./jobtools";
 import { browserStores, clearToken, forgetCookie, isCookieLogin, isRemembered, keepInCookie, readToken, saveToken } from "./tokenstore";
-import { parseRoute, pagesFor } from "./model";
+import { pagesFor } from "./model";
 import type { PageId } from "./model";
 import type { Session } from "./types";
 import { Login } from "./pages/Login";
@@ -26,6 +26,7 @@ import { AboutPage, AccountPage, PreferencesPage } from "./pages/Account";
 import { ServicesProvider } from "./services/context";
 import { StopAll } from "./components/StopAll";
 import { ErrorBoundary } from "./components/ErrorBoundary";
+import { useGuardedRoute } from "./unsaved";
 
 // the pages of the common services load when they are first opened
 const ProjectsPage = lazy(() => import("./pages/ProjectsPage").then((m) => ({ default: m.ProjectsPage })));
@@ -54,9 +55,6 @@ function write(key: string, value: string | null) {
   }
 }
 
-function routeFromHash() {
-  return parseRoute(window.location.hash);
-}
 
 const GROUPS = ["monitor", "services", "configure", "account"] as const;
 
@@ -84,7 +82,7 @@ export default function App() {
   }, [stores]);
   const [session, setSession] = useState<Session | null>(null);
   const [checked, setChecked] = useState(false);
-  const [route, setRoute] = useState(routeFromHash);
+  const { route, open, guard, waiting, drop, stay } = useGuardedRoute();
   const page: PageId = route.page;
   const [news, setNews] = useState<{ message: string; kind: "ok" | "error" } | null>(null);
 
@@ -92,11 +90,6 @@ export default function App() {
     document.documentElement.dataset.theme = theme;
     document.documentElement.lang = lang;
   }, [theme, lang]);
-  useEffect(() => {
-    const on = () => setRoute(routeFromHash());
-    window.addEventListener("hashchange", on);
-    return () => window.removeEventListener("hashchange", on);
-  }, []);
 
   const signOutLocally = useCallback(() => {
     api.token = null;
@@ -180,10 +173,7 @@ export default function App() {
   };
   const allowed = pagesFor(session.role);
   const current = allowed.some((p) => p.id === page) ? page : "overview";
-  const go = (id: PageId) => {
-    window.location.hash = `#/${id}`;
-    setRoute({ page: id, param: "" });
-  };
+  const go = (id: PageId) => guard(() => open(`#/${id}`));
 
   let body;
   switch (current) {
@@ -294,16 +284,31 @@ export default function App() {
                 {session.name} · {t(`role_${session.role}` as TextKey)}
               </span>
               <button
-                onClick={() => {
-                  void api.logout().catch(() => undefined);
-                  signOutLocally();
-                }}
+                onClick={() =>
+                  guard(() => {
+                    void api.logout().catch(() => undefined);
+                    signOutLocally();
+                  })
+                }
               >
                 {t("act_signout")}
               </button>
             </div>
           </header>
           <StopAll />
+          {waiting && (
+            <div className="warn-box" role="alert">
+              <p>{t("fab_unsaved")}</p>
+              <div className="form-actions">
+                <button type="button" className="danger" onClick={drop}>
+                  {t("fab_discard")}
+                </button>
+                <button type="button" onClick={stay}>
+                  {t("act_cancel")}
+                </button>
+              </div>
+            </div>
+          )}
           {!reachable && (
             <div className="lost" role="alert">
               {t("net_lost")}

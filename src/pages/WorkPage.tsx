@@ -250,7 +250,7 @@ export function WorkPage({ route }: { route: string }) {
 // ---- the queue
 
 function QueueCard({ jobs, machines, reload }: { jobs: WorkJobSummary[] | null; machines: { id: string; capabilities?: Record<string, unknown> }[]; reload: () => void }) {
-  const { lang, t, err, say, session } = useApp();
+  const { api, lang, t, err, say, session } = useApp();
   const sv = useServices();
   const [machine, setMachine] = useState("");
   const [state, setState] = useState("");
@@ -293,6 +293,8 @@ function QueueCard({ jobs, machines, reload }: { jobs: WorkJobSummary[] | null; 
     } catch (e) {
       // a refusal that names the hash (the job changed, or nobody authorised it) is answered by showing the job as it is now, with its hash
       if (e instanceof ApiError && (e.code === "stale_authorization" || e.code === "authorization_required")) setOpen(job.id);
+      // a stop refused because the login had ended is sent again after the next sign-in
+      if (a === "cancel" && e instanceof ApiError && e.status === 401) api.keepRefusedStop?.(() => sv.work.stopJob(job.id));
       // err() also takes an ended login back to the sign-in, so it is asked in every case
       const said = err(e);
       say(a === "cancel" ? stopErrorText(lang, e) : said, "error");
@@ -546,7 +548,7 @@ function NewJob({
 // ---- plugins and machines
 
 function MachinesCard({ machines, plugins, reload }: { machines: WorkMachineInfo[] | null; plugins: { kind: string; title: string; manages_machines: boolean; capabilities: Record<string, unknown> }[] | null; reload: () => void }) {
-  const { lang, t, err, say } = useApp();
+  const { api, lang, t, err, say } = useApp();
   const sv = useServices();
   const admin = sv.allowed("machines.manage");
   const [id, setId] = useState("");
@@ -579,6 +581,7 @@ function MachinesCard({ machines, plugins, reload }: { machines: WorkMachineInfo
       await sv.work.stopJob(job);
       reload();
     } catch (e) {
+      if (e instanceof ApiError && e.status === 401) api.keepRefusedStop?.(() => sv.work.stopJob(job));
       say(stopErrorText(lang, e), "error");
       err(e);
     }
@@ -588,6 +591,7 @@ function MachinesCard({ machines, plugins, reload }: { machines: WorkMachineInfo
     try {
       stops.report(m.id, m.name || m.id, await sv.work.emergencyStop(m.id, m.plugin, m.job).catch(unreadStop));
     } catch (e) {
+      if (e instanceof ApiError && e.status === 401) api.keepRefusedStop?.(() => sv.work.emergencyStop(m.id, m.plugin, m.job));
       say(stopErrorText(lang, e), "error");
       err(e);
     } finally {
