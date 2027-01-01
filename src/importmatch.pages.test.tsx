@@ -33,7 +33,7 @@ const container = () => box!.querySelector<HTMLInputElement>('input[type="file"]
 const inputs = () => [...box!.querySelectorAll<HTMLInputElement>('input[type="file"][accept*=".eh3dproj"]')];
 const file = () => new File(["PK"], "copy.eh3dproj");
 
-/** A ZIP with one empty stored entry of each name, enough for the list of what a container holds. */
+/** A ZIP with one empty entry of each name, marked as deflated (the only method of a container): enough for the list of what it holds. */
 function holding(...names: string[]): File {
   const local: Uint8Array[] = [];
   const central: Uint8Array[] = [];
@@ -42,10 +42,12 @@ function holding(...names: string[]): File {
     const name = new TextEncoder().encode(text);
     const head = new Uint8Array(30 + name.length);
     new DataView(head.buffer).setUint32(0, 0x04034b50, true);
+    new DataView(head.buffer).setUint16(8, 8, true);
     new DataView(head.buffer).setUint16(26, name.length, true);
     head.set(name, 30);
     const dir = new Uint8Array(46 + name.length);
     new DataView(dir.buffer).setUint32(0, 0x02014b50, true);
+    new DataView(dir.buffer).setUint16(10, 8, true);
     new DataView(dir.buffer).setUint16(28, name.length, true);
     new DataView(dir.buffer).setUint32(42, offset, true);
     dir.set(name, 46);
