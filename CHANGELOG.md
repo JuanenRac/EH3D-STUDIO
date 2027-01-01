@@ -8,6 +8,7 @@ All notable changes to this project are documented here.
 
 * A restart of the server that was left waiting, because it could not be told whether a job runs, is shown on the page of the updates with what it would discard, and an administrator confirms it there.
 * The keep-out boxes of a machine and their margin can be edited in its form and travel in the file of the machines.
+* A G-code program that the server refuses because of the keep-out boxes (`keepout_crossed`, `keepout_unchecked`) is told in the eight languages, with the box and the line the server names; the hint of the boxes says that a job is not made, started or resumed through one (needs a server with this check; tried only against doubles).
 
 ### Fixed
 

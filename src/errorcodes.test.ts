@@ -41,6 +41,22 @@ describe("the refusals of the server", () => {
     expect(missing).toEqual([]);
   });
 
+  it("tell a program refused by the keep-out boxes in the eight languages, with what the server says of the box or the line", () => {
+    for (const code of ["keepout_crossed", "keepout_unchecked"]) {
+      const key = `err_${code}` as TextKey;
+      expect(ROWS, key).toHaveProperty(key);
+      for (const lang of LANGS) {
+        expect(text(lang, key).trim().length, `${key}/${lang}`).toBeGreaterThan(0);
+        expect(errorText(lang, new ApiError(422, code, "line 7: clamp")), `${key}/${lang}`).toBe(`${text(lang, key)} (line 7: clamp)`);
+      }
+    }
+  });
+
+  it("say that the keep-out boxes of a machine also stop a job from being made and started", () => {
+    expect(text("en", "mach_keepouts_hint")).toContain("not made, started or resumed");
+    expect(text("es", "mach_keepouts_hint")).toContain("no se crea, no arranca ni se reanuda");
+  });
+
   it("tell in the eight languages that paths_changed is also about the way the tools cut, not the paths alone", () => {
     // feed, depth, passes and the speed of the spindle are what the server now checks besides the paths (its catalog sentence)
     const marks: Record<string, string> = {
