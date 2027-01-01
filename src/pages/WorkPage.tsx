@@ -32,7 +32,7 @@ import type { FeedEvent } from "../services/events";
 import { whenText } from "../services/format";
 import { problemOfDetail } from "../services/atc";
 import { ApiError, notOffered } from "../api";
-import { stopErrorText } from "../i18n";
+import { jobMessage, stopErrorText } from "../i18n";
 import { unreadStop, useStopReports } from "../components/StopReports";
 import {
   NEEDS_CONFIRMATION,
@@ -370,7 +370,7 @@ function QueueCard({ jobs, machines, reload }: { jobs: WorkJobSummary[] | null; 
                         <small className="muted">
                           <code>{j.id}</code> · {j.plugin} {j.app ? `· ${j.app}` : ""}
                         </small>
-                        {j.message && <p>{j.message}</p>}
+                        {j.message && <p>{jobMessage(lang, j.message)}</p>}
                         {j.toolpath_sha256 ? (
                           <p>
                             <small className="muted">{t("wk_hash")}: </small>
@@ -389,7 +389,7 @@ function QueueCard({ jobs, machines, reload }: { jobs: WorkJobSummary[] | null; 
                             {detail.history.map((h, i) => (
                               <li key={i}>
                                 {whenText(h.at)} · {t(STATE_TEXT[h.state])} · {h.by}
-                                {h.note ? ` · ${h.note}` : ""}
+                                {h.note ? ` · ${jobMessage(lang, h.note)}` : ""}
                               </li>
                             ))}
                           </ol>

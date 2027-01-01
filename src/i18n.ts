@@ -78,6 +78,14 @@ export function stopErrorText(lang: Lang, e: unknown): string {
   return lost ? text(lang, "stop_not_sent") : errorText(lang, e);
 }
 
+/** The message of a job of the server as it is shown. The head of a laser found elsewhere just before the job was sent is told by its code at the start of the message: that one is
+ * said in the language of the person, followed by what the server says of the places. Any other message is shown as it comes. */
+export function jobMessage(lang: Lang, message: string): string {
+  const code = "laser_position_changed";
+  if (!message.startsWith(`${code}:`)) return message;
+  return errorText(lang, new ApiError(409, code, message.slice(code.length + 1).trim()));
+}
+
 /** True when the server refused a drilling file because it does not declare how its numbers are written (or the chosen format does not fit it). */
 export function needsDrillFormat(e: unknown): boolean {
   return e instanceof ApiError && e.code === "bad_ncd" && e.detail.includes("EH3D-FORMATS-014");
