@@ -33,6 +33,7 @@ import {
 import type { FabBranch, FabBranchView, FabOverview, FabRecord } from "../services/fabrication";
 import { bytesText, validFileName, writeProblem } from "../services/store";
 import type { TextKey } from "../i18n";
+import { holdUnsaved } from "../unsaved";
 
 const BRANCHES: FabBranch[] = ["code", "firmware", "assembly", "test", "product"];
 const EDITORS: Record<FabBranch, (props: EditorProps) => JSX.Element> = { code: CodeEditor, firmware: FirmwareEditor, assembly: AssemblyEditor, test: TestEditor, product: ProductEditor };
@@ -239,10 +240,14 @@ function BranchEditor({ client, file, branch, canWrite, onUnsaved }: { client: F
   useEffect(() => {
     onUnsaved(edited);
     if (!edited) return;
-    // closing or reloading the page asks too
+    // another page of the application asks first, and so does closing or reloading the tab
+    const release = holdUnsaved();
     const hold = (e: BeforeUnloadEvent) => e.preventDefault();
     window.addEventListener("beforeunload", hold);
-    return () => window.removeEventListener("beforeunload", hold);
+    return () => {
+      release();
+      window.removeEventListener("beforeunload", hold);
+    };
   }, [edited, onUnsaved]);
   useEffect(() => () => onUnsaved(false), [onUnsaved]);
 

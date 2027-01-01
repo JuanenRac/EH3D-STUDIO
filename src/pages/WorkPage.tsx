@@ -32,7 +32,7 @@ import type { FeedEvent } from "../services/events";
 import { whenText } from "../services/format";
 import { problemOfDetail } from "../services/atc";
 import { ApiError, notOffered } from "../api";
-import { stopErrorText } from "../i18n";
+import { jobMessage, stopErrorText } from "../i18n";
 import { unreadStop, useStopReports } from "../components/StopReports";
 import {
   NEEDS_CONFIRMATION,
@@ -250,7 +250,7 @@ export function WorkPage({ route }: { route: string }) {
 // ---- the queue
 
 function QueueCard({ jobs, machines, reload }: { jobs: WorkJobSummary[] | null; machines: { id: string; capabilities?: Record<string, unknown> }[]; reload: () => void }) {
-  const { lang, t, err, say, session } = useApp();
+  const { api, lang, t, err, say, session } = useApp();
   const sv = useServices();
   const [machine, setMachine] = useState("");
   const [state, setState] = useState("");
@@ -293,6 +293,8 @@ function QueueCard({ jobs, machines, reload }: { jobs: WorkJobSummary[] | null; 
     } catch (e) {
       // a refusal that names the hash (the job changed, or nobody authorised it) is answered by showing the job as it is now, with its hash
       if (e instanceof ApiError && (e.code === "stale_authorization" || e.code === "authorization_required")) setOpen(job.id);
+      // a stop refused because the login had ended is sent again after the next sign-in
+      if (a === "cancel" && e instanceof ApiError && e.status === 401) api.keepRefusedStop?.(() => sv.work.stopJob(job.id));
       // err() also takes an ended login back to the sign-in, so it is asked in every case
       const said = err(e);
       say(a === "cancel" ? stopErrorText(lang, e) : said, "error");
@@ -370,7 +372,7 @@ function QueueCard({ jobs, machines, reload }: { jobs: WorkJobSummary[] | null; 
                         <small className="muted">
                           <code>{j.id}</code> · {j.plugin} {j.app ? `· ${j.app}` : ""}
                         </small>
-                        {j.message && <p>{j.message}</p>}
+                        {j.message && <p>{jobMessage(lang, j.message)}</p>}
                         {j.toolpath_sha256 ? (
                           <p>
                             <small className="muted">{t("wk_hash")}: </small>
@@ -389,7 +391,7 @@ function QueueCard({ jobs, machines, reload }: { jobs: WorkJobSummary[] | null; 
                             {detail.history.map((h, i) => (
                               <li key={i}>
                                 {whenText(h.at)} · {t(STATE_TEXT[h.state])} · {h.by}
-                                {h.note ? ` · ${h.note}` : ""}
+                                {h.note ? ` · ${jobMessage(lang, h.note)}` : ""}
                               </li>
                             ))}
                           </ol>
@@ -546,7 +548,7 @@ function NewJob({
 // ---- plugins and machines
 
 function MachinesCard({ machines, plugins, reload }: { machines: WorkMachineInfo[] | null; plugins: { kind: string; title: string; manages_machines: boolean; capabilities: Record<string, unknown> }[] | null; reload: () => void }) {
-  const { lang, t, err, say } = useApp();
+  const { api, lang, t, err, say } = useApp();
   const sv = useServices();
   const admin = sv.allowed("machines.manage");
   const [id, setId] = useState("");
@@ -579,6 +581,7 @@ function MachinesCard({ machines, plugins, reload }: { machines: WorkMachineInfo
       await sv.work.stopJob(job);
       reload();
     } catch (e) {
+      if (e instanceof ApiError && e.status === 401) api.keepRefusedStop?.(() => sv.work.stopJob(job));
       say(stopErrorText(lang, e), "error");
       err(e);
     }
@@ -588,6 +591,7 @@ function MachinesCard({ machines, plugins, reload }: { machines: WorkMachineInfo
     try {
       stops.report(m.id, m.name || m.id, await sv.work.emergencyStop(m.id, m.plugin, m.job).catch(unreadStop));
     } catch (e) {
+      if (e instanceof ApiError && e.status === 401) api.keepRefusedStop?.(() => sv.work.emergencyStop(m.id, m.plugin, m.job));
       say(stopErrorText(lang, e), "error");
       err(e);
     } finally {

@@ -11,6 +11,7 @@ import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ApiError } from "./api";
+import { text as say } from "./i18n";
 import type { Api } from "./api";
 import { BambuOrdersCard } from "./components/BambuOrders";
 import { PrinterMachinesCard } from "./components/PrinterMachines";
@@ -259,6 +260,25 @@ describe("a stop or a switch off while another order is on its way", () => {
     expect(button("Switch the heater off")!.disabled).toBe(false);
     await click(button("Switch the heater off"));
     expect(puts).toBe(2);
+  });
+
+  it("does not call a head that is not a simulator simulation only", async () => {
+    const node = { id: "head-1", kind: "head", name: "Head", address: "192.168.0.60:80", token: "", machine: "pnp-1", enabled: true, health: "ok", ready: true, polls: { ok: 1, failed: 0 }, last_error: "", status: null, evidence: "node" };
+    await show(<WorkPage route="" />, {
+      "GET /work/machines": () => ({ machines: [] }),
+      "GET /plugins": () => ({ plugins: [] }),
+      "GET /work/jobs": () => ({ total: 0, offset: 0, limit: 200, items: [] }),
+      "GET /notifications": () => ({ notifications: [] }),
+      "GET /pnp/nodes": () => ({ nodes: [node], summary: {}, limits: { max: 16, poll_s: 5, silence_s: 30, timeout_s: 3, kinds: ["feeder", "head"] } }),
+      "GET /pnp/nodes/head-1/outputs": () => ({
+        actuators: [{ id: 1, configured: true, mode: "onoff", percent: 0, timed_out: false }],
+        dispenser: { configured: false, phase: "idle", busy: false, pulses: 0 },
+      }),
+    }, { totpStatus: async () => ({ enabled: false }) });
+    await click([...box!.querySelectorAll("[role=tab]")].find((t) => t.textContent === "Nodes"));
+    await click(button("Outputs"));
+    expect(box!.querySelector("button[name=off-1]")).toBeTruthy();
+    expect(box!.textContent).not.toContain(say("en", "sim_only"));
   });
 
   it("leaves the outputs of a head switched off while a switch on is on its way", async () => {

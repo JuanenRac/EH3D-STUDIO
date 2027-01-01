@@ -33,6 +33,38 @@ const container = () => box!.querySelector<HTMLInputElement>('input[type="file"]
 const inputs = () => [...box!.querySelectorAll<HTMLInputElement>('input[type="file"][accept*=".eh3dproj"]')];
 const file = () => new File(["PK"], "copy.eh3dproj");
 
+/** A ZIP with one empty entry of each name, marked as deflated (the only method of a container): enough for the list of what it holds. */
+function holding(...names: string[]): File {
+  const local: Uint8Array[] = [];
+  const central: Uint8Array[] = [];
+  let offset = 0;
+  for (const text of names) {
+    const name = new TextEncoder().encode(text);
+    const head = new Uint8Array(30 + name.length);
+    new DataView(head.buffer).setUint32(0, 0x04034b50, true);
+    new DataView(head.buffer).setUint16(8, 8, true);
+    new DataView(head.buffer).setUint16(26, name.length, true);
+    head.set(name, 30);
+    const dir = new Uint8Array(46 + name.length);
+    new DataView(dir.buffer).setUint32(0, 0x02014b50, true);
+    new DataView(dir.buffer).setUint16(10, 8, true);
+    new DataView(dir.buffer).setUint16(28, name.length, true);
+    new DataView(dir.buffer).setUint32(42, offset, true);
+    dir.set(name, 46);
+    local.push(head);
+    central.push(dir);
+    offset += head.length;
+  }
+  const end = new Uint8Array(22);
+  const view = new DataView(end.buffer);
+  view.setUint32(0, 0x06054b50, true);
+  view.setUint16(8, names.length, true);
+  view.setUint16(10, names.length, true);
+  view.setUint32(12, central.reduce((n, c) => n + c.length, 0), true);
+  view.setUint32(16, offset, true);
+  return new File([...local, ...central, end] as BlobPart[], "copy.eh3dproj");
+}
+
 describe("importing a container over a project that has files", () => {
   it("asks first, and sends the tag of the project the person saw", async () => {
     const p = await show(<ProjectsPage route="" />, routes({ "POST /apps/studio/projects/p-1/import": () => ({ imported: 1, unchanged: 0 }) }));
@@ -45,6 +77,14 @@ describe("importing a container over a project that has files", () => {
     const post = p.server.calls.find((c) => c.method === "POST")!;
     expect(post.path).toBe("/apps/studio/projects/p-1/import");
     expect(post.headers["if-match"]).toBe('"tag-p-1"');
+  });
+
+  it("names the files of the project that the container carries too", async () => {
+    await show(<ProjectsPage route="" />, routes());
+    await click(row("Board A"));
+    await pick(inputs().at(-1), [holding("board.txt", "other.txt")]);
+    await settle(12);
+    expect([...box!.querySelectorAll(".warn-box li")].map((li) => li.textContent)).toEqual(["board.txt"]);
   });
 
   it.each([412, 428])("on %i says that nothing was imported, reads the project again and does not send it again", async (status) => {

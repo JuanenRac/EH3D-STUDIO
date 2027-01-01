@@ -40,6 +40,7 @@ import {
 import type { ProjectOrder, WriteProblem } from "../services/store";
 import type { AppQuota, StoreProject, StoreProjectSummary } from "../services/types";
 import { FilePreview } from "../components/FilePreview";
+import { entriesOf } from "../services/eh3d";
 import type { TextKey } from "../i18n";
 
 const ORDERS: ProjectOrder[] = ["updated", "name", "files"];
@@ -433,6 +434,8 @@ function ProjectDetail({
 
   // the container that was picked waits for the person to say that its files go over the ones of the project
   const [asked, setAsked] = useState<File | null>(null);
+  // the files of the project that the picked container carries too: the ones that go over
+  const [over, setOver] = useState<{ of: File; names: string[] } | null>(null);
   const importNow = (f: File) => {
     setAsked(null);
     void run(async () => {
@@ -456,8 +459,13 @@ function ProjectDetail({
     // the same file can be picked again
     input.value = "";
     if (!f) return;
-    if (project.files.length === 0) importNow(f);
-    else setAsked(f);
+    if (project.files.length === 0) return importNow(f);
+    setAsked(f);
+    // a file that cannot be read here is left to the server, which checks it whole
+    entriesOf(f).then(
+      (inside) => setOver({ of: f, names: project.files.map((x) => x.name).filter((n) => n !== "integrity.json" && inside.has(n)) }),
+      () => setOver(null),
+    );
   };
   const closeConflict = () => {
     pending.current = null;
@@ -670,6 +678,15 @@ function ProjectDetail({
             {asked && (
               <div className="warn-box" role="alert">
                 <p>{t("pj_import_confirm", { file: asked.name, n: project.files.length })}</p>
+                {over?.of === asked && over.names.length > 0 && (
+                  <ul>
+                    {over.names.map((n) => (
+                      <li key={n}>
+                        <code>{n}</code>
+                      </li>
+                    ))}
+                  </ul>
+                )}
                 <div className="form-actions">
                   <button type="button" className="danger" disabled={writeBlocked || blockedByOther} onClick={() => importNow(asked)}>
                     {t("act_confirm")}

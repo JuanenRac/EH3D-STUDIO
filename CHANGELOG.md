@@ -9,9 +9,14 @@ All notable changes to this project are documented here.
 * A restart of the server that was left waiting, because it could not be told whether a job runs, is shown on the page of the updates with what it would discard, and an administrator confirms it there.
 * The keep-out boxes of a machine and their margin can be edited in its form and travel in the file of the machines.
 * A G-code program that the server refuses because of the keep-out boxes (`keepout_crossed`, `keepout_unchecked`) is told in the eight languages, with the box and the line the server names; the hint of the boxes says that a job is not made, started or resumed through one (needs a server with this check; tried only against doubles).
+* A laser job that the server refuses, or fails before it is sent, because the head is not where the job was analysed (`laser_position_changed`) is told in the eight languages, in the refusal, in the message of the job and in its history (needs a server with this check; tried only against doubles).
 
 ### Fixed
 
+* **A stop refused because the session ended is sent after signing in again** also when it was the stop of a job of the queue, of a machine page or the emergency stop of one machine, and every refused stop is kept, not only the last one.
+* Edits of a fabrication branch that are not saved are no longer lost by going to another page of the application or by signing out: the page asks first.
+* The question before importing a container over a project names the files of the project that the container carries too.
+* The head outputs and parked nozzles cards say "simulator only" only for a node that is a simulator.
 * **A machine is saved over the version that was read:** its saving sends that version (`If-Match`), as EH3D-SERVER asks. When somebody else saved it meanwhile, what was typed stays, the page says which fields changed and the person chooses to save over them or to load them. The switch of the server that turns the requirement off (`machine_require_if_match`) is on the server settings.
 * The documents no longer say that nothing can be sent to a printer or that there is no page of a job, and the security policy lists everything the page keeps in the browser.
 * The version utility reads the manifest of this repository and can bump its version; before, it looked for a file that does not exist here.

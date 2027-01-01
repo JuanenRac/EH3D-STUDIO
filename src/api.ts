@@ -68,8 +68,6 @@ export const STOP_RESEND_WINDOW_MS = 120_000;
 
 /** The stop of every machine waits for the slowest one (the server's setting goes up to 60 s, plus 12 s), so its answer is given longer than any other. */
 export const STOP_ALL_TIMEOUT_MS = 75_000;
-/** Stands for the stop of every machine among the stops kept for the next login (no machine has this id). */
-const EVERY_MACHINE = "*";
 
 /** How every machine ended after `POST /stop-all`. */
 export interface StopAllMachine {
@@ -104,7 +102,8 @@ export class Api {
   token: string | null;
   private fetcher: Fetcher;
   private timeouts: Timeouts;
-  private refusedStop: { machine: string; at: number } | null = null;
+  /** The stops that an ended login refused, to be sent again after the next login. */
+  private refusedStops: { send: () => Promise<unknown>; at: number }[] = [];
   /** The key of the station this computer is (src/stationkey.ts), sent with every sign-in; `null` when it is not one. */
   stationKey: () => string | null = () => readStationKey();
   /** Whether the login of this browser is kept in the HttpOnly cookie of the server (`auth_remember_cookie`): then every request carries the header `x-eh3d-client`, and a page that is reloaded signs in again with the cookie alone. */
@@ -317,7 +316,7 @@ export class Api {
       // The stop is idempotent in the server (with no job to end it sends nothing), so a stop that got no answer or never reached the server is sent once more.
       if (e instanceof ApiError && e.status === 0 && (e.code === "timeout" || e.code === "unreachable")) return send();
       // A stop refused because the login had ended is kept in memory only, for a short time, and sent again after the next login.
-      if (e instanceof ApiError && e.status === 401) this.refusedStop = { machine, at: Date.now() };
+      if (e instanceof ApiError && e.status === 401) this.keepRefusedStop(() => this.stopMachine(machine));
       throw e;
     }
   };
@@ -328,23 +327,23 @@ export class Api {
       r = await this.request<Partial<StopAllReport> | null>("POST", "/stop-all", {});
     } catch (e) {
       // refused because the login had ended: kept for a short time and sent again after the next login
-      if (e instanceof ApiError && e.status === 401) this.refusedStop = { machine: EVERY_MACHINE, at: Date.now() };
+      if (e instanceof ApiError && e.status === 401) this.keepRefusedStop(() => this.stopAll());
       throw e;
     }
     if (!r || !Array.isArray(r.machines)) throw new ApiError(200, "bad_json", "the answer is not a stop report");
     const fine = (o: string) => o === "stopped" || o === "idle";
     return { machines: r.machines, needs_attention: r.needs_attention === true || r.machines.some((m) => !fine(m.outcome)) };
   };
-  /** Sends again the stop that the ended login refused, once, and only if it was refused a moment ago (a later job is never stopped by an old order). */
+  /** Keeps a stop that was refused because the login had ended (also the stops of the machines of the plugins and of their queue). */
+  keepRefusedStop = (send: () => Promise<unknown>): void => {
+    this.refusedStops.push({ send, at: Date.now() });
+  };
+  /** Sends again the stops that the ended login refused, once, and only those refused a moment ago (a later job is never stopped by an old order). */
   private resendRefusedStop = async (): Promise<void> => {
-    const pending = this.refusedStop;
-    this.refusedStop = null;
-    if (!pending || Date.now() - pending.at > STOP_RESEND_WINDOW_MS) return;
-    try {
-      await (pending.machine === EVERY_MACHINE ? this.stopAll() : this.stopMachine(pending.machine));
-    } catch {
-      // The person is already in; a stop that fails again is shown by the next action, not by the login.
-    }
+    const pending = this.refusedStops.filter((p) => Date.now() - p.at <= STOP_RESEND_WINDOW_MS);
+    this.refusedStops = [];
+    // all at once: one that gets no answer does not hold back the others; the person is already in, and a stop that fails again is shown by the next action, not by the login
+    await Promise.allSettled(pending.map((p) => p.send()));
   };
 
   // ---- the updates of the installed services, from the releases of GitHub (administrator)

@@ -128,7 +128,7 @@ export function HeadOutputsCard({ node, onClose, onChecked }: { node: PnpNode; o
   return (
     <Card title={t("ho_title", { name: node.name })} actions={<button type="button" onClick={onClose}>{t("ho_close")}</button>}>
       <p className="muted">
-        {t("ho_help")} <Badge tone="wait">{t("sim_only")}</Badge>
+        {t("ho_help")} {node.evidence === "simulator" && <Badge tone="wait">{t("sim_only")}</Badge>}
       </p>
       {problem && (
         <p className="error" role="alert">

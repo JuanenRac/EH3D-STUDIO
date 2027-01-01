@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { text as say } from "./i18n";
 import { WorkPage } from "./pages/WorkPage";
 import { button, click, show, unmount } from "./services/pagekit";
-import { fakeServer } from "./services/testkit";
+import { fakeServer, refusal } from "./services/testkit";
 import { readStop } from "./services/safety";
 import { WorkClient } from "./services/work";
 import { ServiceHttp } from "./services/http";
@@ -30,6 +30,30 @@ describe("the stop of a job of the queue", () => {
     });
     const client = new WorkClient(new ServiceHttp(() => "tok", server.fetcher, { retries: 0 }, async () => undefined));
     await client.stopJob("w-1");
+    expect(asked).toBe(2);
+  });
+
+  it("is kept for after the sign in when the session was refused", async () => {
+    const kept: (() => Promise<unknown>)[] = [];
+    let asked = 0;
+    await show(
+      <WorkPage route="" />,
+      {
+        "GET /work/machines": () => ({ machines: [] }),
+        "GET /plugins": () => ({ plugins: [] }),
+        "GET /work/jobs": () => ({ total: 1, offset: 0, limit: 200, items: [job] }),
+        "GET /notifications": () => ({ notifications: [] }),
+        "POST /work/jobs/w-1/cancel": () => {
+          asked += 1;
+          return asked === 1 ? refusal(401, "unauthorized") : { ...job, state: "stopping" };
+        },
+      },
+      { keepRefusedStop: (send: () => Promise<unknown>) => void kept.push(send) },
+    );
+    await click(button(say("en", "act_stop")));
+    await click(button(say("en", "sure")));
+    expect(kept).toHaveLength(1);
+    await kept[0]();
     expect(asked).toBe(2);
   });
 
