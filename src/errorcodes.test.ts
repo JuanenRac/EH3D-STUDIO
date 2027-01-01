@@ -5,7 +5,7 @@
 // =============================================================================
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { LANGS, errorText, text } from "./i18n";
+import { LANGS, errorText, jobMessage, text } from "./i18n";
 import type { TextKey } from "./i18n";
 import { ROWS } from "./texts";
 import { ApiError } from "./api";
@@ -50,6 +50,16 @@ describe("the refusals of the server", () => {
         expect(errorText(lang, new ApiError(422, code, "line 7: clamp")), `${key}/${lang}`).toBe(`${text(lang, key)} (line 7: clamp)`);
       }
     }
+  });
+
+  it("tell a laser head found elsewhere in the eight languages, on the refusal and in the message of a job that failed", () => {
+    for (const lang of LANGS) {
+      const sentence = text(lang, "err_laser_position_changed");
+      expect(sentence.trim().length, lang).toBeGreaterThan(0);
+      expect(errorText(lang, new ApiError(409, "laser_position_changed", "X 1 Y 2")), lang).toBe(`${sentence} (X 1 Y 2)`);
+      expect(jobMessage(lang, "laser_position_changed: X 1 Y 2"), lang).toBe(`${sentence} (X 1 Y 2)`);
+    }
+    expect(jobMessage("es", "the controller did not answer")).toBe("the controller did not answer");
   });
 
   it("say that the keep-out boxes of a machine also stop a job from being made and started", () => {
